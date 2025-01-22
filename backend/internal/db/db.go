@@ -2,10 +2,20 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"storyteller/config"
+
+	"github.com/jackc/pgx"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type User struct{
+	Username string 	`json:"username"`
+	Email string 		`json:"email"`
+	Password string		`json:"password"`
+}
 
 var DB *pgxpool.Pool
 
@@ -25,3 +35,27 @@ func Connect() error {
 	log.Println("Connected to Database Successfuly!")
 	return nil
 }
+
+func CreateUser(user User) error {
+	query := `INSERT INTO users (username, email, password) VALUES ($1, $2, $3)`
+	if _,err := DB.Exec(context.Background(), query, user.Username, user.Email, user.Password); err!=nil{
+		fmt.Println(err)
+		return err
+	}
+	return nil
+}
+
+func GetUSerbyUsername(usernameLogin string)(User, error){
+	var user User
+	
+	query := `SELECT username, email, password FROM users WHERE username=$1`
+	row := DB.QueryRow(context.Background(), query, usernameLogin)
+	if err := row.Scan(&user.Username, &user.Email, &user.Password); err!=nil{
+		if err == pgx.ErrNoRows {
+			return user, fmt.Errorf("no user found with username %s", usernameLogin)
+		}
+		return user, fmt.Errorf("error fetching user: %v", err)
+	}
+	return user, nil
+}
+

@@ -12,6 +12,7 @@ import (
 // TODO: check the docs of "log"
 
 func main() {
+  
   // Load environment variables
   if err := config.LoadEnvVariables(); err != nil {
     log.Fatal("Failed to load .env", err)
@@ -29,5 +30,5 @@ func main() {
   // Setup routes
   routes.Setup(app)
 
-  log.Fatal(app.Listen(":3001"))
+  log.Fatal(app.Listen(":3000"))
 }

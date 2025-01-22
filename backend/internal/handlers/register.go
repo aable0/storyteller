@@ -1,0 +1,36 @@
+package handlers
+
+import (
+	"fmt"
+	"storyteller/internal/db"
+
+	"github.com/gofiber/fiber/v2"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func Register(c *fiber.Ctx) error {
+	var user db.User
+	if err := c.BodyParser(&user); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid request body",
+		})
+	}
+	
+	user.Password, _ = HashPassword(user.Password)
+
+	if err := db.CreateUser(user); err!=nil{
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Failed to register user",
+		})
+	}
+	fmt.Println(user)
+	return  c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message": fmt.Sprintf("User %s registered successfully", user.Username),
+	})
+	
+}
+
+func HashPassword( password string) (string, error) {
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 14)
+    return string(bytes), err
+}
