@@ -22,26 +22,36 @@ func Login(c *fiber.Ctx) error {
 	
 	if err:= c.BodyParser(&userLogin); err!=nil{
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
+      "success": false,
+			"message": "Invalid request body",
 		})
 	}
 	user, err:=db.GetUSerbyUsername(userLogin.Username)
 	if err!=nil{
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
+      "success": false,
+      "message": fmt.Sprintf("Failed to get user: %s", err),
 		})
 	}
 	
 	if VerifyPassword(userLogin.Password, user.Password){
-		token,err := CreateToken(user.Username, user.Email)
-		fmt.Println(token)
+		token,_ := CreateToken(user.Username, user.Email)
+    c.Cookie(&fiber.Cookie{
+        Name:     "jwt",
+        Value:    token,
+        Path:     "/",
+        HTTPOnly: true,
+        Secure:   config.GetProduciton(),
+        SameSite: "Strict",
+    })
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"token": token,
-			"err": err,
+      "success": true,
+			"message": "Authorized",
 		})
 	} else{
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "Wrong Password",
+      "success": false,
+			"message": "Wrong Password",
 		})
 	}
 	

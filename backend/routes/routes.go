@@ -10,10 +10,11 @@ func Setup(app *fiber.App) {
   test := app.Group("/test")
   test.Get("/", handlers.Test)
 
-  register := app.Group("/register")
+  api := app.Group("/api")
+
+  register := api.Group("/register")
   register.Post("/", handlers.Register)
 
-  login := app.Group("/login")
+  login := api.Group("/login")
   login.Post("/", handlers.Login)
-
 }

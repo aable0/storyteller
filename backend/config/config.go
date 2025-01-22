@@ -7,7 +7,7 @@ import (
 )
 
 func LoadEnvVariables() error {
-  return godotenv.Load("../.env")
+  return godotenv.Load()
 }
 
 func GetPostgresConnectionString() string {
@@ -16,4 +16,12 @@ func GetPostgresConnectionString() string {
 
 func GetSecretKeyOfToken() string {
 	return os.Getenv("SECRET_KEY")
+}
+
+func GetProduciton() bool {
+  if os.Getenv("PRODUCTION") == "false" {
+    return false
+  } else {
+    return true
+  }
 }

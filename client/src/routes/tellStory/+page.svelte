@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import MessageBox from "./MessageBox.svelte"
   import SendMessage from "./SendMessage.svelte";
 </script>
