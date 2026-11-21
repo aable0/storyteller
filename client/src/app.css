@@ -2,10 +2,26 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-body {
-	@apply bg-black;
+@layer base {
+	/* Dark only (docs/decisions.md): native controls, scrollbars and the
+	   select menu follow. */
+	html {
+		color-scheme: dark;
+		-webkit-text-size-adjust: 100%;
+	}
+	body {
+		@apply bg-canvas font-sans text-ink antialiased;
+	}
+	/* One focus style for the whole app, so no component can forget it.
+	   Only for keyboard focus (:focus-visible), not mouse clicks. Text
+	   inputs show focus with their border instead (components/ui). */
+	:focus-visible {
+		@apply outline outline-2 outline-offset-2 outline-accent;
+	}
 }
 
+/* Legacy: the pages not rebuilt yet (dashboard, story, library…) still
+   use these. Delete them in Phase 11, once nothing does. */
 .btn {
 	@apply rounded px-4 py-2 font-bold;
 }

@@ -179,7 +179,7 @@ The heart of the app, built as one complete slice from database to UI.
 The app should look and feel deliberate, and new UI should be built from shared parts instead of copied class strings. This covers how things work (layouts, flows), not only how they look.
 - [x] **Audit:** screenshots of every page at phone width (about 390 px) and on desktop, in English and Turkish, with a list of the visual and UX problems (`docs/ui-audit.md`).
 - [x] **Direction:** 2–3 mockups of the story page on a phone, in contrasting styles. The user picks one (or a mix). Light, dark or both is decided here too.
-- [ ] **Design tokens** in the Tailwind config: colours, type scale, spacing, radius and shadows.
+- [x] **Design tokens** in the Tailwind config: colours, type scale, spacing, radius and shadows.
   - Fonts are self-hosted and cover Turkish.
   - Text contrast meets WCAG AA. The author colours are re-checked against the new backgrounds.
 - [ ] **Components** in `src/components/ui/`: button, text input and textarea, card/panel, badge, inline confirmation, notice (error, stale, info), empty state and loading state.
@@ -312,3 +312,5 @@ Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
 No license yet. This is a private project.
 
 The PDF font, [Noto Serif](https://notofonts.github.io/), is bundled in `backend/internal/pdf/fonts/` under the SIL Open Font License 1.1 (`OFL.txt` there).
+
+The interface fonts, [Inter](https://rsms.me/inter/) and [Newsreader](https://github.com/productiontype/Newsreader), are installed from npm (`@fontsource-variable/inter` and `@fontsource-variable/newsreader`) and bundled into the client, both under the SIL Open Font License 1.1 (the licence is in each package).

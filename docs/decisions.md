@@ -236,3 +236,25 @@ Two of the user's notes were adjusted for accessibility:
 - **13–14 px only for metadata.** Buttons, labels and inputs stay at 15–16 px or more: iPhone Safari zooms the page into any input under 16 px.
 
 The old pages already sit on a dark background, so the "legacy wrapper" planned for a light theme isn't needed. They keep their old classes until Phase 11 rebuilds them.
+
+**2026-11-22: The design tokens live in a plain `tokens.js`, and a lint script checks their contrast.**
+Phase 10. The colours are written once in `client/tokens.js`, which two things read:
+- `tailwind.config.ts`, which makes them classes;
+- `scripts/check-contrast.js`, which `npm run lint` runs like the translations check.
+
+It's a JS file rather than values inside the TypeScript Tailwind config so that a plain Node script can import it without a build step.
+
+**Why the contrast check:** the README asks for text contrast at WCAG AA, and Phase 8's author colours were checked by hand once, with the numbers written into a comment that nothing kept true. The script lists the combinations the UI actually uses: text tokens on each surface, text on filled buttons, control edges and the focus ring (3:1), and the author colours on every background. A colour change that breaks one fails the lint. Some pairs are deliberately left out and documented: muted text on the `hover` background is 4.4:1, so hover backgrounds only carry full-colour text.
+
+**Dark only means plain values,** not CSS variables. There's no theme to switch, and fixed values keep the classes simple.
+
+**Tailwind's own palette stays** while the old pages exist. Phase 11 can remove the legacy classes once nothing uses them.
+
+**Fonts are self-hosted** from `@fontsource-variable/*`, imported through Vite, rather than loaded from Google Fonts. The reasons: no third-party request on every page, it works offline in development, and the files are versioned with the app. The packages split each font by character range (`unicode-range`), so the latin-ext file with ğ, ş, İ and ı is only fetched when a page shows those letters. In Chrome, both fonts loaded their latin and latin-ext files on a Turkish page. Replacing Tailwind's `font-sans` and `font-serif` means the old pages got the new fonts too, fixing the audit's "monospace-looking UI" at once.
+
+**The author colours were re-picked for the warm charcoal** (`#141312`), and are kept away from the sage accent and the danger red:
+- blue `#8FB8F2`, mint `#8FD1A8`, violet `#C3A8F0`, gold `#E3C46F`, pink `#EBA3C7`, cyan `#7FCFD8`, peach `#F2B48C`, lime `#C2D67A`;
+- on `canvas` they are 9.0–11.7:1, and on `raised` 8.3–10.8:1;
+- until Phase 11 rebuilds the story page, they are also checked on its old text card (`gray-950`) and newest-part highlight (`blue-950`).
+
+The paper palette (the reader) is unchanged.

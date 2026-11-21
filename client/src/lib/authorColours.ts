@@ -14,20 +14,21 @@ interface AuthorColour {
 }
 
 // Written out in full: Tailwind only keeps class names it can find in
-// the source, so names built at runtime (`text-${hue}-300`) would be
-// missing from the CSS. Contrast (WCAG, target 4.5:1 for normal text):
-// the dark shades are 10.6–15.4:1 on gray-950 and 7.8–11.3:1 on the
-// blue-950 highlight; the paper shades are 6.1–7.4:1 on amber-50.
+// the source, so names built at runtime (`text-author-${n}`) would be
+// missing from the CSS. The dark shades are the `author-1…8` tokens
+// (tokens.js), and the paper shades are Tailwind's. Both are checked
+// against WCAG AA (4.5:1) by scripts/check-contrast.js, which reads the
+// paper classes from this file.
 const palettes: Record<ColourVariant, AuthorColour[]> = {
 	dark: [
-		{ text: 'text-blue-300', swatch: 'bg-blue-300' },
-		{ text: 'text-rose-300', swatch: 'bg-rose-300' },
-		{ text: 'text-emerald-300', swatch: 'bg-emerald-300' },
-		{ text: 'text-amber-300', swatch: 'bg-amber-300' },
-		{ text: 'text-violet-300', swatch: 'bg-violet-300' },
-		{ text: 'text-cyan-300', swatch: 'bg-cyan-300' },
-		{ text: 'text-fuchsia-300', swatch: 'bg-fuchsia-300' },
-		{ text: 'text-lime-300', swatch: 'bg-lime-300' }
+		{ text: 'text-author-1', swatch: 'bg-author-1' },
+		{ text: 'text-author-2', swatch: 'bg-author-2' },
+		{ text: 'text-author-3', swatch: 'bg-author-3' },
+		{ text: 'text-author-4', swatch: 'bg-author-4' },
+		{ text: 'text-author-5', swatch: 'bg-author-5' },
+		{ text: 'text-author-6', swatch: 'bg-author-6' },
+		{ text: 'text-author-7', swatch: 'bg-author-7' },
+		{ text: 'text-author-8', swatch: 'bg-author-8' }
 	],
 	paper: [
 		{ text: 'text-blue-700', swatch: 'bg-blue-700' },

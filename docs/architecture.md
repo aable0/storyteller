@@ -180,6 +180,20 @@ Shared components in `src/components/`:
 
 **Tab title:** the story page's title starts with "✍ Your turn ·" when it's your turn, and the dashboard's with "(N)" when N stories are waiting for you.
 
+### Design system
+
+The app has one look, dark only, described in `docs/decisions.md` ("Night"). The rules for building UI with it are in `docs/ui-guide.md`.
+
+- **Tokens:** the colours are in `client/tokens.js`, a plain JS file read by two things:
+  - `tailwind.config.ts` turns them into classes (`bg-canvas`, `bg-raised`, `text-ink`, `text-muted`, `border-field`, `text-accent`, `text-danger`, `text-warning`, `text-author-1…8`…), next to the type sizes (`text-meta`, `text-story`, `text-title`), radii (`rounded-control`, `rounded-sheet`) and `shadow-float`;
+  - `scripts/check-contrast.js` (run by `npm run lint`) checks every combination the UI uses against WCAG AA: 4.5:1 for text, 3:1 for control edges and the focus ring. That includes the author colours on every background and the reader's paper palette, read from `authorColours.ts`. A colour change that breaks readability fails the lint.
+- **Tailwind's own palette** (`gray-900`, `blue-500`…) is still there for the pages Phase 11 hasn't rebuilt. They keep the old `.btn`/`.badge` classes in `app.css`, marked as legacy.
+- **Fonts:** Inter (interface) and Newsreader (stories, titles, the boxes you write in) are self-hosted from the `@fontsource-variable/*` npm packages, imported in the root `+layout.svelte` and bundled by Vite. They replace Tailwind's `font-sans` and `font-serif`. Each font is split by character range, so a page downloads the latin-ext file (Turkish ğ, ş, İ, ı…) only when it shows those letters.
+- **Base styles** (`app.css`):
+  - `color-scheme: dark`, so native controls and scrollbars are dark;
+  - the body's colours and font;
+  - one `:focus-visible` outline (2 px sage) for the whole app.
+
 ### Translations (i18n)
 
 - UI text lives in `client/messages/en.json` and `tr.json` (same keys in both; `npm run lint` checks this). Paraglide compiles them into `src/lib/paraglide/` (generated, git-ignored), and components call them as functions: `import { m } from '$lib/paraglide/messages'` then `{m.login_title()}`, or `m.shell_signed_in_as({ username })` for messages with parameters.
