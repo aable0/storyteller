@@ -60,6 +60,12 @@
 
 	"library_empty_title": "No finished stories yet.",
 	"library_empty_hint": "When a story you're in is finished, you can reread it here.",
+	"library_back": "Back to the library",
+
+	"reader_by": "Written by {names}",
+	"reader_finished_on": "Finished on {date}",
+	"reader_the_end": "The End",
+	"reader_empty": "Nothing was written in this story.",
 
 	"story_limit_word": "One word",
 	"story_limit_sentence": "One sentence",
@@ -75,6 +81,7 @@
 	"story_your_turn": "It's your turn!",
 	"story_waiting_for": "Waiting for {username} to write turn {number}.",
 	"story_finished_banner": "This story is finished. No more turns can be written.",
+	"story_read_in_library": "Read it in the library",
 	"story_refresh": "Refresh",
 	"story_back": "Back to the dashboard",
 

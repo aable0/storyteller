@@ -105,11 +105,16 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | ------------ | -------------------------------------------------------------- |
 | `/`          | 🔒 Dashboard: "Start a story" and your **active** stories, the ones where it's your turn first, each with a "Your turn" badge or "Waiting for …". Below it, a link to the library with the number of finished stories. Separate empty states for "no stories at all" and "nothing in progress" |
 | `/stories/new` | 🔒 Create a story: title and contribution limit |
-| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The member whose turn it is gets a writing box (`WriteTurn.svelte`): the limit is checked live with the server's rules, a counter shows characters used, and in a sentence story Enter sends (Ctrl/Cmd+Enter elsewhere). The host also gets the invite link with a Copy button, and an "End story" button that asks for a second click (inline, not `confirm()`). A finished story shows a banner and no writing box |
+| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The member whose turn it is gets a writing box (`WriteTurn.svelte`): the limit is checked live with the server's rules, a counter shows characters used, and in a sentence story Enter sends (Ctrl/Cmd+Enter elsewhere). The host also gets the invite link with a Copy button, and an "End story" button that asks for a second click (inline, not `confirm()`). A finished story shows a banner with a link to the library, and no writing box |
 | `/join/[token]` | 🔒 The invite link. Joins the story when it opens (in an `$effect` on the token, not in `load`, because SvelteKit may run `load` early when a link is hovered; an effect, unlike `onMount`, also reruns if the page is reused for another invite link), then replaces itself with the story page. Logged-out visitors go through login or signup and come back here via `redirectTo` |
-| `/library`   | 🔒 Library: empty state for now (Phase 4 lists finished stories) |
+| `/library`   | 🔒 Library: your finished stories (from the layout's story list), most recently finished first, as "book" cards linking to the reader |
+| `/library/[id]` | 🔒 The reader: the story as a book page (`StoryReader.svelte`). A story that's still active redirects to `/stories/[id]` (in `load`) |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
+
+Shared components in `src/components/`:
+- `StoryText.svelte`: a story's text as prose (one `<p>` of spans, `whitespace-pre-wrap` on each span, hovering shows the author) or as a "who wrote what" list. A `dark` variant for the story page, which highlights the newest part, and a `paper` one for the reader.
+- `StoryReader.svelte`: the book page. A cream card with a serif title, a byline built with `Intl.ListFormat` ("alice, bob and cem" / "alice, bob ve cem"), the finished date (`Intl.DateTimeFormat`), the text with a drop cap (`first-letter:` on the paragraph, since `::first-letter` doesn't work on inline spans) and "The End". It takes a minimal story shape, so it can also show a public story.
 
 🔒 Pages in the `src/routes/(app)/` route group need a login. `/login` and `/signup` live in `src/routes/(auth)/`, whose layout sends an already logged-in user on to `?redirectTo` (or `/`). Folder names in parentheses don't appear in the URL.
 

@@ -60,6 +60,12 @@
 
 	"library_empty_title": "Henüz bitmiş bir hikâye yok.",
 	"library_empty_hint": "Yer aldığın bir hikâye bittiğinde onu burada yeniden okuyabilirsin.",
+	"library_back": "Kütüphaneye dön",
+
+	"reader_by": "Yazanlar: {names}",
+	"reader_finished_on": "{date} tarihinde bitti",
+	"reader_the_end": "Son",
+	"reader_empty": "Bu hikâyeye hiçbir şey yazılmadı.",
 
 	"story_limit_word": "Tek kelime",
 	"story_limit_sentence": "Tek cümle",
@@ -75,6 +81,7 @@
 	"story_your_turn": "Sıra sende!",
 	"story_waiting_for": "{number}. turu yazması için {username} bekleniyor.",
 	"story_finished_banner": "Bu hikâye bitti. Artık yeni tur yazılamaz.",
+	"story_read_in_library": "Kütüphanede oku",
 	"story_refresh": "Yenile",
 	"story_back": "Ana sayfaya dön",
 

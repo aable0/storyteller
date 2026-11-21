@@ -7,6 +7,7 @@
 	import { session } from '$lib/session.svelte';
 	import { limitLabel } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
+	import StoryText from '../../../../components/StoryText.svelte';
 	import WriteTurn from './WriteTurn.svelte';
 
 	let { data } = $props();
@@ -99,6 +100,9 @@
 			{#if story.status === 'finished'}
 				<p class="rounded-md border border-gray-700 bg-gray-900 px-4 py-3">
 					{m.story_finished_banner()}
+					<a href="/library/{story.id}" class="ml-1 whitespace-nowrap underline">
+						{m.story_read_in_library()}
+					</a>
 				</p>
 			{:else if myTurn}
 				<p class="text-lg font-semibold text-blue-300">{m.story_your_turn()}</p>
@@ -111,30 +115,13 @@
 			<section class="rounded-lg bg-gray-950 p-5 ring-1 ring-gray-800">
 				{#if story.contributions.length === 0}
 					<p class="italic text-gray-400">{m.story_empty()}</p>
-				{:else if showAuthors}
-					<ol class="space-y-2">
-						{#each story.contributions as contribution (contribution.turn)}
-							<li class="break-words">
-								<span class="text-blue-400">{contribution.author.username}:</span>
-								<span class="whitespace-pre-wrap">{contribution.text}</span>
-							</li>
-						{/each}
-					</ol>
 				{:else}
-					<!-- The story as one text. Hovering a part shows its author; the
-					     newest part is highlighted. Only the spans keep line breaks
-					     (pre-wrap): on the <p> it would also show this template's
-					     indentation as spaces. -->
-					<p class="break-words font-serif text-lg leading-relaxed">
-						{#each story.contributions as contribution, i (contribution.turn)}
-							<span
-								title={contribution.author.username}
-								class="whitespace-pre-wrap {i === story.contributions.length - 1
-									? 'rounded bg-blue-950'
-									: ''}">{contribution.text}</span
-							>{' '}
-						{/each}
-					</p>
+					<StoryText
+						contributions={story.contributions}
+						{showAuthors}
+						highlightLast
+						proseClass="text-lg leading-relaxed"
+					/>
 				{/if}
 			</section>
 
