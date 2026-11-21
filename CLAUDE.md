@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project
+
+StoryTeller is a private web app where a group of friends write stories together, one turn at a time (async, strict round-robin, accounts required, EN/TR interface). The product description and the **roadmap (source of truth for what to build next)** are in `README.md`. Read it before starting a phase.
+
+Scope rule: this is for a private friend group. Don't add public-scale features (moderation, rate limiting, timers, real-time sync, notification channels…) unless the user asks. They are listed under "Later / if we go public" in the README on purpose.
+
+## Layout
+
+```
+backend/                 Go module `storyteller` (Fiber v2, pgx v5)
+  cmd/main.go            entry point: loads env, connects DB, sets CORS, registers routes, listens on :3000
+  config/                env var access (godotenv)
+  internal/db/           pgx pool + queries
+  internal/handlers/     HTTP handlers
+  routes/routes.go       route registration (`/api/...`)
+client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
+  src/routes/            pages (file-based routing)
+  src/components/        shared components
+  src/lib/               `$lib` alias
+docs/                    architecture.md, api.md, decisions.md
+```
+
+## Commands
+
+Backend (run from `backend/`):
+- Run: `go run ./cmd/main.go` (needs `backend/.env` and a reachable Postgres)
+- Build / vet / test: `go build ./... && go vet ./... && go test ./...`
+- Format: `gofmt -w .`
+
+Client (run from `client/`):
+- Install: `npm install`
+- Dev server: `npm run dev` (http://localhost:5173)
+- Type check: `npm run check`
+- Lint / format: `npm run lint` / `npm run format`
+
+Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installed. Use `docker exec` into the Postgres container instead.
+
+## Conventions
+
+- **Go:** gofmt formatting. Never ignore returned errors. Handlers return JSON. Keep SQL in `internal/db`. Use pgx v5 only (never the v3 `github.com/jackc/pgx` import).
+- **Svelte:** Svelte 5 runes (`$props`, `$state`, `$derived`) and the new event syntax (`onsubmit`, not `on:submit`). Use Prettier settings from `client/.prettierrc` (tabs, single quotes, width 100).
+- **UI text:** once i18n exists (Phase 2), never hard-code user-facing strings. Add them to both `en` and `tr`.
+- **API errors:** return a stable machine-readable error code alongside the message, so the frontend can translate it.
+- **Security:** never commit `.env` files or secrets. Never log passwords or tokens.
+
+## Workflow
+
+- Work one roadmap phase at a time. Start a phase in plan mode and get the user's approval before implementing.
+- About **one commit per roadmap task**, committed directly to `main` (solo project). Commit messages explain *why*.
+- **Docs are updated in the same commit as the code they describe:**
+  - `docs/api.md` when endpoints, request/response shapes, or error codes change
+  - `docs/architecture.md` when structure, data model, or request flow changes
+  - `docs/decisions.md` when a non-obvious choice is made (library, pattern, trade-off)
+  - `README.md` to tick roadmap checkboxes and keep *Getting Started* accurate
+- Write tests within the phase that introduces the code, not later.
+- The user is learning Go/Svelte/Claude Code. After each task, give a short walkthrough of what changed and why.
+- Before declaring a phase done: build, vet, test, `npm run check`, and suggest the user run `/code-review`.

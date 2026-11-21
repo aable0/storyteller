@@ -1,0 +1,41 @@
+# Decisions
+
+A short log of the non-obvious choices in this project and the reasons behind them. Add an entry whenever a decision is made that someone (including future you) might later ask "why is it like this?" about. Newest entries go at the bottom.
+
+Format: **date: decision.** Why, plus the alternatives that were considered.
+
+---
+
+**2025-01-18: Svelte instead of React for the frontend.**
+The project started with React and was switched to SvelteKit (commit `18ffe13`).
+
+**2026-11-21: StoryTeller is an async, long-running story, not a live game.**
+Friends write their turn whenever they get to it, possibly days apart. So there are no WebSockets, no presence, and no disconnect handling. Alternatives considered: live multiplayer rooms, an AI narrator, solo AI co-writing.
+
+**2026-11-21: Private, friends-only scope.**
+Public-scale concerns (moderation, rate limiting, stalled players, scaling) are postponed until the app is opened to strangers. They're listed under "Later / if we go public" in the README.
+
+**2026-11-21: Keep the stack (Go Fiber + SvelteKit + PostgreSQL).**
+Little code existed, so a rewrite would have been cheap, but the stack works and fits the project. Dependencies will be updated along the way.
+
+**2026-11-21: Strict round-robin turns, no timers or skipping.**
+In a small friend group an absent player isn't a real problem. Skip, kick and timer features are postponed.
+
+**2026-11-21: Accounts required to join a story.**
+This reuses the existing auth. Guest joining (invite link plus a nickname) was considered and rejected for now.
+
+**2026-11-21: The host sets each story's contribution limit (one word, one sentence, or N characters) and ends the story manually.**
+There's no fixed story length. Only the character limit is strictly enforced. "One sentence" is a soft rule.
+
+**2026-11-21: Members can join an active story by invite link and are added to the end of the turn order.**
+
+**2026-11-21: Finished stories are kept in a library, with a public read-only share link.**
+
+**2026-11-21: "Your turn" notifications are in-app only (dashboard badges).**
+Email, push and chat-bot notifications are postponed.
+
+**2026-11-21: The interface is bilingual (English and Turkish) through i18n, set up in Phase 2, before the main feature work.**
+Adding i18n later would mean rewriting every page's strings.
+
+**2026-11-21: Don't rewrite git history to remove the committed `.env`.**
+The repo is private, so it's enough to untrack the file and change the secrets it contained.
