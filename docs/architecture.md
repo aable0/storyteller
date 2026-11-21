@@ -74,13 +74,28 @@ Usernames keep the case they were typed with, but uniqueness and login ignore it
 
 ## Client
 
+The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so pages render only in the browser (see `docs/decisions.md`).
+
 | Route        | State                                                          |
 | ------------ | -------------------------------------------------------------- |
-| `/`          | SvelteKit template page (to be replaced in Phase 2)            |
+| `/`          | 🔒 Placeholder home page ("Welcome, name"). Phase 2 replaces it with the app shell |
 | `/login`     | Form that posts to `/api/login`. The result is only logged to the console |
 | `/signup`    | Form that posts to `/api/register`. The result is only logged to the console |
-| `/tellStory` | Static mockup of the story view (hard-coded messages)          |
+| `/tellStory` | 🔒 Static mockup of the story view (hard-coded messages)       |
+
+🔒 Pages in the `src/routes/(app)/` route group need a login. The `(app)` folder doesn't appear in the URL.
+
+### Session and route protection
+
+- `src/lib/session.svelte.ts` holds `session` (`{ user, loaded }`, a `$state` object). `loadSession(fetch)` fills it from `GET /api/me` once; `setUser(user)` is called after login/signup and `logout()` calls `POST /api/logout`. Components read `session.user` and update automatically.
+- `src/routes/(app)/+layout.ts` runs before any protected page: it awaits `loadSession` and, if there's no user, redirects to `/login?redirectTo=<the page they wanted>`.
+- `src/routes/(app)/+layout.svelte` is a minimal header with the username and a **Log out** button.
+- `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
+
+### Talking to the API
+
+- `api<T>(path, { method, body, fetch })` in `src/lib/api.ts` sends JSON with `credentials: 'include'` (so the cookie travels cross-origin in development) and never throws: it returns `{ ok: true, data }` or `{ ok: false, code, status }`. An unreachable backend gives the code `network_error`.
+- `errorMessage(code)` in `src/lib/errors.ts` is the one place that turns error codes into text, so Phase 2 only has to translate that file.
+- `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
 
 Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value).
-
-API calls build their URL with `apiUrl(path)` from `src/lib/api.ts`. The base URL comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.

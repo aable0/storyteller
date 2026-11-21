@@ -7,3 +7,73 @@ import { PUBLIC_API_URL } from '$env/static/public';
 export function apiUrl(path: string): string {
 	return PUBLIC_API_URL.replace(/\/+$/, '') + path;
 }
+
+/** A user as the API returns it (never includes the password hash). */
+export interface User {
+	id: number;
+	username: string;
+	email: string;
+}
+
+/**
+ * The outcome of an API call: either the parsed JSON body, or the
+ * error `code` from the backend (see docs/api.md). `network_error`
+ * means the backend couldn't be reached at all.
+ */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; code: string; status: number };
+
+interface ApiOptions {
+	method?: 'GET' | 'POST';
+	/** Sent as JSON. */
+	body?: unknown;
+	/** Pass the `fetch` given to a `load` function when calling from one. */
+	fetch?: typeof fetch;
+}
+
+/**
+ * Calls the backend. Always sends the login cookie, and never throws:
+ * failures come back as `{ ok: false, code }` so the page can show a
+ * message for the code.
+ */
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiResult<T>> {
+	const doFetch = options.fetch ?? fetch;
+	const hasBody = options.body !== undefined;
+
+	let response: Response;
+	try {
+		response = await doFetch(apiUrl(path), {
+			method: options.method ?? 'GET',
+			headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+			body: hasBody ? JSON.stringify(options.body) : undefined,
+			// Send and accept the httpOnly `jwt` cookie, even though the
+			// API is on another origin (port) during development.
+			credentials: 'include'
+		});
+	} catch {
+		return { ok: false, code: 'network_error', status: 0 };
+	}
+
+	let json: unknown = null;
+	try {
+		json = await response.json();
+	} catch {
+		// Not JSON (e.g. a proxy error page). Handled below.
+	}
+
+	if (response.ok && json !== null) {
+		return { ok: true, data: json as T };
+	}
+	return { ok: false, code: errorCode(json), status: response.status };
+}
+
+function errorCode(json: unknown): string {
+	if (
+		typeof json === 'object' &&
+		json !== null &&
+		'code' in json &&
+		typeof json.code === 'string'
+	) {
+		return json.code;
+	}
+	return 'internal_error';
+}

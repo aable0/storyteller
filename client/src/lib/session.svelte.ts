@@ -1,0 +1,57 @@
+// Who is logged in, shared by every page.
+//
+// The login cookie is httpOnly, so JavaScript can't look inside it.
+// Instead we ask the backend (`GET /api/me`) once, and keep the answer
+// here. Login, signup and logout update it directly.
+//
+// `session` is a `$state` object: components that read `session.user`
+// re-render when it changes. Its properties are changed, but the object
+// itself is never replaced, because an exported `$state` can't be
+// reassigned.
+
+import { api, type User } from './api';
+
+export const session = $state<{ user: User | null; loaded: boolean }>({
+	user: null,
+	loaded: false
+});
+
+let pending: Promise<void> | null = null;
+
+/**
+ * Fills `session` from `/api/me` the first time it's called; later calls
+ * return immediately. Call it from a `load` function, passing its `fetch`.
+ */
+export function loadSession(fetchFn: typeof fetch): Promise<void> {
+	if (session.loaded) return Promise.resolve();
+	// Share one request if several loads ask at the same time.
+	pending ??= fetchMe(fetchFn).finally(() => (pending = null));
+	return pending;
+}
+
+async function fetchMe(fetchFn: typeof fetch): Promise<void> {
+	const result = await api<{ user: User }>('/api/me', { fetch: fetchFn });
+	if (result.ok) {
+		setUser(result.data.user);
+	} else {
+		session.user = null;
+		// Only trust a clear "not logged in". After a network or server
+		// error, ask again on the next navigation.
+		session.loaded = result.code === 'unauthenticated';
+	}
+}
+
+/** Records the user after a successful login or signup. */
+export function setUser(user: User): void {
+	session.user = user;
+	session.loaded = true;
+}
+
+/** Logs out on the server (deletes the cookie) and forgets the user here. */
+export async function logout(): Promise<void> {
+	await api('/api/logout', { method: 'POST' });
+	// Forget the user even if the request failed: the page should not
+	// keep showing someone as logged in after they clicked "Log out".
+	session.user = null;
+	session.loaded = true;
+}
