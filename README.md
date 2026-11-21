@@ -22,7 +22,7 @@ It's built for a private group of friends, not as a public platform. Problems th
   - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
   - Every member can read the story so far at any time: all of it, or in a blind story only the last *N* parts.
 - **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
-- **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you.
+- **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you, and open pages update as soon as something changes (live updates).
 - **Library:** finished stories can be reread by their members and shared through a public read-only link.
 - **Languages:** the interface is available in **English and Turkish**. Stories can be written in any language.
 
@@ -163,17 +163,17 @@ The heart of the app, built as one complete slice from database to UI.
   - Turkish and other Unicode text render correctly (embedded font).
 - [x] **Tests.**
 
-### Phase 9: Live updates (SSE) ⚡
-- [ ] **Server-Sent Events:** one-way pushes to open tabs (dashboard and story page) for:
+### Phase 9: Live updates (SSE) ⚡ ✅
+- [x] **Server-Sent Events:** one-way pushes to open tabs (dashboard and story page) for:
   - a turn written or skipped;
   - a member joining or being removed;
   - an edit requested or applied;
   - a story finished.
-- [ ] **What's left out:** no typing indicators, no online presence.
-- [ ] **Event content:** an event says only *what* changed. The page then refetches through the normal API, so blind-mode filtering stays in one place.
-- [ ] **Typed text is kept** when an update arrives.
-- [ ] **Fallback:** polling and the refetch on returning to the tab stay.
-- [ ] **Tests.**
+- [x] **What's left out:** no typing indicators, no online presence.
+- [x] **Event content:** an event says only *what* changed. The page then refetches through the normal API, so blind-mode filtering stays in one place.
+- [x] **Typed text is kept** when an update arrives.
+- [x] **Fallback:** polling and the refetch on returning to the tab stay.
+- [x] **Tests.**
 
 ### Phase 10: Deploy 🌐
 - [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).

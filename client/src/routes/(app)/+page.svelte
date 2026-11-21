@@ -8,8 +8,9 @@
 
 	let { data } = $props();
 
-	// Refetch the list every 20 s while the tab is visible, and when
-	// coming back to it. Nothing here needs to hold it back.
+	// Refetch the list when a live update arrives (from any of your
+	// stories), every 20 s while the tab is visible, and when coming back
+	// to it. Nothing here needs to hold it back.
 	autoRefresh(() => false);
 	const waiting = $derived(waitingFor(data.stories, session.user?.id).length);
 

@@ -162,10 +162,13 @@ Shared components in `src/components/`:
 - **The story list is loaded by the layout:** after the login guard, `(app)/+layout.ts` also fetches `GET /api/stories` and returns `{ stories, storiesErrorCode }`. Layout data is merged into every page's `data`, so the header (count of stories waiting for you, a blue pill on the Dashboard link), the dashboard and the library all use the same list without fetching it again. The load reads `url.pathname` on every run on purpose: SvelteKit reruns a load only when something it read changes, so this makes the list rerun on every navigation (e.g. right after creating or joining a story). `waitingFor(stories, userId)` in `src/lib/stories.ts` picks the active stories whose `turnHolder` is you.
 - `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
 
-### Auto-refresh
+### Live updates and auto-refresh
 
-There are no live updates (see `docs/decisions.md`). Instead `autoRefresh(paused)` from `src/lib/autoRefresh.svelte.ts`, called by the dashboard and the story page, reruns the page's loads (`invalidateAll()`):
-- every 20 s while the tab is visible, never in a hidden tab;
+**The live stream:** `liveUpdates()` from `src/lib/liveUpdates.svelte.ts`, called once by the `(app)` layout, opens one `EventSource` to `GET /api/events` (with credentials) per tab, **only while the tab is visible**: hiding the tab closes it, showing it opens a new one. A hidden tab therefore holds no connection (browsers allow about 6 per server over HTTP/1.1, and each stream keeps one busy) and its title doesn't change in the background (chosen with the user). The browser reconnects a dropped stream by itself, every 5 s as the server asks; if it gives up for good (a `401`, or an answer that isn't a stream), the module tries again after 30 s. Leaving the `(app)` group (logging out) closes it. Listeners register with `onLiveUpdate(fn)` and are called on every event **and on every (re)connection**, since events sent while the stream was down are lost.
+
+**Refreshing:** `autoRefresh(paused)` from `src/lib/autoRefresh.svelte.ts`, called by the dashboard and the story page, reruns the page's loads (`invalidateAll()`):
+- as soon as a live update arrives, for **any** of your stories (so the story page's "waiting" count in the header stays current too). If the page is busy (`paused()`) or a refresh is already running (it may have fetched just before the change), the update is remembered (`wanted`) and the refresh runs as soon as that's over;
+- every 20 s while the tab is visible, never in a hidden tab (the fallback in case an update is missed);
 - at once when you come back to the tab (`visibilitychange`), and the 20 s count restarts then;
 - never while `paused()` is true. The story page pauses while a turn, a skip, a removal, an edit or an answer to an edit request is being sent (the bindable `busy` props of `WriteTurn`, `SkipTurn`, `Members`, `EditParts` and `EditRequests`), while "End story" is being sent, and during a manual Refresh.
 

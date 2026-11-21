@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { liveUpdates } from '$lib/liveUpdates.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { logout, session } from '$lib/session.svelte';
 	import { waitingFor } from '$lib/stories';
@@ -8,6 +9,11 @@
 
 	let { children, data } = $props();
 	let loggingOut = $state(false);
+
+	// One live-update stream for every logged-in page of this tab. The
+	// dashboard and the story page refresh when it says something changed
+	// (see autoRefresh); it closes when you log out and leave this group.
+	liveUpdates();
 
 	// How many stories are waiting for this user's turn, shown on the
 	// Dashboard link. The list comes from this group's +layout.ts.

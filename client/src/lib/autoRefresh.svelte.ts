@@ -1,35 +1,53 @@
-// Keeps a page's data fresh without live updates (see docs/decisions.md):
-// it reruns the page's load functions (invalidateAll) when you come back
-// to the tab, and every 20 seconds while the tab is visible. Hidden tabs
-// never poll.
+// Keeps a page's data fresh: it reruns the page's load functions
+// (invalidateAll)
+// - as soon as a live update says something changed (liveUpdates.svelte.ts),
+// - when you come back to the tab,
+// - and every 20 seconds while the tab is visible, in case a live update
+//   was missed (the stream can drop, or a proxy can hold it back).
+// Hidden tabs never refresh.
 //
 // Call it while a component is being set up (it uses $effect, so it
 // stops by itself when the component goes away):
 //
-//     autoRefresh(() => sending);  // skipped while `sending` is true
+//     autoRefresh(() => sending);  // held back while `sending` is true
 
 import { invalidateAll } from '$app/navigation';
+import { onLiveUpdate } from '$lib/liveUpdates.svelte';
 
 export const REFRESH_INTERVAL_MS = 20_000;
 
 /**
  * @param paused Checked before each refresh; while it returns true,
- *   refreshes are skipped (e.g. while a turn is being sent).
+ *   refreshes are skipped (e.g. while a turn is being sent). A live
+ *   update that arrives meanwhile isn't lost: it refreshes as soon as
+ *   paused() turns false.
  */
 export function autoRefresh(paused: () => boolean, intervalMs = REFRESH_INTERVAL_MS): void {
-	$effect(() => {
-		let running = false;
-		let timer: ReturnType<typeof setInterval> | undefined;
+	let running = $state(false);
+	// A live update asked for a refresh that hasn't run yet: the page was
+	// busy, or a refresh was already under way (it may have fetched just
+	// before the change).
+	let wanted = $state(false);
 
-		async function refresh() {
-			if (running || paused() || document.visibilityState !== 'visible') return;
-			running = true;
-			try {
-				await invalidateAll();
-			} finally {
-				running = false;
-			}
+	async function refresh() {
+		if (running || paused() || document.visibilityState !== 'visible') return;
+		wanted = false;
+		running = true;
+		try {
+			await invalidateAll();
+		} finally {
+			running = false;
 		}
+	}
+
+	// Runs a wanted refresh once nothing holds it back. paused() reads the
+	// page's own $state, so this reruns when the page stops being busy.
+	$effect(() => {
+		if (wanted && !running && !paused()) void refresh();
+	});
+
+	$effect(() => {
+		let timer: ReturnType<typeof setInterval> | undefined;
 
 		function stop() {
 			clearInterval(timer);
@@ -52,10 +70,14 @@ export function autoRefresh(paused: () => boolean, intervalMs = REFRESH_INTERVAL
 			}
 		}
 
+		const stopListening = onLiveUpdate(() => {
+			wanted = true;
+		});
 		document.addEventListener('visibilitychange', onVisibilityChange);
 		if (document.visibilityState === 'visible') start();
 		return () => {
 			stop();
+			stopListening();
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 		};
 	});

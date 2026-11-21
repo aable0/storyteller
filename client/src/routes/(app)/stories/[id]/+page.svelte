@@ -88,18 +88,20 @@
 	let editSending = $state(false);
 	let deciding = $state(false);
 
-	// There are no live updates: this reruns the page's load function to
-	// fetch the latest version of the story.
+	// Reruns the page's load function to fetch the latest version of the
+	// story (after this page's own actions, and the Refresh button).
 	async function refresh() {
 		refreshing = true;
 		await invalidateAll();
 		refreshing = false;
 	}
 
-	// Refetch every 20 s while the tab is visible and when coming back to
-	// it, but never while a turn, a skip, a removal, an edit, an answer to
-	// an edit request or the end of the story is being sent. A half-typed
-	// edit survives a refresh (see EditParts).
+	// Refetch when a live update arrives, every 20 s while the tab is
+	// visible and when coming back to it, but never while a turn, a skip,
+	// a removal, an edit, an answer to an edit request or the end of the
+	// story is being sent (a live update then waits until it's done). A
+	// half-typed turn or edit survives a refresh (see `draft` and
+	// EditParts).
 	autoRefresh(
 		() => sending || skipping || removing || editSending || deciding || ending || refreshing
 	);
