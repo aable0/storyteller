@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"fmt"
-	"storyteller/config"
 	"storyteller/internal/db"
 	"time"
 
@@ -16,7 +15,7 @@ type loginUser struct {
 	Password string `json:"password"`
 }
 
-func Login(c *fiber.Ctx) error {
+func (h *Handler) Login(c *fiber.Ctx) error {
 
 	var userLogin loginUser
 
@@ -35,13 +34,13 @@ func Login(c *fiber.Ctx) error {
 	}
 
 	if VerifyPassword(userLogin.Password, user.Password) {
-		token, _ := CreateToken(user.Username, user.Email)
+		token, _ := CreateToken(h.cfg.SecretKey, user.Username, user.Email)
 		c.Cookie(&fiber.Cookie{
 			Name:     "jwt",
 			Value:    token,
 			Path:     "/",
 			HTTPOnly: true,
-			Secure:   config.GetProduciton(),
+			Secure:   h.cfg.Production,
 			SameSite: "Strict",
 		})
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
@@ -62,8 +61,8 @@ func VerifyPassword(password, hash string) bool {
 	return err == nil
 }
 
-func CreateToken(username, email string) (string, error) {
-	secretKey := []byte(config.GetSecretKeyOfToken())
+func CreateToken(secret, username, email string) (string, error) {
+	secretKey := []byte(secret)
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"username":   username,

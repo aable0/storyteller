@@ -2,14 +2,13 @@ package handlers
 
 import (
 	"fmt"
-	"storyteller/config"
 	"storyteller/internal/db"
 
 	"github.com/gofiber/fiber/v2"
 	"golang.org/x/crypto/bcrypt"
 )
 
-func Register(c *fiber.Ctx) error {
+func (h *Handler) Register(c *fiber.Ctx) error {
 	var user db.User
 	if err := c.BodyParser(&user); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -28,13 +27,13 @@ func Register(c *fiber.Ctx) error {
 	}
 	fmt.Println(user)
 	// Set token
-	token, _ := CreateToken(user.Username, user.Email)
+	token, _ := CreateToken(h.cfg.SecretKey, user.Username, user.Email)
 	c.Cookie(&fiber.Cookie{
 		Name:     "jwt",
 		Value:    token,
 		Path:     "/",
 		HTTPOnly: true,
-		Secure:   config.GetProduciton(),
+		Secure:   h.cfg.Production,
 		SameSite: "Strict",
 	})
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{

@@ -1,0 +1,159 @@
+package config
+
+import (
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// validEnv is a complete, valid configuration. Each test case starts
+// from it and changes one variable.
+var validEnv = map[string]string{
+	"POSTGRES_URL": "postgres://u:p@localhost:5432/db",
+	"SECRET_KEY":   strings.Repeat("k", minSecretKeyLength),
+	"PRODUCTION":   "false",
+	"PORT":         "4000",
+	"CORS_ORIGINS": "http://localhost:5173",
+}
+
+// unset marks a variable that should be removed from the environment.
+const unset = "<unset>"
+
+// setEnv applies validEnv plus the overrides for this test only.
+// t.Setenv restores the previous values when the test ends.
+func setEnv(t *testing.T, overrides map[string]string) {
+	t.Helper()
+	for k, v := range validEnv {
+		t.Setenv(k, v)
+	}
+	for k, v := range overrides {
+		t.Setenv(k, "") // registers the restore
+		if v == unset {
+			if err := os.Unsetenv(k); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		t.Setenv(k, v)
+	}
+}
+
+func TestFromEnvValid(t *testing.T) {
+	setEnv(t, nil)
+
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := Config{
+		DatabaseURL: validEnv["POSTGRES_URL"],
+		SecretKey:   validEnv["SECRET_KEY"],
+		Production:  false,
+		Port:        "4000",
+		CORSOrigins: []string{"http://localhost:5173"},
+	}
+	if !reflect.DeepEqual(cfg, want) {
+		t.Errorf("got %+v, want %+v", cfg, want)
+	}
+}
+
+func TestFromEnvDefaults(t *testing.T) {
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		check     func(t *testing.T, cfg Config)
+	}{
+		{
+			name:      "PRODUCTION unset defaults to true",
+			overrides: map[string]string{"PRODUCTION": unset},
+			check: func(t *testing.T, cfg Config) {
+				if !cfg.Production {
+					t.Error("Production = false, want true")
+				}
+			},
+		},
+		{
+			name:      "PRODUCTION=true",
+			overrides: map[string]string{"PRODUCTION": "true"},
+			check: func(t *testing.T, cfg Config) {
+				if !cfg.Production {
+					t.Error("Production = false, want true")
+				}
+			},
+		},
+		{
+			name:      "PORT unset defaults to 3000",
+			overrides: map[string]string{"PORT": unset},
+			check: func(t *testing.T, cfg Config) {
+				if cfg.Port != "3000" {
+					t.Errorf("Port = %q, want 3000", cfg.Port)
+				}
+			},
+		},
+		{
+			name:      "CORS origins are split and trimmed",
+			overrides: map[string]string{"CORS_ORIGINS": " http://localhost:5173 , https://example.com/ ,"},
+			check: func(t *testing.T, cfg Config) {
+				want := []string{"http://localhost:5173", "https://example.com"}
+				if !reflect.DeepEqual(cfg.CORSOrigins, want) {
+					t.Errorf("CORSOrigins = %q, want %q", cfg.CORSOrigins, want)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setEnv(t, tt.overrides)
+			cfg, err := FromEnv()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			tt.check(t, cfg)
+		})
+	}
+}
+
+func TestFromEnvInvalid(t *testing.T) {
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		wantInErr string
+	}{
+		{"POSTGRES_URL missing", map[string]string{"POSTGRES_URL": unset}, "POSTGRES_URL is required"},
+		{"SECRET_KEY missing", map[string]string{"SECRET_KEY": unset}, "SECRET_KEY must be at least"},
+		{"SECRET_KEY too short", map[string]string{"SECRET_KEY": "short"}, "SECRET_KEY must be at least"},
+		{"PRODUCTION invalid", map[string]string{"PRODUCTION": "banana"}, "PRODUCTION must be true or false"},
+		{"PORT not a number", map[string]string{"PORT": "abc"}, "PORT must be a number"},
+		{"PORT out of range", map[string]string{"PORT": "70000"}, "PORT must be a number"},
+		{"CORS_ORIGINS missing", map[string]string{"CORS_ORIGINS": unset}, "CORS_ORIGINS is required"},
+		{"CORS_ORIGINS wildcard", map[string]string{"CORS_ORIGINS": "*"}, `can't be "*"`},
+		{"CORS_ORIGINS no scheme", map[string]string{"CORS_ORIGINS": "localhost:5173"}, "must look like"},
+		{"CORS_ORIGINS with path", map[string]string{"CORS_ORIGINS": "http://localhost:5173/app"}, "must look like"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setEnv(t, tt.overrides)
+			_, err := FromEnv()
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			if !strings.Contains(err.Error(), tt.wantInErr) {
+				t.Errorf("error %q doesn't mention %q", err, tt.wantInErr)
+			}
+		})
+	}
+}
+
+func TestFromEnvReportsAllProblems(t *testing.T) {
+	setEnv(t, map[string]string{"POSTGRES_URL": unset, "SECRET_KEY": unset})
+	_, err := FromEnv()
+	if err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+	for _, want := range []string{"POSTGRES_URL", "SECRET_KEY"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q doesn't mention %s", err, want)
+		}
+	}
+}

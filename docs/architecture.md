@@ -22,17 +22,29 @@ How StoryTeller fits together. This document describes the **current** state of 
 | Package              | Responsibility                                                       |
 | -------------------- | -------------------------------------------------------------------- |
 | `cmd`                | `main.go`: load `.env`, connect DB (with a ping), apply migrations, configure CORS, register routes, listen |
-| `config`             | Reads environment variables (`POSTGRES_URL`, `SECRET_KEY`, `PRODUCTION`) |
+| `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUSerbyUsername`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`) and password/JWT helpers |
-| `routes`             | Maps URLs to handlers                                                |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`) and password/JWT helpers. `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `routes`             | `Setup(app, cfg)` maps URLs to handlers                              |
+
+### Configuration
+
+Settings come from environment variables. In development they're read from `backend/.env` (copy `backend/.env.example`). In production they're set directly, and a missing `.env` file is fine. `config.FromEnv()` checks everything at startup and reports **all** problems at once. Any problem stops the server with exit code 1.
+
+| Variable       | Required | Default | Rule |
+| -------------- | -------- | ------- | ---- |
+| `POSTGRES_URL` | yes      |         | Postgres connection string |
+| `SECRET_KEY`   | yes      |         | JWT signing key, at least 32 characters |
+| `PRODUCTION`   | no       | `true`  | `true`/`false`. When `true`, cookies are `Secure` (HTTPS only). Unset means production, so forgetting it is the safe mistake |
+| `PORT`         | no       | `3000`  | 1–65535 |
+| `CORS_ORIGINS` | yes      |         | Comma-separated exact origins, e.g. `http://localhost:5173`. `*` is rejected because the API uses credentialed (cookie) requests |
 
 ### Authentication flow
 
 1. `POST /api/register` or `POST /api/login` with JSON credentials.
 2. On register, the password is hashed with bcrypt (cost 14) and the user is inserted.
 3. The backend signs a JWT (HS256, `SECRET_KEY`) with claims `username`, `email`, `exp` (24h).
-4. The JWT is set as the `jwt` cookie: `HttpOnly`, `SameSite=Strict`, `Secure` when `PRODUCTION` isn't `false`.
+4. The JWT is set as the `jwt` cookie: `HttpOnly`, `SameSite=Strict`, and `Secure` unless `PRODUCTION=false`.
 5. *(planned, Phase 1)* Middleware verifies the cookie on protected routes, and `GET /api/me` returns the current user.
 
 ## Data model

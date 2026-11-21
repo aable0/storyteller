@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"log"
+	"strings"
+
 	"storyteller/config"
 	"storyteller/internal/db"
 	"storyteller/routes"
@@ -11,18 +13,17 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
-// TODO: check the docs of "log"
-
 func main() {
-
-	// Load environment variables
-	if err := config.LoadEnvVariables(); err != nil {
-		log.Fatal("Failed to load .env", err)
+	// Read and validate settings first, so bad config stops the server
+	// before it touches the database or accepts requests.
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("Invalid configuration:\n%v", err)
 	}
 
 	// Connect to the database
-	if err := db.Connect(); err != nil {
-		log.Fatal("Failed to connect to the database", err)
+	if err := db.Connect(cfg.DatabaseURL); err != nil {
+		log.Fatal("Failed to connect to the database: ", err)
 	}
 	defer db.DB.Close()
 
@@ -31,19 +32,17 @@ func main() {
 		log.Fatal("Failed to apply database migrations: ", err)
 	}
 
-	// Initilaze the app
 	app := fiber.New()
 
-	// Middlewares
-	// TODO: get origins from .env
+	// The client runs on another origin (port) in development and sends
+	// the auth cookie, so CORS must allow credentials for exact origins.
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173, http://localhost:3000",
+		AllowOrigins:     strings.Join(cfg.CORSOrigins, ","),
 		AllowHeaders:     "Origin, Content-Type, Accept",
 		AllowCredentials: true,
 	}))
 
-	// Setup routes
-	routes.Setup(app)
+	routes.Setup(app, cfg)
 
-	log.Fatal(app.Listen(":3000"))
+	log.Fatal(app.Listen(":" + cfg.Port))
 }

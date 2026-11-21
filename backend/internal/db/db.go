@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"storyteller/config"
 
 	"github.com/jackc/pgx"
 
@@ -19,12 +18,9 @@ type User struct {
 
 var DB *pgxpool.Pool
 
-// TODO: pool config, wt? is the "context"
-
-func Connect() error {
-	connString := config.GetPostgresConnectionString()
-
-	pool, err := pgxpool.New(context.Background(), connString)
+// Connect opens the connection pool and stores it in DB.
+func Connect(databaseURL string) error {
+	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
 		return err
 	}
