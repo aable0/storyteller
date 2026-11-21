@@ -45,3 +45,9 @@ The repo is private, so it's enough to untrack the file and change the secrets i
 
 **2026-11-21: Migrations with goose, embedded in the binary and applied on backend startup.**
 goose takes plain `.sql` files and can be used as a Go library, so migrations ship inside the binary (`embed`) and run automatically when the backend starts. There's no extra tool to install and no step to forget. The newer `goose.NewProvider` API is used instead of goose's package-level globals. Alternatives: golang-migrate (more ceremony: separate up/down files), or a manual migrate command (easy to forget). A Postgres advisory lock (`goose.WithSessionLocker`) makes concurrent runs wait for each other. That covers parallel test packages, and several instances starting at once if that ever happens.
+
+**2026-11-21: Stay on Fiber v2 even though upstream now marks it deprecated in favour of v3.**
+The "keep the stack" decision still holds. v2 still gets patch releases (updated to v2.52.16 in Phase 0), and v3 changes handler signatures and middleware, so moving would mean rewriting every handler now, while there are only two of them but also no need. Revisit before deploying (Phase 5) or if v2 stops getting security fixes.
+
+**2026-11-21: The client reads `PUBLIC_API_URL` through `$env/static/public`.**
+Static env vars are type-checked (`npm run check` fails if the variable is missing) and inlined at build time. The trade-off is that a built client is tied to one API URL. For Phase 5 Docker builds the URL must be passed at **build** time, or this switches to `$env/dynamic/public` if one image needs to serve several environments.
