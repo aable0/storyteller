@@ -61,6 +61,7 @@ func Setup(app *fiber.App, cfg config.Config) {
 	stories.Post("/:id/contributions", h.AddContribution)
 	stories.Post("/:id/end", h.EndStory)
 	stories.Post("/:id/skip", h.SkipTurn)
+	stories.Post("/:id/members/:userId/remove", h.RemoveMember)
 	stories.Post("/:id/share", h.ShareStory)
 
 	// Opening an invite link joins the story. It's a POST (sent by the

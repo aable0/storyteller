@@ -44,11 +44,13 @@ func (h *Handler) ShareStory(c *fiber.Ctx) error {
 // only what's needed to read it. No IDs (of the story or of users), no
 // invite token, nothing about turns or limits.
 type publicStoryJSON struct {
-	Title         string           `json:"title"`
-	CreatedAt     time.Time        `json:"createdAt"`
-	FinishedAt    *time.Time       `json:"finishedAt"`
-	Host          publicUserJSON   `json:"host"`
-	Members       []publicUserJSON `json:"members"` // in turn order
+	Title      string           `json:"title"`
+	CreatedAt  time.Time        `json:"createdAt"`
+	FinishedAt *time.Time       `json:"finishedAt"`
+	Host       publicUserJSON   `json:"host"`
+	Members    []publicUserJSON `json:"members"` // in turn order
+	// The byline: the members, then removed members who wrote a turn.
+	Authors       []publicUserJSON `json:"authors"`
 	Contributions []publicPartJSON `json:"contributions"`
 }
 
@@ -69,10 +71,14 @@ func publicStory(s db.Story) publicStoryJSON {
 		FinishedAt:    s.FinishedAt,
 		Host:          publicUserJSON{Username: s.Host.Username},
 		Members:       make([]publicUserJSON, 0, len(s.Members)),
+		Authors:       make([]publicUserJSON, 0, len(s.Authors)),
 		Contributions: make([]publicPartJSON, 0, len(s.Contributions)),
 	}
 	for _, m := range s.Members {
 		out.Members = append(out.Members, publicUserJSON{Username: m.Username})
+	}
+	for _, a := range s.Authors {
+		out.Authors = append(out.Authors, publicUserJSON{Username: a.Username})
 	}
 	for _, p := range s.Contributions {
 		out.Contributions = append(out.Contributions, publicPartJSON{

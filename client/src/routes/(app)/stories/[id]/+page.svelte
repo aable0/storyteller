@@ -10,6 +10,7 @@
 	import { pageTitle } from '$lib/title';
 	import CopyLink from '../../../../components/CopyLink.svelte';
 	import StoryText from '../../../../components/StoryText.svelte';
+	import Members from './Members.svelte';
 	import SkipTurn from './SkipTurn.svelte';
 	import WriteTurn from './WriteTurn.svelte';
 
@@ -30,7 +31,9 @@
 			: ''
 	);
 
-	const canEnd = $derived(story?.status === 'active' && story.host.id === session.user?.id);
+	// The host's controls (skip, remove, end) only exist while the story
+	// is active.
+	const isActiveHost = $derived(story?.status === 'active' && story.host.id === session.user?.id);
 	// Ending is permanent, so it takes two clicks: "End story", then
 	// "Yes, end it". An inline step instead of confirm(), which looks out
 	// of place and blocks the whole page.
@@ -62,6 +65,7 @@
 	let refreshing = $state(false);
 	let sending = $state(false);
 	let skipping = $state(false);
+	let removing = $state(false);
 
 	// There are no live updates: this reruns the page's load function to
 	// fetch the latest version of the story.
@@ -72,9 +76,9 @@
 	}
 
 	// Refetch every 20 s while the tab is visible and when coming back to
-	// it, but never while a turn, a skip or the end of the story is being
-	// sent.
-	autoRefresh(() => sending || skipping || ending || refreshing);
+	// it, but never while a turn, a skip, a removal or the end of the
+	// story is being sent.
+	autoRefresh(() => sending || skipping || removing || ending || refreshing);
 </script>
 
 <svelte:head>
@@ -149,33 +153,7 @@
 		</div>
 
 		<aside class="space-y-6 lg:w-72">
-			<section>
-				<h2 class="text-lg font-semibold">{m.story_members_title()}</h2>
-				<ol class="mt-2 space-y-1">
-					{#each story.members as member (member.id)}
-						{@const writing = turn?.userId === member.id}
-						<li
-							class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 {writing
-								? 'bg-blue-950 ring-1 ring-blue-700'
-								: 'bg-gray-900'}"
-						>
-							<span class="w-5 shrink-0 text-right text-sm text-gray-500">{member.position}.</span>
-							<span class="break-all">{member.username}</span>
-							{#if member.id === story.host.id}
-								<span class="badge">{m.story_member_host()}</span>
-							{/if}
-							{#if member.id === session.user?.id}
-								<span class="badge">{m.story_member_you()}</span>
-							{/if}
-							{#if writing}
-								<span class="ml-auto shrink-0 text-xs text-blue-300">
-									{m.story_member_writing()}
-								</span>
-							{/if}
-						</li>
-					{/each}
-				</ol>
-			</section>
+			<Members {story} canRemove={isActiveHost} onchange={refresh} bind:busy={removing} />
 
 			{#if inviteUrl}
 				<section>
@@ -185,7 +163,7 @@
 				</section>
 			{/if}
 
-			{#if canEnd && turn && turnHolder}
+			{#if isActiveHost && turn && turnHolder}
 				<SkipTurn
 					storyId={story.id}
 					turn={turn.number}
@@ -196,7 +174,7 @@
 				/>
 			{/if}
 
-			{#if canEnd}
+			{#if isActiveHost}
 				<section>
 					{#if confirmingEnd}
 						<p class="text-sm text-gray-300">{m.story_end_confirm()}</p>

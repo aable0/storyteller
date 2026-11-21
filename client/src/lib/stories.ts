@@ -50,6 +50,8 @@ export interface Story {
 	finishedAt: string | null;
 	members: Member[];
 	contributions: Contribution[];
+	/** The byline: the members in turn order, then removed members who wrote a turn. */
+	authors: UserRef[];
 	/** Only sent to the host, while the story is active. */
 	inviteToken?: string;
 	/** The public read link's token, once a member has shared the finished story. */
@@ -65,6 +67,8 @@ export interface PublicStory {
 	finishedAt: string | null;
 	host: { username: string };
 	members: { username: string }[];
+	/** The byline: the members in turn order, then removed members who wrote a turn. */
+	authors: { username: string }[];
 	contributions: { turn: number; author: { username: string }; text: string }[];
 }
 

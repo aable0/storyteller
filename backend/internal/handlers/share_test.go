@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -85,4 +86,44 @@ func TestShareStory(t *testing.T) {
 	// The invite token is not a read link.
 	wantError(t, send(t, app, "GET", "/api/shared/"+story.InviteToken, "", ""),
 		fiber.StatusNotFound, "share_not_found")
+}
+
+// A removed member's turns keep their name on the public page, byline
+// included.
+func TestSharedStoryNamesRemovedAuthors(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend := newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", friend.cookie)
+	writeTurn(t, app, host, story.ID, 1, "Once")
+	writeTurn(t, app, friend, story.ID, 2, "upon")
+	send(t, app, "POST", storyPath(story.ID, fmt.Sprintf("/members/%d/remove", friend.ID)), `{"block":false}`, host.cookie)
+	send(t, app, "POST", storyPath(story.ID, "/end"), "", host.cookie)
+	r := send(t, app, "POST", storyPath(story.ID, "/share"), "", host.cookie)
+	var shared struct {
+		ShareToken string `json:"shareToken"`
+	}
+	if err := json.Unmarshal([]byte(r.body), &shared); err != nil {
+		t.Fatal(err)
+	}
+
+	r = send(t, app, "GET", "/api/shared/"+shared.ShareToken, "", "")
+	var v struct {
+		Story struct {
+			Members       []struct{ Username string } `json:"members"`
+			Authors       []struct{ Username string } `json:"authors"`
+			Contributions []struct {
+				Author struct{ Username string } `json:"author"`
+			} `json:"contributions"`
+		} `json:"story"`
+	}
+	if err := json.Unmarshal([]byte(r.body), &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Story.Members) != 1 || len(v.Story.Authors) != 2 ||
+		v.Story.Authors[0].Username != host.Username || v.Story.Authors[1].Username != friend.Username ||
+		len(v.Story.Contributions) != 2 || v.Story.Contributions[1].Author.Username != friend.Username {
+		t.Errorf("public story: %s", r.body)
+	}
 }

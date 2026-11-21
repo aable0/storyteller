@@ -56,6 +56,11 @@ const (
 	// Sharing (Phase 4)
 	codeStoryNotFinished = "story_not_finished"
 	codeShareNotFound    = "share_not_found"
+
+	// Removing members (Phase 5)
+	codeMemberNotFound   = "member_not_found"
+	codeCannotRemoveHost = "cannot_remove_host"
+	codeJoinBlocked      = "join_blocked"
 )
 
 // errorResponse sends the standard error shape:

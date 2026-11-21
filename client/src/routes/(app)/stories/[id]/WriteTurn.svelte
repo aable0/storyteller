@@ -56,9 +56,12 @@
 			return;
 		}
 		errorCode = result.code;
-		// The story moved on (or ended) since the page was loaded: show
-		// the current version. The error stays visible to explain why.
-		if (['turn_taken', 'not_your_turn', 'story_finished'].includes(result.code)) {
+		// The story moved on (or ended, or you were removed from it)
+		// since the page was loaded: show the current version. The error
+		// stays visible to explain why.
+		if (
+			['turn_taken', 'not_your_turn', 'story_finished', 'story_not_found'].includes(result.code)
+		) {
 			await onchange();
 		}
 	}

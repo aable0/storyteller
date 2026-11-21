@@ -41,6 +41,12 @@ var (
 	ErrStoryNotFinished = errors.New("story is not finished")
 	// ErrShareNotFound: no finished story has this share token.
 	ErrShareNotFound = errors.New("shared story not found")
+	// ErrMemberNotFound: the user to remove isn't a member of the story.
+	ErrMemberNotFound = errors.New("member not found")
+	// ErrCannotRemoveHost: the host can't be removed from their story.
+	ErrCannotRemoveHost = errors.New("the host can't be removed")
+	// ErrJoinBlocked: the host removed this user and blocked them.
+	ErrJoinBlocked = errors.New("blocked from this story")
 )
 
 // UserRef is the public part of a user, as shown next to stories.
@@ -92,9 +98,12 @@ type Story struct {
 	FinishedAt    *time.Time     `json:"finishedAt"`
 	Members       []Member       `json:"members"`
 	Contributions []Contribution `json:"contributions"`
-	InviteToken   string         `json:"-"`
-	ShareToken    *string        `json:"-"` // nil until a member shares the finished story
-	TurnPosition  int            `json:"-"`
+	// Authors is the byline: the members in turn order, then anyone
+	// who was removed but wrote at least one turn (see bylineAuthors).
+	Authors      []UserRef `json:"authors"`
+	InviteToken  string    `json:"-"`
+	ShareToken   *string   `json:"-"` // nil until a member shares the finished story
+	TurnPosition int       `json:"-"`
 	// NextTurn is the number the next turn gets: one more than the
 	// highest turn number so far. It's loaded rather than counted from
 	// Contributions, which won't always hold every turn.
@@ -280,12 +289,38 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		}
 
 		s.NextTurn, err = nextTurn(ctx, tx, s.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		s.Authors = bylineAuthors(s.Members, s.Contributions)
+		return nil
 	})
 	if err != nil {
 		return Story{}, err
 	}
 	return s, nil
+}
+
+// bylineAuthors lists who wrote a story, for its byline: the current
+// members in turn order, then removed users who wrote at least one turn,
+// in the order they first wrote. A removed member's text stays in the
+// story, so their name stays in the byline too. contributions must be
+// the written turns only (no skips): someone who was only ever skipped
+// and then removed wrote nothing.
+func bylineAuthors(members []Member, contributions []Contribution) []UserRef {
+	authors := make([]UserRef, 0, len(members))
+	seen := make(map[int64]bool, len(members))
+	for _, m := range members {
+		authors = append(authors, UserRef{ID: m.ID, Username: m.Username})
+		seen[m.ID] = true
+	}
+	for _, c := range contributions {
+		if !seen[c.Author.ID] {
+			authors = append(authors, c.Author)
+			seen[c.Author.ID] = true
+		}
+	}
+	return authors
 }
 
 // lockedStory is what the write functions read from a story while
@@ -368,8 +403,9 @@ func advanceTurn(ctx context.Context, tx pgx.Tx, storyID int64, from int) error 
 // with this invite token. It returns the story's ID, and alreadyMember
 // is true (with no error) if they were already in it.
 //
-// It returns ErrInviteNotFound for an unknown token and ErrStoryFinished
-// if the story has ended (unless they're already a member).
+// It returns ErrInviteNotFound for an unknown token, ErrJoinBlocked if
+// the host removed and blocked them, and ErrStoryFinished if the story
+// has ended (unless they're already a member).
 func JoinByInvite(ctx context.Context, token string, userID int64) (storyID int64, alreadyMember bool, err error) {
 	err = pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
@@ -392,6 +428,16 @@ func JoinByInvite(ctx context.Context, token string, userID int64) (storyID int6
 			return nil
 		case !errors.Is(err, ErrStoryNotFound):
 			return err
+		}
+		var blocked bool
+		err = tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM story_blocks WHERE story_id = $1 AND user_id = $2)`,
+			storyID, userID).Scan(&blocked)
+		if err != nil {
+			return fmt.Errorf("check block: %w", err)
+		}
+		if blocked {
+			return ErrJoinBlocked
 		}
 		if story.status != StatusActive {
 			return ErrStoryFinished
@@ -531,6 +577,60 @@ func SkipTurn(ctx context.Context, storyID, userID int64, turn int) error {
 			return fmt.Errorf("insert skip: no member at turn position %d", story.turnPosition)
 		}
 		return advanceTurn(ctx, tx, storyID, story.turnPosition)
+	})
+}
+
+// RemoveMember takes the target user out of the story. Only the host can
+// do it, only while the story is active, and never to themselves. The
+// target's contributions stay, under their name. If it was their turn,
+// the turn passes to the next member. With block, the invite link
+// refuses them from now on; without it, they may join again (at the end
+// of the order, like anyone).
+//
+// Errors: ErrStoryNotFound (no such story, or the host isn't a member),
+// ErrNotHost, ErrStoryFinished, ErrCannotRemoveHost, ErrMemberNotFound.
+func RemoveMember(ctx context.Context, storyID, userID, targetID int64, block bool) error {
+	return pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if _, err := memberPosition(ctx, tx, storyID, userID); err != nil {
+			return err
+		}
+		if story.hostID != userID {
+			return ErrNotHost
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+		if targetID == story.hostID {
+			return ErrCannotRemoveHost
+		}
+
+		var position int
+		err = tx.QueryRow(ctx,
+			`DELETE FROM story_members WHERE story_id = $1 AND user_id = $2 RETURNING position`,
+			storyID, targetID).Scan(&position)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrMemberNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("delete member: %w", err)
+		}
+		if block {
+			_, err = tx.Exec(ctx,
+				`INSERT INTO story_blocks (story_id, user_id) VALUES ($1, $2)`, storyID, targetID)
+			if err != nil {
+				return fmt.Errorf("block member: %w", err)
+			}
+		}
+		// Their position is gone now; advanceTurn finds the next one
+		// after it, so the turn goes to whoever came after them.
+		if position == story.turnPosition {
+			return advanceTurn(ctx, tx, storyID, position)
+		}
+		return nil
 	})
 }
 

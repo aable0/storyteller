@@ -15,6 +15,7 @@ It's built for a private group of friends, not as a public platform. Problems th
   - Any user can create a story and becomes its host.
   - The host sets the **contribution limit** for that story: one word, one sentence, or up to *N* characters.
   - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
+  - The host can **remove** a member (anyone but themselves). The member's past turns stay in the story under their name. The host chooses whether they may rejoin with the invite link or are blocked from it.
 - **Turns:**
   - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
   - Every member can read the whole story so far at any time.
@@ -102,17 +103,17 @@ The heart of the app, built as one complete slice from database to UI.
 >
 > **Blind mode is enforced by the server, and every later phase must respect it.** While a blind story is active, its hidden text never leaves the API. That covers story pages, edit requests, live-update events and notifications. Events and notifications never carry story text.
 
-### Phase 5: Host turn controls 🎛️
+### Phase 5: Host turn controls 🎛️ ✅
 - [x] **Skip:** the host can skip the current turn, anyone's, their own included. The turn passes to the next member. The skip is recorded, so turn numbers stay in order and blind mode can leave skips out. For now it isn't shown in the story view.
-- [ ] **Remove:** the host can remove any member except themselves.
-  - [ ] Their past contributions stay, still under their name (byline, "who wrote what", public page).
-  - [ ] If it was their turn, the turn passes to the next member.
-  - [ ] When removing someone, the host chooses between two options:
+- [x] **Remove:** the host can remove any member except themselves.
+  - [x] Their past contributions stay, still under their name (byline, "who wrote what", public page).
+  - [x] If it was their turn, the turn passes to the next member.
+  - [x] When removing someone, the host chooses between two options:
     - **allow rejoining:** the invite link works for them again and adds them at the end of the turn order;
     - **block:** the invite link refuses them.
-  - [ ] A removed member loses access. The story leaves their dashboard and library, and its pages answer as if they had never been a member.
+  - [x] A removed member loses access. The story leaves their dashboard and library, and its pages answer as if they had never been a member.
 - [x] **Turn order with gaps:** today the next turn is "position mod member count, plus 1", which assumes positions 1…N with no gaps. Removing someone breaks that, so the next turn becomes "the next remaining position".
-- [ ] **Tests:**
+- [x] **Tests:**
   - skipping (including the host's own turn);
   - removing the turn holder;
   - rejoining versus being blocked;
@@ -211,9 +212,10 @@ These decisions weren't discussed explicitly and were filled in with simple defa
 
 - A contribution **can't be deleted** once it's submitted. It can't be edited yet either; edits come in Phase 7.
 - A **"one sentence"** limit is a soft rule (UI hint plus a basic check). Only the character limit is strictly enforced.
-- Members **can't leave** a story by themselves (from Phase 5 the host can remove them), and the turn order can't be rearranged.
+- Members **can't leave** a story by themselves (the host can remove them), and the turn order can't be rearranged.
+- The host can skip turns and remove members only while the story is **active**. A block can't be undone yet.
 - The **host is also a normal player** and takes the first turn.
-- Invite links **never expire** and can be used by any number of people.
+- Invite links **never expire** and can be used by any number of people (except someone the host removed and blocked).
 - Only story **members** can see an active story. Public share links exist only for finished stories.
 
 ---

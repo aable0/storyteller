@@ -262,6 +262,52 @@ func (h *Handler) SkipTurn(c *fiber.Ctx) error {
 	return storyAfterChange(c, id, user, "skip turn")
 }
 
+type removeMemberRequest struct {
+	// Required, so the host's choice is always explicit: true blocks
+	// them from joining again, false lets them rejoin with the invite
+	// link.
+	Block *bool `json:"block"`
+}
+
+// RemoveMember lets the host take a member out of the story (anyone but
+// themselves). It answers with the updated story.
+func (h *Handler) RemoveMember(c *fiber.Ctx) error {
+	id, ok := storyID(c)
+	if !ok {
+		return storyNotFound(c)
+	}
+	user := currentUser(c)
+	// A non-numeric user ID matches no member. It's still passed on, so
+	// the story checks (member? host? active?) answer first, as usual.
+	targetID, err := c.ParamsInt("userId")
+	if err != nil {
+		targetID = 0
+	}
+	var req removeMemberRequest
+	if err := c.BodyParser(&req); err != nil || req.Block == nil {
+		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
+	}
+	err = db.RemoveMember(c.UserContext(), id, user.ID, int64(targetID), *req.Block)
+	switch {
+	case errors.Is(err, db.ErrStoryNotFound):
+		return storyNotFound(c)
+	case errors.Is(err, db.ErrNotHost):
+		return errorResponse(c, fiber.StatusForbidden, codeNotHost, "Only the host can remove members")
+	case errors.Is(err, db.ErrStoryFinished):
+		return storyFinished(c)
+	case errors.Is(err, db.ErrCannotRemoveHost):
+		return errorResponse(c, fiber.StatusBadRequest, codeCannotRemoveHost,
+			"The host can't be removed from their own story")
+	case errors.Is(err, db.ErrMemberNotFound):
+		return errorResponse(c, fiber.StatusNotFound, codeMemberNotFound,
+			"That user isn't a member of this story")
+	case err != nil:
+		log.Printf("remove member: %v", err)
+		return internalError(c)
+	}
+	return storyAfterChange(c, id, user, "remove member")
+}
+
 // storyAfterChange answers a host action (end, skip, remove) with the
 // story as it is now.
 func storyAfterChange(c *fiber.Ctx, id int64, user db.User, action string) error {
@@ -277,7 +323,7 @@ func storyAfterChange(c *fiber.Ctx, id int64, user db.User, action string) error
 }
 
 func turnTaken(c *fiber.Ctx) error {
-	return errorResponse(c, fiber.StatusConflict, codeTurnTaken, "That turn has already been written")
+	return errorResponse(c, fiber.StatusConflict, codeTurnTaken, "That turn is already over: it was written or skipped")
 }
 
 func notYourTurn(c *fiber.Ctx) error {

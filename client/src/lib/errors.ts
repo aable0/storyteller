@@ -34,6 +34,9 @@ const messages: Record<string, () => string> = {
 	not_host: m.error_not_host,
 	story_not_finished: m.error_story_not_finished,
 	share_not_found: m.error_share_not_found,
+	member_not_found: m.error_member_not_found,
+	cannot_remove_host: m.error_cannot_remove_host,
+	join_blocked: m.error_join_blocked,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match

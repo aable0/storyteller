@@ -120,6 +120,14 @@
 	"story_skip_yes": "Evet, atla",
 	"story_skip_cancel": "Vazgeç",
 
+	"story_remove_button": "Çıkar",
+	"story_remove_label": "{username} kullanıcısını hikâyeden çıkar",
+	"story_remove_confirm": "{username} hikâyeden çıkarılsın mı? Yazdığı turlar onun adıyla hikâyede kalır.",
+	"story_remove_allow_rejoin": "Davet bağlantısıyla yeniden katılabilsin",
+	"story_remove_block": "Engelle: davet bağlantısı onun için çalışmasın",
+	"story_remove_yes": "Evet, çıkar",
+	"story_remove_cancel": "Vazgeç",
+
 	"story_new_title": "Hikâye başlat",
 	"story_new_field_title": "Başlık",
 	"story_new_limit_legend": "Herkes her turda ne kadar yazabilsin?",
@@ -162,5 +170,8 @@
 	"error_not_host": "Bunu yalnızca hikâyeyi başlatan kişi yapabilir.",
 	"error_story_not_finished": "Yalnızca bitmiş hikâyeler paylaşılabilir.",
 	"error_share_not_found": "Bu bağlantı bir hikâyeye götürmüyor. Tamamını kopyaladığından emin ol.",
+	"error_member_not_found": "Bu kişi artık bu hikâyenin üyesi değil.",
+	"error_cannot_remove_host": "Hikâyeyi başlatan kişi hikâyeden çıkarılamaz.",
+	"error_join_blocked": "Bu hikâyeye katılamazsın: kurucu seni hikâyeden çıkardı.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

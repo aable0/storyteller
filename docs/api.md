@@ -52,10 +52,13 @@ Error:
 | `contribution_not_one_word` | 400 | A "one word" story got text with whitespace inside |
 | `contribution_not_one_sentence` | 400 | A "one sentence" story got text with a line break |
 | `not_your_turn`       | 403    | It's another member's turn |
-| `not_host`            | 403    | Only the story's host can do this (end it, skip a turn) |
+| `not_host`            | 403    | Only the story's host can do this (end it, skip a turn, remove a member) |
 | `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written or skipped (e.g. a double submit) or the page is out of date. Reload the story |
 | `story_not_finished`  | 409    | Only finished stories can be shared |
 | `share_not_found`     | 404    | No finished story has this share token |
+| `member_not_found`    | 404    | The user to remove isn't a member of the story (any more) |
+| `cannot_remove_host`  | 400    | The host tried to remove themselves |
+| `join_blocked`        | 403    | The host removed you from this story and blocked you, so its invite link refuses you |
 
 ## Endpoints
 
@@ -147,6 +150,10 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
   "contributions": [
     { "turn": 1, "author": { "id": 1, "username": "alice" }, "text": "Once upon a time…", "createdAt": "2026-11-21T16:01:00Z" }
   ],
+  "authors": [
+    { "id": 1, "username": "alice" },
+    { "id": 2, "username": "bob" }
+  ],
   "currentTurn": { "number": 2, "userId": 2 }
 }
 ```
@@ -154,6 +161,8 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `status`: `active` or `finished`. `finishedAt` is set once finished.
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
+- `members` are only the **current** members. Someone the host removed is no longer listed, but their contributions stay, with their `author`. Positions can therefore have gaps (1, 3, 4); show the list's order rather than the numbers.
+- `authors` is the **byline**: the members in turn order, then removed members who wrote at least one turn, in the order they first wrote. Someone who was removed without ever writing (only skipped) isn't in it.
 - **Skipped turns are not in `contributions`**, but they do use up a turn number. So `turn` can have gaps (1, 3, 4…), and `currentTurn.number` is the next number after the last written *or skipped* turn.
 - `inviteToken` is **only sent to the host, and only while the story is active**; otherwise the field is missing.
 - `shareToken` is the public read link's token. It's sent to every member once someone has shared the (finished) story; until then the field is missing. (The example shows both tokens for the sake of the example; a real story never has both, since one needs it active and the other finished.)
@@ -251,6 +260,28 @@ Request:
 | 404    | `story_not_found` | No such story, or not a member |
 | 409    | `turn_taken` / `story_finished` | Stale turn number, or the story has ended |
 
+### `POST /api/stories/:id/members/:userId/remove` 🔒
+
+Removes a member from the story. Only the host can do this, only while the story is active, and never to themselves.
+
+Request (`block` is required, so the choice is always explicit):
+```json
+{ "block": false }
+```
+
+- `block: false` (**allow rejoining**): the invite link works for them again, and joining adds them at the end of the turn order like anyone else.
+- `block: true` (**block**): the invite link answers them `join_blocked` from now on. There's no unblocking yet.
+
+Either way, the removed member loses access at once. The story leaves their dashboard and library, and its endpoints answer them `story_not_found` as if they'd never been a member. Their contributions stay, under their name (`author`, and `authors` for the byline, also on the public page). If it was their turn, the turn passes to the next member (without recording a skip).
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story) | Removed |
+| 400    | `invalid_body` / `cannot_remove_host` | `block` missing or not a boolean, or the target is the host |
+| 403    | `not_host` | You're a member but not the host |
+| 404    | `story_not_found` / `member_not_found` | No such story or not a member yourself; or the target isn't a member (including a non-numeric `:userId`) |
+| 409    | `story_finished` | The story has ended |
+
 ### `POST /api/invites/:token/join` 🔒
 
 Joins the story with this invite token: you're added **at the end of the turn order**. Whoever's turn it was keeps it. No body needed. The client's `/join/<token>` page calls this when it opens.
@@ -260,8 +291,11 @@ Joining a story you're already in is not an error, so opening the link twice is 
 | Status | Body | When |
 | ------ | ---- | ---- |
 | 200    | `{ "success": true, "storyId": 7, "alreadyMember": false }` | Joined, or `alreadyMember: true` if you were already in it |
+| 403    | `join_blocked` | The host removed and blocked you |
 | 404    | `invite_not_found` | Unknown token |
 | 409    | `story_finished` | The story has ended and you're not a member |
+
+Someone the host removed with "allow rejoining" is a newcomer again: they join at the end of the order.
 
 The token is 22 URL-safe characters (16 random bytes, base64url). It never expires, and any number of people can use it. Only the host gets it (the `inviteToken` field of the story).
 
@@ -283,5 +317,7 @@ Reads a shared story. **No login needed**: the token is the permission. The answ
 
 | Status | Body | When |
 | ------ | ---- | ---- |
-| 200    | `{ "success": true, "story": { "title": "…", "createdAt": "…", "finishedAt": "…", "host": { "username": "alice" }, "members": [{ "username": "alice" }, { "username": "bob" }], "contributions": [{ "turn": 1, "author": { "username": "alice" }, "text": "Once upon a time…" }] } }` | Found |
+| 200    | `{ "success": true, "story": { "title": "…", "createdAt": "…", "finishedAt": "…", "host": { "username": "alice" }, "members": [{ "username": "alice" }, { "username": "bob" }], "authors": [{ "username": "alice" }, { "username": "bob" }], "contributions": [{ "turn": 1, "author": { "username": "alice" }, "text": "Once upon a time…" }] } }` | Found |
 | 404    | `share_not_found` | Unknown token (an invite token is unknown here too) |
+
+`authors` is the byline, as in the member's story object: it also names removed members who wrote a turn.

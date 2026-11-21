@@ -608,3 +608,235 @@ func TestSkippedTextConstraint(t *testing.T) {
 		}
 	}
 }
+
+func remove(t *testing.T, storyID int64, host, target db.User, block bool) {
+	t.Helper()
+	if err := db.RemoveMember(context.Background(), storyID, host.ID, target.ID, block); err != nil {
+		t.Fatalf("remove %s: %v", target.Username, err)
+	}
+}
+
+func TestRemoveTurnHolderPassesTheTurn(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	write(t, id, a)
+
+	remove(t, id, a, b, false) // B had the turn
+	write(t, id, c)            // turn 2 goes to C
+	write(t, id, a)
+
+	// The last position holding the turn wraps round to the first.
+	remove(t, id, a, c, false) // C has the turn now (A wrote last)
+	write(t, id, a)
+}
+
+func TestRemoveOtherMemberKeepsTheTurn(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	write(t, id, a)
+
+	remove(t, id, a, c, false) // B has the turn and keeps it
+	write(t, id, b)
+	write(t, id, a)
+	write(t, id, b)
+}
+
+func TestRemovedMemberLosesAccess(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend := newUser(t, "host"), newUser(t, "friend")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+	write(t, id, host)
+	write(t, id, friend)
+	remove(t, id, host, friend, false)
+
+	if _, err := db.GetStoryForMember(ctx, id, friend.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("GetStoryForMember: got %v, want ErrStoryNotFound", err)
+	}
+	if _, err := db.AddContribution(ctx, id, friend.ID, 3, "hi"); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("AddContribution: got %v, want ErrStoryNotFound", err)
+	}
+	if err := db.SkipTurn(ctx, id, friend.ID, 3); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("SkipTurn: got %v, want ErrStoryNotFound", err)
+	}
+	list, err := db.ListStoriesForUser(ctx, friend.ID)
+	if err != nil {
+		t.Fatalf("ListStoriesForUser: %v", err)
+	}
+	for _, s := range list {
+		if s.ID == id {
+			t.Errorf("story %d still in the removed member's list", id)
+		}
+	}
+
+	// Their turn stays, under their name.
+	s, err := db.GetStoryForMember(ctx, id, host.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	if len(s.Contributions) != 2 || s.Contributions[1].Author != (db.UserRef{ID: friend.ID, Username: friend.Username}) {
+		t.Errorf("contributions = %+v, want turn 2 still by %s", s.Contributions, friend.Username)
+	}
+	if len(s.Members) != 1 {
+		t.Errorf("members = %+v, want only the host", s.Members)
+	}
+
+	// Not even after the story is finished (the library).
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if _, err := db.ShareStory(ctx, id, friend.ID, testdb.UniqueName("share")); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("ShareStory: got %v, want ErrStoryNotFound", err)
+	}
+	if _, err := db.GetStoryForMember(ctx, id, friend.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("finished: GetStoryForMember: got %v, want ErrStoryNotFound", err)
+	}
+}
+
+func TestRejoinAfterRemoval(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	write(t, id, a)
+
+	remove(t, id, a, b, false) // allowed to rejoin
+	storyID, already, err := db.JoinByInvite(ctx, token, b.ID)
+	if err != nil || storyID != id || already {
+		t.Fatalf("rejoin: got (%d, %v, %v), want (%d, false, nil)", storyID, already, err, id)
+	}
+	// B is now after C: positions 1 (A), 3 (C), 4 (B).
+	if got := positions(t, id, a); got[b.Username] != 4 || got[c.Username] != 3 {
+		t.Errorf("positions = %v, want C at 3 and B at 4", got)
+	}
+	write(t, id, c)
+	write(t, id, b)
+	write(t, id, a)
+	write(t, id, c)
+}
+
+func TestBlockedMemberCantRejoin(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend, other := newUser(t, "host"), newUser(t, "friend"), newUser(t, "other")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+	join(t, token, other)
+
+	remove(t, id, host, friend, true)
+	if _, _, err := db.JoinByInvite(ctx, token, friend.ID); !errors.Is(err, db.ErrJoinBlocked) {
+		t.Errorf("blocked rejoin: got %v, want ErrJoinBlocked", err)
+	}
+	if _, err := db.GetStoryForMember(ctx, id, friend.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("blocked: GetStoryForMember: got %v, want ErrStoryNotFound", err)
+	}
+	// Also after the story has finished.
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if _, _, err := db.JoinByInvite(ctx, token, friend.ID); !errors.Is(err, db.ErrJoinBlocked) {
+		t.Errorf("blocked rejoin after the end: got %v, want ErrJoinBlocked", err)
+	}
+}
+
+func TestRemoveMemberRules(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend, stranger := newUser(t, "host"), newUser(t, "friend"), newUser(t, "stranger")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+
+	if err := db.RemoveMember(ctx, id, friend.ID, host.ID, false); !errors.Is(err, db.ErrNotHost) {
+		t.Errorf("member removes the host: got %v, want ErrNotHost", err)
+	}
+	if err := db.RemoveMember(ctx, id, stranger.ID, friend.ID, false); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member removes: got %v, want ErrStoryNotFound", err)
+	}
+	if err := db.RemoveMember(ctx, id, host.ID, host.ID, false); !errors.Is(err, db.ErrCannotRemoveHost) {
+		t.Errorf("host removes themselves: got %v, want ErrCannotRemoveHost", err)
+	}
+	if err := db.RemoveMember(ctx, id, host.ID, stranger.ID, true); !errors.Is(err, db.ErrMemberNotFound) {
+		t.Errorf("remove a non-member: got %v, want ErrMemberNotFound", err)
+	}
+	// Blocking a non-member must not have recorded a block.
+	if _, _, err := db.JoinByInvite(ctx, token, stranger.ID); err != nil {
+		t.Errorf("stranger joins after a failed remove: %v", err)
+	}
+
+	remove(t, id, host, friend, false)
+	if err := db.RemoveMember(ctx, id, host.ID, friend.ID, false); !errors.Is(err, db.ErrMemberNotFound) {
+		t.Errorf("remove twice: got %v, want ErrMemberNotFound", err)
+	}
+
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if err := db.RemoveMember(ctx, id, host.ID, stranger.ID, false); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("finished story: got %v, want ErrStoryFinished", err)
+	}
+}
+
+// Several removals and rejoins in a row keep the order consistent.
+func TestTurnOrderAfterRemovalsAndRejoins(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	join(t, token, d)
+
+	write(t, id, a)
+	write(t, id, b)
+	remove(t, id, a, c, false) // C had the turn: D is next
+	write(t, id, d)
+	join(t, token, c)          // C rejoins at the end: A, B, D, C
+	remove(t, id, a, b, false) // A, D, C
+	write(t, id, a)
+	write(t, id, d)
+	write(t, id, c)
+	join(t, token, b) // B rejoins at the end: A, D, C, B
+	skip(t, id, a, a)
+	write(t, id, d)
+	write(t, id, c)
+	write(t, id, b)
+	write(t, id, a)
+}
+
+func TestAuthorsIncludeRemovedWriters(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	join(t, token, d)
+
+	write(t, id, a)
+	write(t, id, b)
+	skip(t, id, a, c) // C never writes
+	write(t, id, d)
+	remove(t, id, a, b, false) // wrote: stays in the byline
+	remove(t, id, a, c, true)  // only skipped: leaves the byline
+
+	s, err := db.GetStoryForMember(ctx, id, a.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	var names []string
+	for _, u := range s.Authors {
+		names = append(names, u.Username)
+	}
+	want := fmt.Sprint([]string{a.Username, d.Username, b.Username})
+	if fmt.Sprint(names) != want {
+		t.Errorf("authors = %v, want %v (members first, then removed writers)", names, want)
+	}
+}

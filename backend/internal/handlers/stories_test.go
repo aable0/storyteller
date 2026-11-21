@@ -96,6 +96,8 @@ func TestStoryRoutesNeedLogin(t *testing.T) {
 		{"GET", "/api/stories/1"},
 		{"POST", "/api/stories/1/contributions"},
 		{"POST", "/api/stories/1/end"},
+		{"POST", "/api/stories/1/skip"},
+		{"POST", "/api/stories/1/members/2/remove"},
 		{"POST", "/api/stories/1/share"},
 		{"POST", "/api/invites/abc/join"},
 	} {
@@ -345,4 +347,56 @@ func TestSkipTurn(t *testing.T) {
 
 	send(t, app, "POST", storyPath(story.ID, "/end"), "", host.cookie)
 	wantError(t, send(t, app, "POST", skipPath, `{"turn":3}`, host.cookie), fiber.StatusConflict, "story_finished")
+}
+
+func TestRemoveMember(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend, other, stranger := newPlayer(t), newPlayer(t), newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+	joinPath := "/api/invites/" + story.InviteToken + "/join"
+	send(t, app, "POST", joinPath, "", friend.cookie)
+	send(t, app, "POST", joinPath, "", other.cookie)
+	writeTurn(t, app, host, story.ID, 1, "Once")
+	removePath := func(p player) string { return storyPath(story.ID, fmt.Sprintf("/members/%d/remove", p.ID)) }
+
+	wantError(t, send(t, app, "POST", removePath(other), `{"block":false}`, friend.cookie), fiber.StatusForbidden, "not_host")
+	wantError(t, send(t, app, "POST", removePath(other), `{"block":false}`, stranger.cookie), fiber.StatusNotFound, "story_not_found")
+	wantError(t, send(t, app, "POST", removePath(host), `{"block":false}`, host.cookie), fiber.StatusBadRequest, "cannot_remove_host")
+	wantError(t, send(t, app, "POST", removePath(stranger), `{"block":false}`, host.cookie), fiber.StatusNotFound, "member_not_found")
+	wantError(t, send(t, app, "POST", storyPath(story.ID, "/members/abc/remove"), `{"block":false}`, host.cookie),
+		fiber.StatusNotFound, "member_not_found")
+	// The choice must be explicit.
+	wantError(t, send(t, app, "POST", removePath(friend), `{}`, host.cookie), fiber.StatusBadRequest, "invalid_body")
+
+	// The friend has turn 2. Removed (and blocked), the turn passes on.
+	r := send(t, app, "POST", removePath(friend), `{"block":true}`, host.cookie)
+	if r.status != fiber.StatusOK {
+		t.Fatalf("remove the friend: got %d %s", r.status, r.body)
+	}
+	got := decodeStory(t, r.body)
+	if len(got.Members) != 2 || got.CurrentTurn == nil || got.CurrentTurn.UserID != other.ID {
+		t.Errorf("after removing: members %+v, currentTurn %+v; want 2 members and the other's turn",
+			got.Members, got.CurrentTurn)
+	}
+
+	// The friend's pages answer as if they'd never been a member.
+	wantError(t, send(t, app, "GET", storyPath(story.ID, ""), "", friend.cookie), fiber.StatusNotFound, "story_not_found")
+	wantError(t, writeTurn(t, app, friend, story.ID, 2, "upon"), fiber.StatusNotFound, "story_not_found")
+	if r := send(t, app, "GET", "/api/stories", "", friend.cookie); strings.Contains(r.body, fmt.Sprintf(`"id":%d,`, story.ID)) {
+		t.Errorf("story still in the removed member's list: %s", r.body)
+	}
+	// Blocked: the invite link refuses them.
+	wantError(t, send(t, app, "POST", joinPath, "", friend.cookie), fiber.StatusForbidden, "join_blocked")
+
+	// Removed without a block, the other may rejoin.
+	if r := send(t, app, "POST", removePath(other), `{"block":false}`, host.cookie); r.status != fiber.StatusOK {
+		t.Fatalf("remove the other: got %d %s", r.status, r.body)
+	}
+	if r := send(t, app, "POST", joinPath, "", other.cookie); r.status != fiber.StatusOK || !strings.Contains(r.body, `"alreadyMember":false`) {
+		t.Errorf("rejoin: got %d %s", r.status, r.body)
+	}
+
+	send(t, app, "POST", storyPath(story.ID, "/end"), "", host.cookie)
+	wantError(t, send(t, app, "POST", removePath(other), `{"block":false}`, host.cookie), fiber.StatusConflict, "story_finished")
 }

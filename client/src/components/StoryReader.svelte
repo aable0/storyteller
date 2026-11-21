@@ -10,7 +10,8 @@
 		story: {
 			title: string;
 			finishedAt: string | null;
-			members: { username: string }[];
+			/** The byline (members, then removed members who wrote a turn). */
+			authors: { username: string }[];
 			contributions: { turn: number; author: { username: string }; text: string }[];
 		};
 	}
@@ -21,7 +22,7 @@
 	// "alice, bob and cem" / "alice, bob ve cem", in the interface language.
 	const names = $derived(
 		new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(
-			story.members.map((member) => member.username)
+			story.authors.map((author) => author.username)
 		)
 	);
 	const finished = $derived(
