@@ -38,6 +38,11 @@ const (
 	codeBodyTooLarge       = "body_too_large"
 	codeBadRequest         = "bad_request"
 	codeInternal           = "internal_error"
+
+	// Stories (Phase 3)
+	codeInvalidTitle  = "invalid_title"
+	codeInvalidLimit  = "invalid_limit"
+	codeStoryNotFound = "story_not_found"
 )
 
 // errorResponse sends the standard error shape:

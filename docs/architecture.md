@@ -24,7 +24,7 @@ How StoryTeller fits together. This document describes the **current** state of 
 | `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp`, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries: users (`db.go`: `CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) and stories (`stories.go`: `CreateStory`, `ListStoriesForUser`, `GetStoryForMember`, `JoinByInvite`, `AddContribution`, `EndStory`, each returning sentinel errors such as `ErrStoryNotFound` or `ErrNotYourTurn`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`; stories in `stories.go`, with their input rules and the invite-token generator in `story_validate.go`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
 | `routes`             | `NewApp(cfg)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
 
@@ -103,11 +103,12 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 | Route        | State                                                          |
 | ------------ | -------------------------------------------------------------- |
-| `/`          | 🔒 Dashboard: welcome line and an empty state for now (Phase 3/4 list your stories here) |
+| `/`          | 🔒 Dashboard: "Start a story" and a plain list of your stories (Phase 4 adds "your turn" badges) |
+| `/stories/new` | 🔒 Create a story: title and contribution limit |
+| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button |
 | `/library`   | 🔒 Library: empty state for now (Phase 4 lists finished stories) |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
-| `/tellStory` | 🔒 Static mockup of the story view (hard-coded messages)       |
 
 🔒 Pages in the `src/routes/(app)/` route group need a login. `/login` and `/signup` live in `src/routes/(auth)/`, whose layout sends an already logged-in user on to `?redirectTo` (or `/`). Folder names in parentheses don't appear in the URL.
 
@@ -116,6 +117,8 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 - `src/lib/session.svelte.ts` holds `session` (`{ user, loaded }`, a `$state` object). `loadSession(fetch)` fills it from `GET /api/me` once; `setUser(user)` is called after login/signup and `logout()` calls `POST /api/logout`. Components read `session.user` and update automatically.
 - `src/routes/(app)/+layout.ts` runs before any protected page: it awaits `loadSession` and, if there's no user, redirects to `/login?redirectTo=<the page they wanted>`.
 - `src/routes/(app)/+layout.svelte` is the **app shell** around every logged-in page: a header with the brand, the main navigation (Dashboard `/`, Library `/library`; the current one has `aria-current="page"`), and a user area ("Signed in as …", the language switcher, **Log out**), then the page in a centered `<main>`. The header uses `flex-wrap`, so on a phone the user area moves to a second row. There's no profile page: profiles are postponed (README, "Later").
+- **Lost logins:** when any API call other than `/api/me` answers `unauthenticated` (the login expired or the cookie is gone while a page is open), `api()` calls the handler registered with `onUnauthenticated`. `session.svelte.ts` registers one that clears `session.user` and goes to `loginUrl(current page)`, so the user logs in and comes straight back. The handler is registered rather than imported, because `session.svelte.ts` already imports `api.ts`.
+- Pages that fetch data have a `+page.ts` `load` that first does `await parent()`, so it runs after the login guard and a logged-out visitor is only redirected once.
 - `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
 
 ### Translations (i18n)
@@ -133,5 +136,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 - `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
 
 `pageTitle(name)` in `src/lib/title.ts` builds the translated browser tab title (`<svelte:head>`) for a page.
+
+`src/lib/stories.ts` has the story types matching the API, the limits the server enforces, `limitLabel()` / `statusLabel()` (translated), and `charCount()`, which counts characters like the server does (code points: `[...text].length`, not `text.length`).
 
 Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`).

@@ -24,3 +24,6 @@ body {
 .btn-secondary:hover {
 	@apply bg-gray-700;
 }
+.badge {
+	@apply rounded bg-gray-800 px-1.5 py-0.5 text-xs font-medium text-gray-300;
+}

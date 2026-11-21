@@ -9,7 +9,9 @@
 // itself is never replaced, because an exported `$state` can't be
 // reassigned.
 
-import { api, type User } from './api';
+import { goto } from '$app/navigation';
+import { api, onUnauthenticated, type User } from './api';
+import { loginUrl } from './redirect';
 
 export const session = $state<{ user: User | null; loaded: boolean }>({
 	user: null,
@@ -55,3 +57,13 @@ export async function logout(): Promise<void> {
 	session.user = null;
 	session.loaded = true;
 }
+
+// When any API call says the login is gone (it expired, or the cookie
+// was deleted), forget the user and send them to the login page, which
+// brings them back here afterwards.
+onUnauthenticated(() => {
+	session.user = null;
+	session.loaded = true;
+	const here = location.pathname + location.search;
+	if (location.pathname !== '/login') void goto(loginUrl(here));
+});

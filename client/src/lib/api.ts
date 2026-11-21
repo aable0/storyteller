@@ -30,6 +30,19 @@ interface ApiOptions {
 	fetch?: typeof fetch;
 }
 
+let unauthenticatedHandler: (() => void) | null = null;
+
+/**
+ * Registers what to do when the backend says the login is gone (an
+ * `unauthenticated` error), e.g. because it expired while the page was
+ * open. `session.svelte.ts` registers the handler; it lives there rather
+ * than here so this file doesn't need to import the session (which
+ * imports this file).
+ */
+export function onUnauthenticated(handler: () => void): void {
+	unauthenticatedHandler = handler;
+}
+
 /**
  * Calls the backend. Always sends the login cookie, and never throws:
  * failures come back as `{ ok: false, code }` so the page can show a
@@ -63,7 +76,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
 	if (response.ok && json !== null) {
 		return { ok: true, data: json as T };
 	}
-	return { ok: false, code: errorCode(json), status: response.status };
+	const code = errorCode(json);
+	// `/api/me` answering "unauthenticated" is how loadSession finds out
+	// nobody is logged in, so it's not a lost login.
+	if (code === 'unauthenticated' && path !== '/api/me') {
+		unauthenticatedHandler?.();
+	}
+	return { ok: false, code, status: response.status };
 }
 
 function errorCode(json: unknown): string {

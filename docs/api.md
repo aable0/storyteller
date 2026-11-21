@@ -42,6 +42,9 @@ Error:
 | `body_too_large`      | 413    | The request body is over the 4 MB limit (rejected before any endpoint runs) |
 | `bad_request`         | 4xx    | Any other malformed request the server rejects itself; the status is kept (e.g. 400, 431) |
 | `internal_error`      | 500    | Unexpected server error. Details are only in the server log |
+| `invalid_title`       | 400    | Story title isn't 1–100 characters after trimming |
+| `invalid_limit`       | 400    | `limitType` isn't `word`/`sentence`/`chars`, `limitChars` is missing or outside 10–2000 for `chars`, or is given for another type |
+| `story_not_found`     | 404    | No such story, **or you're not a member of it** (deliberately the same answer). Also for a non-numeric story ID |
 
 ## Endpoints
 
@@ -108,6 +111,69 @@ An HS256 JWT signed with `SECRET_KEY`. Its only claims are `sub` (the user ID, a
 
 Protected endpoints answer `401 unauthenticated` if the cookie is missing, invalid, expired, from before Phase 1 (no `sub`), or belongs to a deleted user.
 
-## Planned
+## Stories
 
-- Story, membership, invite and contribution endpoints (Phase 3)
+All story endpoints need a login (🔒); without one they answer `401 unauthenticated`. Lengths are counted in characters (Unicode code points), not bytes.
+
+### The story object
+
+```json
+{
+  "id": 7,
+  "title": "The dragon's tea party",
+  "status": "active",
+  "limitType": "chars",
+  "limitChars": 280,
+  "host": { "id": 1, "username": "alice" },
+  "createdAt": "2026-11-21T16:00:00Z",
+  "finishedAt": null,
+  "inviteToken": "q3T0xVZ2b9mN1cYpR7kD8w",
+  "members": [
+    { "id": 1, "username": "alice", "position": 1 },
+    { "id": 2, "username": "bob", "position": 2 }
+  ],
+  "contributions": [
+    { "turn": 1, "author": { "id": 1, "username": "alice" }, "text": "Once upon a time…", "createdAt": "2026-11-21T16:01:00Z" }
+  ],
+  "currentTurn": { "number": 2, "userId": 2 }
+}
+```
+
+- `status`: `active` or `finished`. `finishedAt` is set once finished.
+- `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
+- `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
+- `inviteToken` is **only sent to the host**; other members don't get the field.
+- `currentTurn` is the turn to be written next and who writes it, or `null` once the story is finished.
+
+### `POST /api/stories` 🔒
+
+Creates a story. The caller becomes its host and first member, and takes the first turn.
+
+Request:
+```json
+{ "title": "The dragon's tea party", "limitType": "chars", "limitChars": 280 }
+```
+
+`title` is trimmed and must be 1–100 characters. `limitChars` (10–2000) is required for `"chars"` and not allowed for `"word"` or `"sentence"`.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 201    | `{ "success": true, "story": { … } }` | Created |
+| 400    | `invalid_body` / `invalid_title` / `invalid_limit` | Input breaks a rule |
+
+### `GET /api/stories` 🔒
+
+The stories you're a member of, newest first.
+
+| Status | Body |
+| ------ | ---- |
+| 200    | `{ "success": true, "stories": [{ "id": 7, "title": "…", "status": "active", "createdAt": "…" }] }` (an empty list is `[]`) |
+
+### `GET /api/stories/:id` 🔒
+
+The whole story, for members only.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` | You're a member |
+| 404    | `story_not_found` | No such story, not a member, or `:id` isn't a positive number |

@@ -49,7 +49,13 @@ func Setup(app *fiber.App, cfg config.Config) {
 	api.Post("/logout", h.Logout)
 
 	// Protected: RequireAuth runs first and answers 401 if there's no
-	// valid login. Phase 3 can protect a whole group the same way:
-	// stories := api.Group("/stories", h.RequireAuth)
+	// valid login.
 	api.Get("/me", h.RequireAuth, h.Me)
+
+	// Every story route needs a login: the group runs RequireAuth before
+	// each of them.
+	stories := api.Group("/stories", h.RequireAuth)
+	stories.Post("/", h.CreateStory)
+	stories.Get("/", h.ListStories)
+	stories.Get("/:id", h.GetStory)
 }

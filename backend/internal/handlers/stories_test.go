@@ -1,0 +1,175 @@
+package handlers_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"storyteller/internal/db"
+	"storyteller/internal/handlers"
+	"storyteller/internal/testdb"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// storyJSON is the "story" object in API responses (the parts the
+// tests look at).
+type storyJSON struct {
+	ID          int64   `json:"id"`
+	Title       string  `json:"title"`
+	Status      string  `json:"status"`
+	LimitType   string  `json:"limitType"`
+	LimitChars  *int    `json:"limitChars"`
+	Host        userRef `json:"host"`
+	InviteToken string  `json:"inviteToken"`
+	Members     []struct {
+		userRef
+		Position int `json:"position"`
+	} `json:"members"`
+	Contributions []struct {
+		Turn   int     `json:"turn"`
+		Author userRef `json:"author"`
+		Text   string  `json:"text"`
+	} `json:"contributions"`
+	CurrentTurn *struct {
+		Number int   `json:"number"`
+		UserID int64 `json:"userId"`
+	} `json:"currentTurn"`
+}
+
+type userRef struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+}
+
+func decodeStory(t *testing.T, body string) storyJSON {
+	t.Helper()
+	var v struct {
+		Story *storyJSON `json:"story"`
+	}
+	if err := json.Unmarshal([]byte(body), &v); err != nil {
+		t.Fatalf("decode %s: %v", body, err)
+	}
+	if v.Story == nil {
+		t.Fatalf("no story in %s", body)
+	}
+	return *v.Story
+}
+
+// player is a test user with a login cookie.
+type player struct {
+	db.User
+	cookie string
+}
+
+func newPlayer(t *testing.T) player {
+	t.Helper()
+	u := createUser(t, testdb.UniqueUsername(), "whatever-password")
+	token, err := handlers.CreateToken(testSecret, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return player{u, token}
+}
+
+// createStory makes p host a story with the given limit JSON fields,
+// e.g. `"limitType":"word"`.
+func createStory(t *testing.T, app *fiber.App, p player, limit string) storyJSON {
+	t.Helper()
+	r := send(t, app, "POST", "/api/stories", `{"title":"Dragons",`+limit+`}`, p.cookie)
+	if r.status != fiber.StatusCreated {
+		t.Fatalf("create story: %d %s", r.status, r.body)
+	}
+	return decodeStory(t, r.body)
+}
+
+func storyPath(id int64, rest string) string {
+	return fmt.Sprintf("/api/stories/%d%s", id, rest)
+}
+
+func TestStoryRoutesNeedLogin(t *testing.T) {
+	app := newTestApp() // no database needed: RequireAuth answers first
+	for _, route := range []struct{ method, path string }{
+		{"POST", "/api/stories"},
+		{"GET", "/api/stories"},
+		{"GET", "/api/stories/1"},
+	} {
+		r := send(t, app, route.method, route.path, "", "")
+		if r.status != fiber.StatusUnauthorized {
+			t.Errorf("%s %s: got %d %s, want 401", route.method, route.path, r.status, r.body)
+		}
+	}
+}
+
+func TestCreateAndGetStory(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host := newPlayer(t)
+
+	created := createStory(t, app, host, `"limitType":"chars","limitChars":50`)
+	if created.Title != "Dragons" || created.Status != "active" || created.LimitType != "chars" ||
+		created.LimitChars == nil || *created.LimitChars != 50 || created.Host.ID != host.ID {
+		t.Errorf("unexpected story %+v", created)
+	}
+	if len(created.InviteToken) != 22 {
+		t.Errorf("host should see a 22-character invite token, got %q", created.InviteToken)
+	}
+	if len(created.Members) != 1 || created.Members[0].ID != host.ID {
+		t.Errorf("members = %+v, want only the host", created.Members)
+	}
+	if created.CurrentTurn == nil || created.CurrentTurn.Number != 1 || created.CurrentTurn.UserID != host.ID {
+		t.Errorf("currentTurn = %+v, want turn 1 for the host", created.CurrentTurn)
+	}
+
+	r := send(t, app, "GET", storyPath(created.ID, ""), "", host.cookie)
+	if r.status != fiber.StatusOK {
+		t.Fatalf("get story: %d %s", r.status, r.body)
+	}
+	if got := decodeStory(t, r.body); got.ID != created.ID || got.InviteToken != created.InviteToken {
+		t.Errorf("got %+v, want the created story", got)
+	}
+	// Empty lists are [], not null, so the client can loop over them.
+	if !strings.Contains(r.body, `"contributions":[]`) {
+		t.Errorf("want an empty contributions list in %s", r.body)
+	}
+
+	r = send(t, app, "GET", "/api/stories", "", host.cookie)
+	if r.status != fiber.StatusOK || !strings.Contains(r.body, fmt.Sprintf(`"id":%d`, created.ID)) {
+		t.Errorf("list: got %d %s, want the new story in it", r.status, r.body)
+	}
+}
+
+func TestCreateStoryValidation(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host := newPlayer(t)
+
+	for _, tt := range []struct{ body, code string }{
+		{`{"title":"","limitType":"word"}`, "invalid_title"},
+		{`{"title":"x","limitType":"chars","limitChars":5}`, "invalid_limit"},
+		{`{"title":"x","limitType":"poem"}`, "invalid_limit"},
+		{`{"title":"x","limitType":"chars","limitChars":"many"}`, "invalid_body"},
+	} {
+		r := send(t, app, "POST", "/api/stories", tt.body, host.cookie)
+		wantError(t, r, fiber.StatusBadRequest, tt.code)
+	}
+}
+
+func TestGetStoryNotFound(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, stranger := newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+
+	// A non-member gets the same answer as for a story that doesn't exist.
+	for _, path := range []string{storyPath(story.ID, ""), "/api/stories/999999999", "/api/stories/abc", "/api/stories/-1"} {
+		r := send(t, app, "GET", path, "", stranger.cookie)
+		wantError(t, r, fiber.StatusNotFound, "story_not_found")
+	}
+
+	r := send(t, app, "GET", "/api/stories", "", stranger.cookie)
+	if r.status != fiber.StatusOK || !strings.Contains(r.body, `"stories":[]`) {
+		t.Errorf("stranger's list: got %d %s, want an empty list", r.status, r.body)
+	}
+}

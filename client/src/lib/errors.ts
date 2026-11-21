@@ -20,6 +20,9 @@ const messages: Record<string, () => string> = {
 	body_too_large: m.error_body_too_large,
 	bad_request: m.error_bad_request,
 	internal_error: m.error_internal_error,
+	invalid_title: m.error_invalid_title,
+	invalid_limit: m.error_invalid_limit,
+	story_not_found: m.error_story_not_found,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match
