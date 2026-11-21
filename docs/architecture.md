@@ -86,13 +86,14 @@ Rules the database enforces with named `CHECK` constraints: the limit type and s
 
 ### Turns
 
-- **Whose turn** is stored on the story (`turn_position`), not computed from the contribution count. Positions are 1..n with no gaps, because nobody can leave yet.
-- **Writing a turn** (`db.AddContribution`) saves the text with `turn_number = last + 1` and then advances `turn_position` to `turn_position % members + 1` (… → n → 1).
-- **Joining** (`db.JoinByInvite`) appends the new member at position `n + 1` and leaves `turn_position` alone. So whoever's turn it was keeps it, and the newcomer writes after the current last member (see `docs/decisions.md`).
+- **Whose turn** is stored on the story (`turn_position`), not computed from the contribution count. Positions **can have gaps** (1, 3, 4), so no code assumes they run 1..n.
+- **Passing the turn** (`advanceTurn`): the turn goes to the lowest member position above the current one, or, past the end of the order, to the lowest position of all. Invariant: `turn_position` always points at a current member. The host can never leave, so a story always has one.
+- **Writing a turn** (`db.AddContribution`) saves the text with `turn_number = last + 1` and then calls `advanceTurn`.
+- **Joining** (`db.JoinByInvite`) appends the new member at position `MAX(position) + 1` (not the member count + 1, which may already be taken when there are gaps) and leaves `turn_position` alone. So whoever's turn it was keeps it, and the newcomer writes after the current last member (see `docs/decisions.md`).
 - **Serializing writes:** every write to a story (contribute, join, end) runs in a transaction that starts with `SELECT … FROM stories WHERE id = $1 FOR UPDATE` (`lockStory`). Writes to the same story therefore happen one at a time, and a join can't interleave with a turn.
 - **Stale or doubled submissions:** the client sends the turn number it's writing for. If it's not the current one, the write fails with `ErrTurnTaken`, which catches a double submit (two tabs, or a host who is alone in a story and so always has the turn). The unique `(story_id, turn_number)` rule is the backstop and is mapped to the same error by constraint name.
 - **Sharing:** `db.ShareStory` locks the story like the other writes, checks membership and that it's finished, and sets `share_token` only if it's still NULL. Otherwise it returns the existing token, so sharing is idempotent. `db.GetSharedStory` loads a finished story by that token, for anyone.
-- **Reading:** `db.GetStoryForMember` (and `GetSharedStory`, through the same `loadStory` helper) reads the story, members and contributions in one read-only `REPEATABLE READ` transaction, so the three queries see the same moment. `Story.CurrentTurn()` derives `{number, userId}` from them (nil once finished).
+- **Reading:** `db.GetStoryForMember` (and `GetSharedStory`, through the same `loadStory` helper) reads the story, members and contributions in one read-only `REPEATABLE READ` transaction, so the queries see the same moment. The next turn number (`MAX(turn_number) + 1`) is loaded in the same transaction into `Story.NextTurn`. `Story.CurrentTurn()` derives `{number, userId}` from it and `turn_position` (nil once finished).
 
 ### Local database
 

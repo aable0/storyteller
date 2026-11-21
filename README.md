@@ -111,7 +111,7 @@ The heart of the app, built as one complete slice from database to UI.
     - **allow rejoining:** the invite link works for them again and adds them at the end of the turn order;
     - **block:** the invite link refuses them.
   - [ ] A removed member loses access. The story leaves their dashboard and library, and its pages answer as if they had never been a member.
-- [ ] **Turn order with gaps:** today the next turn is "position mod member count, plus 1", which assumes positions 1…N with no gaps. Removing someone breaks that, so the next turn becomes "the next remaining position".
+- [x] **Turn order with gaps:** today the next turn is "position mod member count, plus 1", which assumes positions 1…N with no gaps. Removing someone breaks that, so the next turn becomes "the next remaining position".
 - [ ] **Tests:**
   - skipping (including the host's own turn);
   - removing the turn holder;

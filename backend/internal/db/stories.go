@@ -94,6 +94,10 @@ type Story struct {
 	InviteToken   string         `json:"-"`
 	ShareToken    *string        `json:"-"` // nil until a member shares the finished story
 	TurnPosition  int            `json:"-"`
+	// NextTurn is the number the next turn gets: one more than the
+	// highest turn number so far. It's loaded rather than counted from
+	// Contributions, which won't always hold every turn.
+	NextTurn int `json:"-"`
 }
 
 // Turn says which turn is next and who writes it.
@@ -109,10 +113,12 @@ func (s Story) CurrentTurn() *Turn {
 	}
 	for _, m := range s.Members {
 		if m.Position == s.TurnPosition {
-			return &Turn{Number: len(s.Contributions) + 1, UserID: m.ID}
+			return &Turn{Number: s.NextTurn, UserID: m.ID}
 		}
 	}
-	return nil // can't happen: turn_position always points at a member
+	// Can't happen: every write that changes the members or the turn
+	// keeps turn_position pointing at a current member (see advanceTurn).
+	return nil
 }
 
 // NewStory holds what's needed to create a story.
@@ -223,7 +229,7 @@ func GetSharedStory(ctx context.Context, token string) (Story, error) {
 // it returns pgx.ErrNoRows, which the callers turn into their own error.
 func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 	var s Story
-	// Three queries, read in one REPEATABLE READ transaction so they all
+	// Four queries, read in one REPEATABLE READ transaction so they all
 	// see the same moment: a contribution landing in between can't make
 	// the turn number and the turn holder disagree.
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
@@ -269,7 +275,9 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		if err != nil {
 			return fmt.Errorf("select contributions: %w", err)
 		}
-		return nil
+
+		s.NextTurn, err = nextTurn(ctx, tx, s.ID)
+		return err
 	})
 	if err != nil {
 		return Story{}, err
@@ -321,6 +329,38 @@ func memberPosition(ctx context.Context, tx pgx.Tx, storyID, userID int64) (int,
 	return position, nil
 }
 
+// nextTurn returns the number the story's next turn gets.
+func nextTurn(ctx context.Context, tx pgx.Tx, storyID int64) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx,
+		`SELECT COALESCE(MAX(turn_number), 0) + 1 FROM contributions WHERE story_id = $1`,
+		storyID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("select next turn: %w", err)
+	}
+	return n, nil
+}
+
+// advanceTurn passes the turn to the member after position `from`: the
+// lowest position above it, or, past the end of the order, the lowest
+// position of all. Positions can have gaps (1, 3, 4), so it can't just
+// add one. `from` doesn't need to belong to a current member.
+//
+// This keeps the rule that turn_position always points at a current
+// member: the host can never leave, so a story always has one.
+func advanceTurn(ctx context.Context, tx pgx.Tx, storyID int64, from int) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE stories SET turn_position = COALESCE(
+		     (SELECT MIN(position) FROM story_members WHERE story_id = $1 AND position > $2),
+		     (SELECT MIN(position) FROM story_members WHERE story_id = $1))
+		 WHERE id = $1`,
+		storyID, from)
+	if err != nil {
+		return fmt.Errorf("advance turn: %w", err)
+	}
+	return nil
+}
+
 // JoinByInvite adds the user to the end of the turn order of the story
 // with this invite token. It returns the story's ID, and alreadyMember
 // is true (with no error) if they were already in it.
@@ -355,11 +395,12 @@ func JoinByInvite(ctx context.Context, token string, userID int64) (storyID int6
 		}
 
 		// The story row is locked, so no one else can join at the same
-		// time and take the same position. turn_position doesn't change:
-		// whoever's turn it was keeps it.
+		// time and take the same position. MAX + 1, not COUNT + 1:
+		// positions can have gaps, so the count may already be taken.
+		// turn_position doesn't change: whoever's turn it was keeps it.
 		_, err = tx.Exec(ctx,
 			`INSERT INTO story_members (story_id, user_id, position)
-			 SELECT $1, $2, COUNT(*) + 1 FROM story_members WHERE story_id = $1`,
+			 SELECT $1, $2, MAX(position) + 1 FROM story_members WHERE story_id = $1`,
 			storyID, userID)
 		if err != nil {
 			return fmt.Errorf("insert member: %w", err)
@@ -394,13 +435,9 @@ func AddContribution(ctx context.Context, storyID, userID int64, turn int, text 
 			return ErrStoryFinished
 		}
 
-		var current, members int
-		err = tx.QueryRow(ctx,
-			`SELECT (SELECT COALESCE(MAX(turn_number), 0) + 1 FROM contributions WHERE story_id = $1),
-			        (SELECT COUNT(*) FROM story_members WHERE story_id = $1)`,
-			storyID).Scan(&current, &members)
+		current, err := nextTurn(ctx, tx, storyID)
 		if err != nil {
-			return fmt.Errorf("select current turn: %w", err)
+			return err
 		}
 		// The turn number is checked first: if it's stale, the page that
 		// sent it is out of date, whoever's turn it is now.
@@ -429,14 +466,7 @@ func AddContribution(ctx context.Context, storyID, userID int64, turn int, text 
 			return fmt.Errorf("insert contribution: %w", err)
 		}
 
-		// Pass the turn on: 1 → 2 → ... → members → 1.
-		_, err = tx.Exec(ctx,
-			`UPDATE stories SET turn_position = turn_position % $2 + 1 WHERE id = $1`,
-			storyID, members)
-		if err != nil {
-			return fmt.Errorf("advance turn: %w", err)
-		}
-		return nil
+		return advanceTurn(ctx, tx, storyID, position)
 	})
 	if err != nil {
 		return Contribution{}, err

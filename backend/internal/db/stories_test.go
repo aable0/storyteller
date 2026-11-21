@@ -414,3 +414,84 @@ func TestShareTokenOnlyOnFinishedStories(t *testing.T) {
 		t.Errorf("share token on an active story: got %v, want a stories_share_token_check violation", err)
 	}
 }
+
+// dropMember deletes a member row directly, to leave a gap in the
+// positions the way removing a member does. It must not be the member
+// whose turn it is (the real removal passes the turn on first).
+func dropMember(t *testing.T, storyID int64, u db.User) {
+	t.Helper()
+	if _, err := db.DB.Exec(context.Background(),
+		`DELETE FROM story_members WHERE story_id = $1 AND user_id = $2`, storyID, u.ID); err != nil {
+		t.Fatalf("drop %s: %v", u.Username, err)
+	}
+}
+
+// positions returns the story's member positions by username.
+func positions(t *testing.T, storyID int64, as db.User) map[string]int {
+	t.Helper()
+	s, err := db.GetStoryForMember(context.Background(), storyID, as.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	out := map[string]int{}
+	for _, m := range s.Members {
+		out[m.Username] = m.Position
+	}
+	return out
+}
+
+// Positions 1, 3, 4: the turn goes to the next remaining position, and
+// wraps from the highest back to the lowest.
+func TestTurnOrderWithGapInTheMiddle(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	join(t, token, d)
+	dropMember(t, id, b)
+
+	for round := 0; round < 2; round++ {
+		write(t, id, a)
+		write(t, id, c)
+		write(t, id, d)
+	}
+}
+
+// Positions 1, 2, 4: after the gap the turn reaches 4, and from 4 it
+// wraps to 1 (not "4 mod 3 + 1" = 2).
+func TestTurnOrderWithGapBeforeTheLast(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	join(t, token, d)
+	dropMember(t, id, c)
+
+	for round := 0; round < 2; round++ {
+		write(t, id, a)
+		write(t, id, b)
+		write(t, id, d)
+	}
+}
+
+// With positions 1 and 3, a newcomer gets 4: "count + 1" would be 3,
+// which is taken.
+func TestJoinAfterGapGoesToTheEnd(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c, e := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "e")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	dropMember(t, id, b)
+
+	join(t, token, e)
+	if got := positions(t, id, a)[e.Username]; got != 4 {
+		t.Errorf("newcomer position = %d, want 4", got)
+	}
+	write(t, id, a)
+	write(t, id, c)
+	write(t, id, e)
+	write(t, id, a)
+}
