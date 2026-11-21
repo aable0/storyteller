@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
@@ -11,10 +12,11 @@
 	const story = $derived(data.story);
 
 	// The public read link. It's set once by whoever shares first, then
-	// every member sees the same one.
-	let createdToken = $state('');
-	const shareToken = $derived(story?.shareToken || createdToken);
-	const shareUrl = $derived(shareToken ? `${page.url.origin}/read/${shareToken}` : '');
+	// every member sees the same one. It's always read from the loaded
+	// story, never kept in local state: SvelteKit reuses this component
+	// when going from one library story to another, and a local copy
+	// would then show the previous story's link.
+	const shareUrl = $derived(story?.shareToken ? `${page.url.origin}/read/${story.shareToken}` : '');
 	let sharing = $state(false);
 	let shareErrorCode = $state('');
 
@@ -25,9 +27,10 @@
 		const result = await api<{ shareToken: string }>(`/api/stories/${story.id}/share`, {
 			method: 'POST'
 		});
-		sharing = false;
-		if (result.ok) createdToken = result.data.shareToken;
+		// Reload the story, which now carries the token.
+		if (result.ok) await invalidateAll();
 		else shareErrorCode = result.code;
+		sharing = false;
 	}
 </script>
 
