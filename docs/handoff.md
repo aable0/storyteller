@@ -4,69 +4,52 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 6: Blind mode (2026-11-21).
+**Last finished:** Phase 7: Contribution edits (2026-11-21).
 
-**Next:** Phase 7: Contribution edits.
+**Next:** Phase 8: Author colours and book PDF.
 
-The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked and theirs, so leave it alone. Where it disagrees with the README, the README wins.
+The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked and theirs, so leave it alone, and **stage files by explicit path** (`git add docs/handoff.md`, not `git add docs`): in Phase 7 a `git add docs` committed it by mistake and the commit had to be amended. Where the scratchpad disagrees with the README, the README wins.
 
-## What Phase 6 built
+## What Phase 7 built
 
-**Defaults approved with the plan** (recorded in `docs/decisions.md`):
-- members get `hiddenCount`;
-- `visibility` is optional in the API and defaults to `full`;
-- the create form's default window is 3;
-- "Show who wrote what" works on the visible parts;
-- the public share page is unchanged.
+**Chosen with the user** (recorded in `docs/decisions.md`):
+- In a blind story, a pending request whose part leaves the window is **dropped**; the requester sees "dropped: that part is now hidden", without text.
+- Edited parts get a small "(edited)" mark on the **story page only** (not the library or the public page).
+- Editing happens in an **"Edit my parts"** mode on the story page.
+
+**Defaults approved with the plan:** one pending request per part (a new one replaces it under a **new ID**, so a stale approve gets `edit_request_not_found`); text equal to the current text is refused (`edit_unchanged`); requests travel inside the story response (`editRequests`); the host sees pending requests, everyone else only their own latest request per part; removing a member **deletes** their pending requests; ending a story marks them `dropped`.
 
 **Commits:**
-1. **Visibility mode stored at creation** (`24774c1`):
-   - Migration `00007_add_visibility.sql` adds `stories.visibility` (`full`/`blind`, default `full`) and `stories.blind_window` (1–10, set only for blind), with CHECKs `stories_visibility_check` and `stories_blind_window_check`.
-   - `validateStoryInput` defaults `visibility` to `full` and checks the window.
-   - **New error code** `invalid_visibility` (400), in all four places.
-   - There's no endpoint that changes the mode, which is how it's "locked".
-2. **The blind window** (`0446dce`):
-   - `applyBlindWindow(&s)` is the **last step of `loadStory`**, after `NextTurn` and `bylineAuthors` are built from the full list.
-   - In an active blind story it keeps the last `blind_window` written turns and sets `Story.HiddenCount` (`hiddenCount` in the JSON).
-   - It **fails closed**: a blind story without a window hides everything.
-   - Finished stories are never trimmed.
-3. **UI** (`acd478e`):
-   - The create form has a second fieldset: Full or Blind, with a number field.
-   - While a blind story is active, the story page shows "Blind: everyone sees the last N parts" in the header, a 🙈 note, and "… N earlier parts are hidden" at the top of the text. Once finished, none of these show (the whole text does). The 🙈 and … are `aria-hidden` decoration, like ⁂ and ❦ in the reader.
-   - README "How it works" now describes the mode.
+1. **Storage** (`fbdbebb`): migration `00008_add_edit_requests.sql` (`contributions.edited_at`, `edit_requests` table, partial unique index `edit_requests_one_pending_key`). `internal/db/edits.go` has `EditContribution`, `DecideEditRequest`, `latestEditRequests`, `hideRequestText`, `hiddenTurns`, `dropHiddenRequests`. The blind rule is now one function, `blindHiddenCount` in `stories.go`, used by `applyBlindWindow` and the locked edit checks. `Story.EditRequests` is `json:"-"`.
+2. **Endpoints** (`bb47c5f`): `POST /api/stories/:id/contributions/:turn/edit`, `POST /api/stories/:id/edit-requests/:requestId/approve|reject`. `editRequestsFor` in `handlers/edits.go` is the viewer filter, used by `storyResponse`. **New error codes** `contribution_not_found`, `not_your_contribution`, `edit_unchanged`, `edit_request_not_found` (in all four places).
+3. **UI** (`6f3f9f6`): `TurnTextField.svelte` (extracted from `WriteTurn`, now shared), `EditParts.svelte`, `EditRequests.svelte`, `showEdited` on `StoryText`, `editStatusText` and `liveTurnError` in `lib/stories.ts`.
+4. **Extra test** (`593a4fd`): a third member in a full story gets no requests.
 
-**Tests:**
-- **db:**
-  - the window with skips interleaved and trailing;
-  - the same window for the host, members and a newcomer;
-  - a removed writer whose text is all hidden stays in `Authors`;
-  - `NextTurn` still counts skips;
-  - after the end, everything shows (member and share link);
-  - a window that isn't full yet, and a full story that's never trimmed;
-  - the CHECK rules.
-- **handlers:** `blind_test.go` checks **raw response bodies** for marker texts:
-  - GET as the host, a member and a newcomer;
-  - the skip, write and remove responses;
-  - the end response, the library GET and the share link (all markers present).
-  - Disabling `applyBlindWindow` makes it report 13 leaks, so it does catch them.
+**Blind-mode guards for edit text** (three, each caught by `TestEditRequestsNeverLeak` when disabled on its own):
+- `dropHiddenRequests` in `AddContribution` (the only thing that moves the window);
+- `hideRequestText` right after `applyBlindWindow` in `loadStory` (matters for approved requests, whose text *is* the hidden part);
+- `editRequestsFor` (host: pending with text; others: their own).
 
-**Verified in Chrome** (as `P3_Alice`, alone in the story):
-- created story 9 "Phase 6 blind test" (blind, window 2) through the form;
-- wrote turns 1, 2, 4 and 5, with turn 3 skipped, through `fetch` from the page;
-- the page and the raw GET showed only turns 4 and 5, with "2 earlier parts hidden";
-- the same in Turkish, and the create form and story page at 390 px (iframe);
-- after ending it, the library shows all four parts.
+**Tests:** `internal/db/edits_test.go` (flow, replace, rules, lock on finish, removal, blind drop, the text clearing on its own via direct SQL, CHECK rules) and `internal/handlers/edits_test.go` (flow, error codes and their order, limits, raw-body leak test).
 
-**Not clicked through:** other members' views in the browser (covered by the db and handler tests).
+**Verified in Chrome:**
+- as Alice (host): approve, reject, the "N edit requests are waiting ↓" link, editing her own part (applies at once, "(edited)" marks), a half-typed edit surviving a Refresh;
+- as Bob: sending a request from "Edit my parts", the approved / pending statuses, the blind "dropped" status with no text;
+- Turkish at 390 px (iframe);
+- writing a turn with the refactored field: Enter in a sentence story, Ctrl+Enter in a chars story, counter.
+
+**Not clicked through:** the "rejected" status display (shown in the API and tests), the stale-approve refresh in the UI (covered by handler tests), the word-limit `<input>` variant of the field.
 
 ## Open items / manual steps
 
-- **The backend was restarted by Claude** (running in the background with Phase 6 code; migration 7 is applied). If `go run ./cmd/main.go` says "address already in use", stop the old one first:
+- **The backend was restarted by Claude** (running in the background with Phase 7 code; migration 8 is applied). If `go run ./cmd/main.go` says "address already in use", stop the old one first:
   ```sh
   kill $(ss -ltnpH 'sport = :3000' | grep -o 'pid=[0-9]*' | cut -d= -f2)
   ```
-- **Test data in the dev DB:** everything from before (users `P3_Alice`, `P3_Bob`, `P3_Cem`, password `password123`; stories 1, 2 and 4–8; see git history of this file for details), plus story 9 "Phase 6 blind test" (blind, window 2, finished, only Alice).
-- **Cleanup** (unchanged from Phase 5; it covers removed users' contributions and blocks):
+- **Test data in the dev DB:** users `P3_Alice`, `P3_Bob`, `P3_Cem` (password `password123`), stories 1, 2 and 4–9 from before, plus:
+  - story 11 "Phase 7 edits" (full, chars 200, Alice + Bob): edited parts, Bob's request on turn 4 still **pending**;
+  - story 12 "Phase 7 blind edits" (blind, window 2, sentence): Bob's request on turn 2 was dropped.
+- **Cleanup** (unchanged; edit requests go with their stories through `ON DELETE CASCADE`):
   ```sh
   docker compose exec db psql -U storyteller -c "
     WITH t AS (SELECT id FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester'))
@@ -76,24 +59,24 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked an
        OR id IN (SELECT story_id FROM story_blocks WHERE user_id IN (SELECT id FROM t));
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
-- **Browser:** Chrome is logged in as `P3_Alice`. The interface is in English.
+- **Browser:** Chrome is logged in as `P3_Alice`, interface in English. To see a member's view, log in as `P3_Bob` with `fetch` to `/api/logout` and `/api/login` from the page, then switch back.
 
-## Notes for Phase 7 (edits)
+## Notes for Phase 8 (colours and PDF)
 
-- **Only visible contributions can be edited** (README). The visible set is whatever `loadStory` returns: an edit check can load the story with `GetStoryForMember` and look for the turn in `s.Contributions`. Don't write a second "last N" query that could disagree with `applyBlindWindow`.
-- **The open question from the README:** a pending request whose contribution drops out of view before the host answers. The host must not see hidden text, and **neither the original nor the proposed text** may reach the host. Settle this in the plan with the user. Options: drop the request when its turn leaves the window, or keep it and show the host a "hidden" placeholder.
-- **Edit requests carry text.** Any new endpoint that returns request text is a new path out of the API, so it needs its own blind check and a raw-body marker test like `blind_test.go`.
-- **Dropping pending requests:** when the requester is removed (`db.RemoveMember`, same transaction) and when the story ends (`db.EndStory`).
-- **Skip rows can't be edited:** `text` is NULL and the turn isn't shown.
-- **Edits must pass the story's limit:** reuse `validateContribution`.
+- **"Show who wrote what"** is a checkbox on the story page, hidden while "Edit my parts" is on (that list already names authors in `EditParts.svelte`). If colours replace the list view, decide whether `EditParts` gets the colours too.
+- `StoryText.svelte` now takes `showEdited`; only the story page passes it. The library reader and the public page show no edit marks, and `editedAt` isn't in the public JSON (`publicPartJSON`). Keep the PDF without marks too.
+- Colour per author should come from `authors` (the byline, includes removed writers), not `members`.
 
-## Notes for Phase 9 (SSE)
+## Notes for Phase 9 (SSE) and Phase 11 (Web Push)
 
-- Events say only *what* changed, never text; the page refetches through `GET /api/stories/:id`, so `applyBlindWindow` stays the only filter.
+- Events say only *what* changed, never text; the page refetches through `GET /api/stories/:id`, so `applyBlindWindow`, `hideRequestText` and `editRequestsFor` stay the only filters.
+- "An edit requested or applied" events: the actions are `EditContribution` and `DecideEditRequest` (handlers in `handlers/edits.go`). A dropped request (in `AddContribution`) and the end-of-story drop are other changes a requester might want to hear about. Notifications for edits must contain no text.
+- The dashboard doesn't show pending requests for the host yet; only the story page does.
 
-## Known limit (not fixed)
+## Known limits (not fixed)
 
-- **The skip guards the turn number, not the person.** If the host removes the turn holder in one tab, then confirms an old "Skip Bob's turn?" in a **second** tab, the next member is skipped, because the turn number didn't change. Fixing it would mean sending the expected `userId` with the skip. Not worth it unless it actually happens.
+- **The skip guards the turn number, not the person.** If the host removes the turn holder in one tab, then confirms an old "Skip Bob's turn?" in a **second** tab, the next member is skipped. Fixing it would mean sending the expected `userId` with the skip.
+- **Re-sending the same pending text makes a new request ID.** A member who reopens the edit box (prefilled with their pending proposal) and sends it unchanged replaces the request, so a host's open page gets "not found" on approve and refreshes. Harmless; a no-op when the text equals the pending proposal would avoid it.
 
 ## Notes for Phase 10 (Deploy)
 
@@ -112,8 +95,8 @@ Unchanged from Phase 4:
 - **Tests:**
   - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`).
   - DB tests never delete rows (`dropMember` in `stories_test.go` deletes one membership row to make a gap, on its own test story).
-  - Handler tests have `newPlayer`, `createStory`, `writeTurn`, `decodeStory` and (in `blind_test.go`) `wantText`.
-  - DB tests have `write`, `skip`, `remove`, `join`, `positions`, `currentTurn`, `newBlindStory` and `visible`.
+  - Handler tests have `newPlayer`, `createStory`, `writeTurn`, `decodeStory`, `wantText` (in `blind_test.go`), and in `edits_test.go` `editPart`, `decide`, `getStory`, `decodeEdits`, `onlyRequest`, `requestOnTurn`.
+  - DB tests have `write`, `skip`, `remove`, `join`, `positions`, `currentTurn`, `newBlindStory`, `visible`, and in `edits_test.go` `load`, `part`, `request`, `edit`, `requestStatus`.
   - `db.CreateStory` needs `Visibility` set (the CHECK rejects `""`); the handler fills in the default.
 - **Every new string** goes in both locale files. Every new API error code goes in four places (constant in `handler.go`, `docs/api.md`, `errors.ts`, en+tr).
 - **`db.DB` is a package global.** Fiber v2 is kept on purpose.
