@@ -30,7 +30,9 @@
 	});
 </script>
 
-<svelte:head><title>{pageTitle(m.join_title())}</title></svelte:head>
+<svelte:head>
+	<title>{pageTitle(errorCode ? errorMessage(errorCode) : m.join_title())}</title>
+</svelte:head>
 
 {#if errorCode}
 	<p role="alert" class="text-red-400">{errorMessage(errorCode)}</p>
