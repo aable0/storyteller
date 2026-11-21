@@ -7,7 +7,7 @@
 
 <svelte:head><title>{pageTitle(m.story_mock_title())}</title></svelte:head>
 
-<div class="flex w-full flex-col items-center space-y-4 py-8">
+<div class="flex w-full flex-col items-center space-y-4">
 	<h1 class="text-3xl text-white">{m.story_mock_title()}</h1>
 	<MessageBox />
 	<SendMessage />

@@ -86,7 +86,8 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 | Route        | State                                                          |
 | ------------ | -------------------------------------------------------------- |
-| `/`          | 🔒 Placeholder home page ("Welcome, name"). Phase 2 replaces it with the app shell |
+| `/`          | 🔒 Dashboard: welcome line and an empty state for now (Phase 3/4 list your stories here) |
+| `/library`   | 🔒 Library: empty state for now (Phase 4 lists finished stories) |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
 | `/tellStory` | 🔒 Static mockup of the story view (hard-coded messages)       |
@@ -97,7 +98,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 - `src/lib/session.svelte.ts` holds `session` (`{ user, loaded }`, a `$state` object). `loadSession(fetch)` fills it from `GET /api/me` once; `setUser(user)` is called after login/signup and `logout()` calls `POST /api/logout`. Components read `session.user` and update automatically.
 - `src/routes/(app)/+layout.ts` runs before any protected page: it awaits `loadSession` and, if there's no user, redirects to `/login?redirectTo=<the page they wanted>`.
-- `src/routes/(app)/+layout.svelte` is a minimal header with the username and a **Log out** button.
+- `src/routes/(app)/+layout.svelte` is the **app shell** around every logged-in page: a header with the brand, the main navigation (Dashboard `/`, Library `/library`; the current one has `aria-current="page"`), and a user area ("Signed in as …", the language switcher, **Log out**), then the page in a centered `<main>`. The header uses `flex-wrap`, so on a phone the user area moves to a second row. There's no profile page: profiles are postponed (README, "Later").
 - `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
 
 ### Translations (i18n)

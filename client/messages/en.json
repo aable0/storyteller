@@ -21,12 +21,20 @@
 
 	"language_label": "Language",
 
+	"nav_label": "Main navigation",
+	"nav_dashboard": "Dashboard",
+	"nav_library": "Library",
+
 	"shell_signed_in_as": "Signed in as {username}",
 	"shell_log_out": "Log out",
 
 	"dashboard_welcome": "Welcome, {username}!",
-	"dashboard_coming_soon": "Stories are coming soon.",
+	"dashboard_empty_title": "You're not in any stories yet.",
+	"dashboard_empty_hint": "Soon you'll be able to start a story here and invite your friends.",
 	"dashboard_preview_link": "Have a look at the story page preview",
+
+	"library_empty_title": "No finished stories yet.",
+	"library_empty_hint": "When a story you're in is finished, you can reread it here.",
 
 	"story_mock_title": "Let's tell a story",
 	"story_mock_placeholder": "Enter message",

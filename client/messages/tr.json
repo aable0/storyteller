@@ -21,12 +21,20 @@
 
 	"language_label": "Dil",
 
+	"nav_label": "Ana menü",
+	"nav_dashboard": "Ana sayfa",
+	"nav_library": "Kütüphane",
+
 	"shell_signed_in_as": "{username} olarak giriş yapıldı",
 	"shell_log_out": "Çıkış yap",
 
 	"dashboard_welcome": "Hoş geldin, {username}!",
-	"dashboard_coming_soon": "Hikâyeler çok yakında.",
+	"dashboard_empty_title": "Henüz hiçbir hikâyede yer almıyorsun.",
+	"dashboard_empty_hint": "Yakında buradan bir hikâye başlatıp arkadaşlarını davet edebileceksin.",
 	"dashboard_preview_link": "Hikâye sayfasının önizlemesine göz at",
+
+	"library_empty_title": "Henüz bitmiş bir hikâye yok.",
+	"library_empty_hint": "Yer aldığın bir hikâye bittiğinde onu burada yeniden okuyabilirsin.",
 
 	"story_mock_title": "Hadi bir hikâye anlatalım",
 	"story_mock_placeholder": "Mesajını yaz",

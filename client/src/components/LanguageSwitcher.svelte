@@ -14,7 +14,7 @@
 	}
 </script>
 
-<label class="inline-flex items-center">
+<label class="inline-flex shrink-0 items-center">
 	<span class="sr-only">{m.language_label()}</span>
 	<select
 		value={getLocale()}
