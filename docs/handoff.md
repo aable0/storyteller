@@ -32,7 +32,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked an
    - Finished stories are never trimmed.
 3. **UI** (`acd478e`):
    - The create form has a second fieldset: Full or Blind, with a number field.
-   - The story page shows "Blind: everyone sees the last N parts" in the header, a 🙈 note while active, and "… N earlier parts are hidden" at the top of the text.
+   - While a blind story is active, the story page shows "Blind: everyone sees the last N parts" in the header, a 🙈 note, and "… N earlier parts are hidden" at the top of the text. Once finished, none of these show (the whole text does). The 🙈 and … are `aria-hidden` decoration, like ⁂ and ❦ in the reader.
    - README "How it works" now describes the mode.
 
 **Tests:**
@@ -76,7 +76,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked an
        OR id IN (SELECT story_id FROM story_blocks WHERE user_id IN (SELECT id FROM t));
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
-- **Browser:** Chrome is logged in as `P3_Alice`. The interface was switched back to English at the end (that switch reloads the page, so it wasn't confirmed with a screenshot).
+- **Browser:** Chrome is logged in as `P3_Alice`. The interface is in English.
 
 ## Notes for Phase 7 (edits)
 

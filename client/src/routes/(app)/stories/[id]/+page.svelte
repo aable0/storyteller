@@ -107,7 +107,8 @@
 					{m.story_hosted_by({ username: story.host.username })} · {m.story_limit({
 						limit: limitLabel(story)
 					})}
-					{#if story.visibility === 'blind' && story.blindWindow}
+					<!-- Only while active: a finished blind story shows all its text. -->
+					{#if blindActive && story.blindWindow}
 						· {m.story_visibility_blind({ count: story.blindWindow })}
 					{/if}
 				</p>
@@ -133,13 +134,17 @@
 			{/if}
 
 			{#if blindActive}
-				<p class="text-sm text-gray-400">🙈 {m.story_blind_note()}</p>
+				<p class="text-sm text-gray-400">
+					<span aria-hidden="true">🙈</span>
+					{m.story_blind_note()}
+				</p>
 			{/if}
 
 			<section class="rounded-lg bg-gray-950 p-5 ring-1 ring-gray-800">
 				{#if story.hiddenCount > 0}
 					<p class="mb-3 text-sm italic text-gray-500">
-						… {m.story_blind_hidden_count({ count: story.hiddenCount })}
+						<span aria-hidden="true">…</span>
+						{m.story_blind_hidden_count({ count: story.hiddenCount })}
 					</p>
 				{/if}
 				{#if story.contributions.length === 0}
