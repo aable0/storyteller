@@ -20,17 +20,19 @@ type createStoryRequest struct {
 
 // storyJSON is a story as the API sends it to a member: the db.Story
 // fields, plus the invite token (host only), the share token (once the
-// finished story has been shared) and whose turn it is.
+// finished story has been shared), whose turn it is, and the edit
+// requests this member may see.
 type storyJSON struct {
 	db.Story
-	InviteToken string   `json:"inviteToken,omitempty"`
-	ShareToken  string   `json:"shareToken,omitempty"`
-	CurrentTurn *db.Turn `json:"currentTurn"` // null once finished
+	InviteToken  string           `json:"inviteToken,omitempty"`
+	ShareToken   string           `json:"shareToken,omitempty"`
+	CurrentTurn  *db.Turn         `json:"currentTurn"` // null once finished
+	EditRequests []db.EditRequest `json:"editRequests"`
 }
 
 // storyResponse prepares a story for the user who asked for it.
 func storyResponse(s db.Story, viewer db.User) storyJSON {
-	out := storyJSON{Story: s, CurrentTurn: s.CurrentTurn()}
+	out := storyJSON{Story: s, CurrentTurn: s.CurrentTurn(), EditRequests: editRequestsFor(s, viewer)}
 	// Only the host shares the invite link (README), and only while
 	// the story can still be joined.
 	if s.Host.ID == viewer.ID && s.Status == db.StatusActive {
@@ -313,8 +315,8 @@ func (h *Handler) RemoveMember(c *fiber.Ctx) error {
 	return storyAfterChange(c, id, user, "remove member")
 }
 
-// storyAfterChange answers a host action (end, skip, remove) with the
-// story as it is now.
+// storyAfterChange answers an action that changes the story (end, skip,
+// remove, edits) with the story as it is now.
 func storyAfterChange(c *fiber.Ctx, id int64, user db.User, action string) error {
 	story, err := db.GetStoryForMember(c.UserContext(), id, user.ID)
 	if err != nil {

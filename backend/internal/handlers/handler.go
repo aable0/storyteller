@@ -64,6 +64,12 @@ const (
 
 	// Blind mode (Phase 6)
 	codeInvalidVisibility = "invalid_visibility"
+
+	// Edits (Phase 7)
+	codeContributionNotFound = "contribution_not_found"
+	codeNotYourContribution  = "not_your_contribution"
+	codeEditUnchanged        = "edit_unchanged"
+	codeEditRequestNotFound  = "edit_request_not_found"
 )
 
 // errorResponse sends the standard error shape:

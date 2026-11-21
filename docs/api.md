@@ -52,7 +52,7 @@ Error:
 | `contribution_not_one_word` | 400 | A "one word" story got text with whitespace inside |
 | `contribution_not_one_sentence` | 400 | A "one sentence" story got text with a line break |
 | `not_your_turn`       | 403    | It's another member's turn |
-| `not_host`            | 403    | Only the story's host can do this (end it, skip a turn, remove a member) |
+| `not_host`            | 403    | Only the story's host can do this (end it, skip a turn, remove a member, answer an edit request) |
 | `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written or skipped (e.g. a double submit) or the page is out of date. Reload the story |
 | `story_not_finished`  | 409    | Only finished stories can be shared |
 | `share_not_found`     | 404    | No finished story has this share token |
@@ -60,6 +60,10 @@ Error:
 | `cannot_remove_host`  | 400    | The host tried to remove themselves |
 | `join_blocked`        | 403    | The host removed you from this story and blocked you, so its invite link refuses you |
 | `invalid_visibility`  | 400    | `visibility` isn't `full`/`blind`, `blindWindow` is missing or outside 1–10 for `blind`, or is given for `full` |
+| `contribution_not_found` | 404 | No written part with that turn number that you can see: it doesn't exist, was skipped, or blind mode hides it. Also for a non-numeric `:turn` |
+| `not_your_contribution` | 403  | You tried to edit someone else's part. Everyone, the host included, can only edit their own |
+| `edit_unchanged`      | 400    | The edit's text (after trimming) is the same as the current text |
+| `edit_request_not_found` | 404 | No **pending** edit request with that ID in this story: it was answered, replaced by a newer request, or dropped (blind mode, or the requester was removed). Reload the story |
 
 ## Endpoints
 
@@ -152,13 +156,14 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
     { "id": 2, "username": "bob", "position": 2 }
   ],
   "contributions": [
-    { "turn": 1, "author": { "id": 1, "username": "alice" }, "text": "Once upon a time…", "createdAt": "2026-11-21T16:01:00Z" }
+    { "turn": 1, "author": { "id": 1, "username": "alice" }, "text": "Once upon a time…", "createdAt": "2026-11-21T16:01:00Z", "editedAt": null }
   ],
   "authors": [
     { "id": 1, "username": "alice" },
     { "id": 2, "username": "bob" }
   ],
-  "currentTurn": { "number": 2, "userId": 2 }
+  "currentTurn": { "number": 2, "userId": 2 },
+  "editRequests": []
 }
 ```
 
@@ -173,6 +178,8 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `inviteToken` is **only sent to the host, and only while the story is active**; otherwise the field is missing.
 - `shareToken` is the public read link's token. It's sent to every member once someone has shared the (finished) story; until then the field is missing. (The example shows both tokens for the sake of the example; a real story never has both, since one needs it active and the other finished.)
 - `currentTurn` is the turn to be written next and who writes it, or `null` once the story is finished.
+- `editedAt` (on a contribution) is when an edit last changed its text, or `null` if it never was.
+- `editRequests` are the edit requests **you** may see, in turn order; always a list (`[]` if none, and always `[]` once the story is finished). See [Edits](#edits).
 
 ### `POST /api/stories` 🔒
 
@@ -286,6 +293,54 @@ Either way, the removed member loses access at once. The story leaves their dash
 | 400    | `invalid_body` / `cannot_remove_host` | `block` missing or not a boolean, or the target is the host |
 | 403    | `not_host` | You're a member but not the host |
 | 404    | `story_not_found` / `member_not_found` | No such story or not a member yourself; or the target isn't a member (including a non-numeric `:userId`) |
+| 409    | `story_finished` | The story has ended |
+
+### Edits
+
+Members can change the text of **their own** parts while the story is active. Nothing can be deleted. The host's edits to their own parts apply at once. Anyone else's edit becomes an **edit request** that the host approves (the text is replaced) or rejects. Turns go on as usual while a request is waiting.
+
+An edit request in `editRequests`:
+```json
+{ "id": 12, "turn": 2, "requester": { "id": 2, "username": "bob" }, "proposedText": "there was a dragon", "status": "pending", "createdAt": "…", "decidedAt": null }
+```
+
+- `status`: `pending`, `approved`, `rejected` or `dropped`. `decidedAt` is set once it isn't pending.
+- **Who sees what:** the **host** gets the **pending** requests (to answer them). **Everyone else** gets only **their own** requests, the latest one per part, whatever its status (to see how it was answered). Nobody gets another member's request.
+- **One pending request per part.** Sending a new edit for a part that already has a pending request replaces it, under a **new `id`**. Answering the old ID then fails with `edit_request_not_found`, so a host can't approve text they haven't seen.
+- **Blind mode:** only visible parts can be edited. If a part leaves the window while its request is pending, the request becomes `dropped`. A request whose part is hidden has `"proposedText": null` (that covers answered ones too: an approved request's text *is* the hidden part), and the host never gets it.
+- **Clean-up:** when the story ends, pending requests are dropped (and finished stories have no `editRequests`). When the host removes a member, that member's pending requests are deleted.
+
+### `POST /api/stories/:id/contributions/:turn/edit` 🔒
+
+Edits your own part with turn number `:turn`.
+
+Request:
+```json
+{ "text": "there was a dragon" }
+```
+
+The text is cleaned and checked exactly like a new turn (see `POST /api/stories/:id/contributions`), against the story's limit. For the host the edit applies at once (the part's `text` changes and `editedAt` is set). For anyone else it creates a pending edit request (replacing a pending one for the same part).
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story) | Edited, or request sent |
+| 400    | `invalid_body` / `contribution_empty` / `contribution_too_long` / `contribution_not_one_word` / `contribution_not_one_sentence` / `edit_unchanged` | Bad body, the text breaks the limit, or changes nothing |
+| 403    | `not_your_contribution` | Someone else's part |
+| 404    | `story_not_found` / `contribution_not_found` | No such story or not a member; or no part with that turn you can see |
+| 409    | `story_finished` | The story has ended: edits are locked |
+
+The checks run in this order: membership, finished, the part (exists and visible), whose part it is, and only then the text. They run again under the story's row lock when the edit is saved.
+
+### `POST /api/stories/:id/edit-requests/:requestId/approve` 🔒
+### `POST /api/stories/:id/edit-requests/:requestId/reject` 🔒
+
+The host answers a pending edit request. Approving replaces the part's text with the proposed text and sets its `editedAt`. Rejecting leaves the part as it is. Either way the requester sees the answer in their `editRequests`. No body needed.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story) | Answered |
+| 403    | `not_host` | You're a member but not the host |
+| 404    | `story_not_found` / `edit_request_not_found` | No such story or not a member; or no pending request with that ID in this story (also for a non-numeric `:requestId`) |
 | 409    | `story_finished` | The story has ended |
 
 ### `POST /api/invites/:token/join` 🔒

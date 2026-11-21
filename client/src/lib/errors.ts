@@ -38,6 +38,10 @@ const messages: Record<string, () => string> = {
 	cannot_remove_host: m.error_cannot_remove_host,
 	join_blocked: m.error_join_blocked,
 	invalid_visibility: m.error_invalid_visibility,
+	contribution_not_found: m.error_contribution_not_found,
+	not_your_contribution: m.error_not_your_contribution,
+	edit_unchanged: m.error_edit_unchanged,
+	edit_request_not_found: m.error_edit_request_not_found,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match

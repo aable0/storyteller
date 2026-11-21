@@ -201,5 +201,9 @@
 	"error_cannot_remove_host": "Hikâyeyi başlatan kişi hikâyeden çıkarılamaz.",
 	"error_join_blocked": "Bu hikâyeye katılamazsın: kurucu seni hikâyeden çıkardı.",
 	"error_invalid_visibility": "Kimin neyi göreceğini seç; kör mod için 1 ile 10 arasında bir sayı gir.",
+	"error_contribution_not_found": "Hikâyenin bu parçası bulunamadı. Artık gizli olabilir; sayfa hikâyenin son hâlini gösteriyor.",
+	"error_not_your_contribution": "Yalnızca kendi yazdığın parçaları düzenleyebilirsin.",
+	"error_edit_unchanged": "Yeni metin eskisiyle aynı.",
+	"error_edit_request_not_found": "Bu düzenleme isteği zaten yanıtlandı, değiştirildi ya da düştü. Sayfa son hâli gösteriyor.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

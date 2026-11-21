@@ -201,5 +201,9 @@
 	"error_cannot_remove_host": "The host can't be removed from their own story.",
 	"error_join_blocked": "You can't join this story: the host removed you from it.",
 	"error_invalid_visibility": "Choose who sees what, and for blind mode a number from 1 to 10.",
+	"error_contribution_not_found": "That part of the story can't be found. It may be hidden now; the page shows the story as it is.",
+	"error_not_your_contribution": "You can only edit your own parts of the story.",
+	"error_edit_unchanged": "The new text is the same as the old one.",
+	"error_edit_request_not_found": "This edit request was already answered, replaced or dropped. The page shows the latest version.",
 	"error_passwords_dont_match": "The passwords don't match."
 }

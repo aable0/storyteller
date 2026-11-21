@@ -102,6 +102,9 @@ func TestStoryRoutesNeedLogin(t *testing.T) {
 		{"POST", "/api/stories/1/skip"},
 		{"POST", "/api/stories/1/members/2/remove"},
 		{"POST", "/api/stories/1/share"},
+		{"POST", "/api/stories/1/contributions/1/edit"},
+		{"POST", "/api/stories/1/edit-requests/1/approve"},
+		{"POST", "/api/stories/1/edit-requests/1/reject"},
 		{"POST", "/api/invites/abc/join"},
 	} {
 		r := send(t, app, route.method, route.path, "", "")
