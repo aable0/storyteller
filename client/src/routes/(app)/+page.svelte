@@ -55,15 +55,17 @@
 				<li>
 					<a
 						href="/stories/{story.id}"
-						class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-900"
+						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-gray-900"
 					>
-						<span class="min-w-0 truncate font-medium">{story.title}</span>
+						<!-- flex-wrap: on a phone, the status moves under a long
+						     title instead of cutting it off. -->
+						<span class="min-w-0 break-words font-medium">{story.title}</span>
 						{#if mine}
 							<span class="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">
 								{m.dashboard_your_turn()}
 							</span>
 						{:else if story.turnHolder}
-							<span class="min-w-0 shrink truncate text-sm text-gray-400">
+							<span class="min-w-0 break-words text-sm text-gray-400">
 								{m.dashboard_waiting_for({ username: story.turnHolder.username })}
 							</span>
 						{/if}

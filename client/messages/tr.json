@@ -124,6 +124,9 @@
 
 	"join_title": "Hikâyeye katılınıyor…",
 
+	"error_page_retry": "Tekrar dene",
+	"error_page_home": "Başlangıç sayfasına git",
+
 	"error_invalid_body": "İstekte bir sorun vardı. Lütfen tekrar dene.",
 	"error_invalid_credentials": "Kullanıcı adı ya da şifre yanlış.",
 	"error_unauthenticated": "Lütfen giriş yap.",

@@ -14,9 +14,15 @@ import { navigating } from '$app/state';
 import { api, onUnauthenticated, type User } from './api';
 import { loginUrl } from './redirect';
 
-export const session = $state<{ user: User | null; loaded: boolean }>({
+export const session = $state<{
+	user: User | null;
+	loaded: boolean;
+	/** Why the last `/api/me` failed ('' if it didn't), e.g. `network_error`. */
+	errorCode: string;
+}>({
 	user: null,
-	loaded: false
+	loaded: false,
+	errorCode: ''
 });
 
 let pending: Promise<void> | null = null;
@@ -41,6 +47,7 @@ async function fetchMe(fetchFn: typeof fetch): Promise<void> {
 		// Only trust a clear "not logged in". After a network or server
 		// error, ask again on the next navigation.
 		session.loaded = result.code === 'unauthenticated';
+		session.errorCode = result.code === 'unauthenticated' ? '' : result.code;
 	}
 }
 
@@ -48,6 +55,7 @@ async function fetchMe(fetchFn: typeof fetch): Promise<void> {
 export function setUser(user: User): void {
 	session.user = user;
 	session.loaded = true;
+	session.errorCode = '';
 }
 
 /** Logs out on the server (deletes the cookie) and forgets the user here. */

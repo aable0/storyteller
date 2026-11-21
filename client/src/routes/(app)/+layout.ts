@@ -7,7 +7,7 @@
 // navigation shows how many stories are waiting for you, the dashboard
 // lists the active ones and the library the finished ones.
 
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { api, isTransientError } from '$lib/api';
 import { loadSession, session } from '$lib/session.svelte';
 import { loginUrl } from '$lib/redirect';
@@ -30,6 +30,10 @@ export const load: LayoutLoad = async ({ fetch, url }) => {
 
 	await loadSession(fetch);
 	if (!session.user) {
+		// The server couldn't be reached (or failed), so we don't know
+		// whether anyone is logged in. Show the error page with "Try again"
+		// rather than a login form that can't work either.
+		if (isTransientError(session.errorCode)) error(503, { message: session.errorCode });
 		// Remember where they wanted to go, so login can bring them back.
 		redirect(307, loginUrl(target));
 	}

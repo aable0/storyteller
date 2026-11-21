@@ -91,12 +91,12 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] The host can end a story. Its status becomes `finished` and no more contributions are accepted.
 - [x] Tests: turn order (including members who join mid-story), limit enforcement, rejected out-of-turn writes, and the end-story permission.
 
-### Phase 4: Dashboard and library 📚
+### Phase 4: Dashboard and library 📚 ✅
 - [x] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.
 - [x] Library: finished stories you were a member of, shown in a book-like reading view.
 - [x] Public read-only share link for finished stories, which works without logging in.
 - [x] Auto-refresh without real-time: the story page and dashboard refetch when you come back to the tab, and poll lightly (about every 20 s) while the tab is visible. No polling in hidden tabs, no refresh while a turn is being sent, and text being typed is kept. The tab title shows when it's your turn.
-- [ ] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
+- [x] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
 
 ### Phase 5: Deploy 🌐
 - [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).

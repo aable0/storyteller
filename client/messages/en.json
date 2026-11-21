@@ -124,6 +124,9 @@
 
 	"join_title": "Joining the story…",
 
+	"error_page_retry": "Try again",
+	"error_page_home": "Go to the start page",
+
 	"error_invalid_body": "Something was wrong with the request. Please try again.",
 	"error_invalid_credentials": "Wrong username or password.",
 	"error_unauthenticated": "Please log in.",

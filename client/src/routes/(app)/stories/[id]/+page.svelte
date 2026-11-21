@@ -109,7 +109,11 @@
 					</a>
 				</p>
 			{:else if myTurn}
-				<p class="text-lg font-semibold text-blue-300">{m.story_your_turn()}</p>
+				<!-- A link down to the writing box, which a long story pushes far
+				     below the fold on a phone. -->
+				<p class="text-lg font-semibold text-blue-300">
+					<a href="#turn-text" class="hover:underline">{m.story_your_turn()} ↓</a>
+				</p>
 			{:else if turn && turnHolder}
 				<p class="text-gray-300">
 					{m.story_waiting_for({ username: turnHolder.username, number: turn.number })}

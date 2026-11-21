@@ -113,7 +113,8 @@
 		{/if}
 	</div>
 
-	<button class="btn btn-blue" disabled={busy || liveError !== ''}>
+	<!-- Full width on phones: easier to hit with a thumb. -->
+	<button class="btn btn-blue w-full sm:w-auto" disabled={busy || liveError !== ''}>
 		{m.story_write_submit()}
 	</button>
 </form>
