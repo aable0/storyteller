@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api, apiUrl } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { pageTitle } from '$lib/title';
@@ -46,7 +46,7 @@
 	<p role="alert" class="mt-6 text-red-400">{errorMessage(data.errorCode)}</p>
 {:else}
 	<div class="mt-6">
-		<StoryReader {story} />
+		<StoryReader {story} pdfUrl={apiUrl(`/api/stories/${story.id}/pdf`)} />
 	</div>
 
 	<section class="mx-auto mt-10 max-w-2xl">

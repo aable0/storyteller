@@ -151,17 +151,17 @@ The heart of the app, built as one complete slice from database to UI.
   - edits locked after finishing;
   - the blind-mode rules.
 
-### Phase 8: Author colours and book PDF 🎨
+### Phase 8: Author colours and book PDF 🎨 ✅
 - [x] **Author colours:** "Show who wrote what" becomes colour coding.
   - Each member gets a colour, with a legend.
   - It appears on active stories, the library reader and public share pages.
   - It's off by default everywhere.
   - Colours must be readable on both the dark page and the paper page, and colour must not be the only way to tell authors apart.
-- [ ] **Book PDF:** finished stories get a direct `.pdf` download, from the library and from the public share page.
+- [x] **Book PDF:** finished stories get a direct `.pdf` download, from the library and from the public share page.
   - It matches the library's book layout.
   - It never has author colours.
   - Turkish and other Unicode text render correctly (embedded font).
-- [ ] **Tests.**
+- [x] **Tests.**
 
 ### Phase 9: Live updates (SSE) ⚡
 - [ ] **Server-Sent Events:** one-way pushes to open tabs (dashboard and story page) for:
@@ -285,3 +285,5 @@ Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
 ## License
 
 No license yet. This is a private project.
+
+The PDF font, [Noto Serif](https://notofonts.github.io/), is bundled in `backend/internal/pdf/fonts/` under the SIL Open Font License 1.1 (`OFL.txt` there).

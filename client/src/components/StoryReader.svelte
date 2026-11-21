@@ -14,9 +14,14 @@
 			authors: { username: string }[];
 			contributions: { turn: number; author: { username: string }; text: string }[];
 		};
+		/**
+		 * The book PDF's API URL. A plain link: the server answers with
+		 * `Content-Disposition: attachment`, so the browser downloads it.
+		 */
+		pdfUrl: string;
 	}
 
-	let { story }: Props = $props();
+	let { story, pdfUrl }: Props = $props();
 	let showAuthors = $state(false);
 
 	// "alice, bob and cem" / "alice, bob ve cem", in the interface language.
@@ -75,9 +80,15 @@
 	</p>
 </article>
 
-{#if story.contributions.length > 0}
-	<label class="mx-auto mt-4 flex max-w-2xl items-center gap-2 text-sm text-gray-300">
-		<input type="checkbox" bind:checked={showAuthors} />
-		{m.story_show_authors()}
-	</label>
-{/if}
+<div class="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-x-6 gap-y-3">
+	{#if story.contributions.length > 0}
+		<label class="flex items-center gap-2 text-sm text-gray-300">
+			<input type="checkbox" bind:checked={showAuthors} />
+			{m.story_show_authors()}
+		</label>
+	{/if}
+	<a href={pdfUrl} class="btn btn-secondary text-sm">
+		<span aria-hidden="true">⤓</span>
+		{m.reader_download_pdf()}
+	</a>
+</div>

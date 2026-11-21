@@ -54,7 +54,7 @@ Error:
 | `not_your_turn`       | 403    | It's another member's turn |
 | `not_host`            | 403    | Only the story's host can do this (end it, skip a turn, remove a member, answer an edit request) |
 | `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written or skipped (e.g. a double submit) or the page is out of date. Reload the story |
-| `story_not_finished`  | 409    | Only finished stories can be shared |
+| `story_not_finished`  | 409    | Only finished stories can be shared or downloaded as a PDF |
 | `share_not_found`     | 404    | No finished story has this share token |
 | `member_not_found`    | 404    | The user to remove isn't a member of the story (any more) |
 | `cannot_remove_host`  | 400    | The host tried to remove themselves |
@@ -132,7 +132,7 @@ Protected endpoints answer `401 unauthenticated` if the cookie is missing, inval
 
 ## Stories
 
-All story endpoints need a login (🔒); without one they answer `401 unauthenticated`. The one exception is reading a shared story (`GET /api/shared/:token`). Lengths are counted in characters (Unicode code points), not bytes.
+All story endpoints need a login (🔒); without one they answer `401 unauthenticated`. The exceptions are reading a shared story and its PDF (`GET /api/shared/:token` and `/pdf`). Lengths are counted in characters (Unicode code points), not bytes.
 
 ### The story object
 
@@ -382,3 +382,23 @@ Reads a shared story. **No login needed**: the token is the permission. The answ
 | 404    | `share_not_found` | Unknown token (an invite token is unknown here too) |
 
 `authors` is the byline, as in the member's story object: it also names removed members who wrote a turn.
+
+### `GET /api/stories/:id/pdf` 🔒
+### `GET /api/shared/:token/pdf`
+
+A **finished** story as a book PDF, for its members (by ID) or for anyone with the share token (no login). The answer is the file itself, not JSON:
+
+- `Content-Type: application/pdf`
+- `Content-Disposition: attachment; filename="Cay Partisi.pdf"; filename*=UTF-8''%C3%87ay%20Partisi.pdf`: the title as the file name (`/`, `\` and control characters become `-`). `filename*` has the real title; `filename` is an ASCII spelling for old clients (Turkish letters lose their accents, anything else non-ASCII becomes `-`).
+- the member endpoint also sends `Cache-Control: private, no-store`.
+
+The PDF is A5, cream pages, laid out like the library reader: the title, the byline (comma-separated), the finished date as `DD.MM.YYYY` (UTC), `⁂`, the text with a drop cap, page numbers when there's more than one page, and `⁂` at the end. It has **no words of its own** (no "Written by", no "The End"), so it's the same in every language, and it never has author colours or edit marks. The font (Noto Serif) is embedded; characters it doesn't have, such as emoji, are left out.
+
+Errors are JSON, as everywhere:
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 401    | `unauthenticated` | Member endpoint without a login |
+| 404    | `story_not_found` | Member endpoint: no such story, or not a member (removed members included) |
+| 404    | `share_not_found` | Shared endpoint: unknown token |
+| 409    | `story_not_finished` | Member endpoint: the story is still active. This covers blind stories, whose text stays hidden until the end |

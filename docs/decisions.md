@@ -164,3 +164,24 @@ Chosen with the user. The README asks for colour coding where colour isn't the o
 - The reader's **drop cap is left out** while colours are on, since `::first-letter` would enlarge the first number.
 - The story page's **"(edited)" mark** becomes visible text after the part while colours are on (it used to be in the list); otherwise it stays in the hover title.
 - `EditParts` keeps its plain list: it already names each part's author, and the toggle is hidden while editing.
+
+**2026-11-22: The book PDF is made on the server, with gopdf and an embedded Noto Serif.**
+The README asks for a *direct* `.pdf` download that matches the library's book page and renders Turkish and other Unicode text with an embedded font. The options were:
+- the browser's print dialog, which isn't a direct download and looks different in every browser;
+- a client-side library (jsPDF, pdfmake), which would add a large bundle plus a base64 font to every page load of a phone-first app;
+- generating it in Go. This was chosen: one plain link works from the library and the public page, the font ships once inside the server binary, and Go tests can check it.
+
+[gopdf](https://github.com/signintech/gopdf) was picked because it's maintained, takes TTF fonts as bytes, writes only the glyphs used (a story PDF is about 30 KB, not 1.4 MB) and adds a ToUnicode map, so text can be copied and searched. `go-pdf/fpdf` was archived in 2025. The layout (word wrap, drop cap, page breaks) is in our own code, as a pure function the tests run with a fake measure.
+
+Choices made with the user:
+- **No words of its own.** The server has no translations, so instead of "Written by" / "The End" the PDF shows the names joined by commas, the date as `DD.MM.YYYY`, and ornaments. That avoids keeping a second set of translations in Go. The date is in **UTC**, because the server doesn't know the reader's time zone, so a story finished near midnight may show the neighbouring day.
+- **Cream pages**, like the reader.
+- **Characters the font lacks are left out** (mostly emoji). Embedding an emoji font would mean switching fonts mid-line and about 1 MB more. Noto Serif covers Latin (Turkish included), Greek and Cyrillic.
+
+Other defaults:
+- **A5**, a book's size.
+- **Bold and regular only**: without words, nothing is italic.
+- **`⁂` at both ends**: the reader's `❦` isn't in Noto Serif.
+- **Only finished stories** have a PDF, so an active blind story's hidden text can't leak into one.
+- The PDF is built in memory before sending, so a failure is still a JSON error and not half a file.
+- A plain `<a href>` (rather than fetch-and-save) means an error shows as raw JSON in the browser. The link only appears on finished stories, so that's only reachable through an edited URL.

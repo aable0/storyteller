@@ -63,6 +63,7 @@ func Setup(app *fiber.App, cfg config.Config) {
 	stories.Post("/:id/skip", h.SkipTurn)
 	stories.Post("/:id/members/:userId/remove", h.RemoveMember)
 	stories.Post("/:id/share", h.ShareStory)
+	stories.Get("/:id/pdf", h.StoryPDF)
 	stories.Post("/:id/contributions/:turn/edit", h.EditContribution)
 	stories.Post("/:id/edit-requests/:requestId/approve", h.ApproveEditRequest)
 	stories.Post("/:id/edit-requests/:requestId/reject", h.RejectEditRequest)
@@ -74,4 +75,5 @@ func Setup(app *fiber.App, cfg config.Config) {
 	// Public: a finished story's read-only share link works without a
 	// login, so it's outside RequireAuth on purpose.
 	api.Get("/shared/:token", h.GetSharedStory)
+	api.Get("/shared/:token/pdf", h.SharedStoryPDF)
 }

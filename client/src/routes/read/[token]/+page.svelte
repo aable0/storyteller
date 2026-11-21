@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { apiUrl } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { pageTitle } from '$lib/title';
@@ -20,7 +22,10 @@
 
 	<main class="mx-auto w-full max-w-5xl px-4 py-6">
 		{#if data.story}
-			<StoryReader story={data.story} />
+			<StoryReader
+				story={data.story}
+				pdfUrl={apiUrl(`/api/shared/${encodeURIComponent(page.params.token)}/pdf`)}
+			/>
 		{:else}
 			<p role="alert" class="text-red-400">{errorMessage(data.errorCode)}</p>
 		{/if}
