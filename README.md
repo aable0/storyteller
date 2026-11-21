@@ -67,7 +67,7 @@ Each phase should end with something that works and can be tried out. Tests are 
 - [ ] Move all existing UI text into translation files.
 - [ ] Add a language switcher that remembers your choice.
 - [ ] Build an app layout with navigation (Dashboard, Library, Profile/Logout) to replace the SvelteKit template home page.
-- [ ] Make sure the API returns error *codes* the frontend can translate, not only English messages.
+- [x] Make sure the API returns error *codes* the frontend can translate, not only English messages.
 
 > i18n comes before the main features on purpose. Adding it later means reworking every page.
 

@@ -1,16 +1,45 @@
 package routes
 
 import (
+	"strings"
+
 	"storyteller/config"
 	"storyteller/internal/handlers"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/recover"
 )
 
+// NewApp builds the complete app: error handling, middleware and routes.
+// main.go and the handler tests both use it, so the tests run against
+// exactly what the server runs.
+func NewApp(cfg config.Config) *fiber.App {
+	app := fiber.New(fiber.Config{
+		// Every error becomes JSON with a code (see handlers.ErrorHandler).
+		ErrorHandler: handlers.ErrorHandler,
+	})
+
+	// Turn a panic in a handler into a 500 response (through
+	// ErrorHandler) instead of crashing the whole server. The stack trace
+	// goes to the log.
+	app.Use(recover.New(recover.Config{EnableStackTrace: true}))
+
+	// The client runs on another origin (port) in development and sends
+	// the auth cookie, so CORS must allow credentials for exact origins.
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     strings.Join(cfg.CORSOrigins, ","),
+		AllowHeaders:     "Origin, Content-Type, Accept",
+		AllowCredentials: true,
+	}))
+
+	Setup(app, cfg)
+	return app
+}
+
+// Setup maps URLs to handlers and decides which ones need a login.
 func Setup(app *fiber.App, cfg config.Config) {
 	h := handlers.New(cfg)
-
-	app.Get("/test", handlers.Test)
 
 	api := app.Group("/api")
 

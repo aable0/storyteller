@@ -3,14 +3,10 @@ package main
 import (
 	"context"
 	"log"
-	"strings"
 
 	"storyteller/config"
 	"storyteller/internal/db"
 	"storyteller/routes"
-
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
 func main() {
@@ -32,17 +28,7 @@ func main() {
 		log.Fatal("Failed to apply database migrations: ", err)
 	}
 
-	app := fiber.New()
-
-	// The client runs on another origin (port) in development and sends
-	// the auth cookie, so CORS must allow credentials for exact origins.
-	app.Use(cors.New(cors.Config{
-		AllowOrigins:     strings.Join(cfg.CORSOrigins, ","),
-		AllowHeaders:     "Origin, Content-Type, Accept",
-		AllowCredentials: true,
-	}))
-
-	routes.Setup(app, cfg)
+	app := routes.NewApp(cfg)
 
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

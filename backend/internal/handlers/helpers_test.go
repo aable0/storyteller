@@ -19,12 +19,15 @@ import (
 
 const testSecret = "test-secret-that-is-long-enough!!"
 
-// newTestApp builds the app with the real routes, so the tests also
-// cover the wiring (which routes are protected by RequireAuth).
+// newTestApp builds the app exactly like the server does (routes.NewApp),
+// so the tests also cover the wiring (which routes are protected by
+// RequireAuth) and the JSON error handler.
 func newTestApp() *fiber.App {
-	app := fiber.New()
-	routes.Setup(app, config.Config{SecretKey: testSecret, Production: false})
-	return app
+	return routes.NewApp(config.Config{
+		SecretKey:   testSecret,
+		Production:  false,
+		CORSOrigins: []string{"http://localhost:5173"},
+	})
 }
 
 type result struct {

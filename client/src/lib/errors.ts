@@ -12,6 +12,8 @@ const messages: Record<string, string> = {
 	password_too_long: 'The password is too long.',
 	username_taken: 'That username is already taken.',
 	email_taken: 'An account with that email already exists.',
+	not_found: "That page or action doesn't exist.",
+	method_not_allowed: "That action isn't possible here.",
 	internal_error: 'Something went wrong on our side. Please try again.',
 	network_error: "Can't reach the server. Check your connection and try again.",
 	// Client-side only (not from the API):

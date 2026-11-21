@@ -22,6 +22,8 @@ Error:
 
 `code` is stable and machine-readable. The frontend should translate it and show the result. `message` is English and only meant for developers.
 
+**Every** response is JSON in this shape, including requests no endpoint handles (unknown path, wrong method) and unexpected failures (a handler returning an unplanned error, or panicking). Those are answered by `handlers.ErrorHandler`, never by Fiber's plain-text default.
+
 ### Error codes
 
 | Code                  | Status | Meaning |
@@ -35,6 +37,8 @@ Error:
 | `unauthenticated`     | 401    | A protected endpoint was called without a valid login cookie. Log in again |
 | `username_taken`      | 409    | Another account has this username (case doesn't matter) |
 | `email_taken`         | 409    | Another account has this email (case doesn't matter) |
+| `not_found`           | 404    | No endpoint at this path |
+| `method_not_allowed`  | 405    | The path exists, but not for this HTTP method (e.g. `POST /api/me`) |
 | `internal_error`      | 500    | Unexpected server error. Details are only in the server log |
 
 ## Endpoints
@@ -101,10 +105,6 @@ Returns the logged-in user. Clients call it on page load to find out whether som
 An HS256 JWT signed with `SECRET_KEY`. Its only claims are `sub` (the user ID, as a string), `iat` and `exp` (24 hours). The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` unless `PRODUCTION=false`, and expires together with the token.
 
 Protected endpoints answer `401 unauthenticated` if the cookie is missing, invalid, expired, from before Phase 1 (no `sub`), or belongs to a deleted user.
-
-### `GET /test`
-
-Health check. Returns the plain text `Hello!`.
 
 ## Planned
 

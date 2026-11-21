@@ -33,6 +33,8 @@ const (
 	codePasswordTooLong    = "password_too_long"
 	codeUsernameTaken      = "username_taken"
 	codeEmailTaken         = "email_taken"
+	codeNotFound           = "not_found"
+	codeMethodNotAllowed   = "method_not_allowed"
 	codeInternal           = "internal_error"
 )
 

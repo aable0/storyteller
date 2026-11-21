@@ -21,12 +21,20 @@ How StoryTeller fits together. This document describes the **current** state of 
 
 | Package              | Responsibility                                                       |
 | -------------------- | -------------------------------------------------------------------- |
-| `cmd`                | `main.go`: load `.env`, connect DB (with a ping), apply migrations, configure CORS, register routes, listen |
+| `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp`, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`, `Test`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
-| `routes`             | `Setup(app, cfg)` maps URLs to handlers and decides which ones sit behind `RequireAuth`. Handler tests build their app with it, so the wiring is tested too |
+| `routes`             | `NewApp(cfg)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
+
+### Errors
+
+Handlers send their own errors with `errorResponse` (`{"success": false, "code", "message"}`, codes listed in `docs/api.md`). Anything that slips past them reaches `handlers.ErrorHandler`, set in `fiber.Config` by `NewApp`:
+- no route for the path → 404 `not_found`; the path exists for another method → 405 `method_not_allowed`;
+- any other returned error, or a panic (turned into an error by the `recover` middleware) → logged with method and path, answered with 500 `internal_error`.
+
+So the client always receives JSON with a code, and a bug in one handler can't take the server down.
 
 ### Configuration
 
