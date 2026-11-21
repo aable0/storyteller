@@ -68,7 +68,8 @@ type Member struct {
 	Position int    `json:"position"`
 }
 
-// Contribution is one turn's text.
+// Contribution is one turn's text. Skipped turns aren't Contributions:
+// they have no text, and no API response includes them.
 type Contribution struct {
 	Turn      int       `json:"turn"`
 	Author    UserRef   `json:"author"`
@@ -260,10 +261,12 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 			return fmt.Errorf("select members: %w", err)
 		}
 
+		// Skipped turns have no text and aren't shown, so they're left
+		// out; they only count towards NextTurn.
 		rows, err = tx.Query(ctx,
 			`SELECT c.turn_number, u.id, u.username, c.text, c.created_at
 			 FROM contributions c JOIN users u ON u.id = c.author_id
-			 WHERE c.story_id = $1 ORDER BY c.turn_number`, s.ID)
+			 WHERE c.story_id = $1 AND NOT c.skipped ORDER BY c.turn_number`, s.ID)
 		if err != nil {
 			return fmt.Errorf("select contributions: %w", err)
 		}
@@ -475,6 +478,60 @@ func AddContribution(ctx context.Context, storyID, userID int64, turn int, text 
 	c.Author.ID = userID
 	c.Text = text
 	return c, nil
+}
+
+// SkipTurn passes over the current turn: it's recorded as skipped (so
+// turn numbers stay in order) and the turn goes to the next member.
+// Only the host can do it, for anyone's turn, their own included.
+// `turn` is the turn number the host is skipping; like a contribution,
+// it guards against skipping twice (a double click) or skipping a turn
+// that was written in the meantime.
+//
+// Errors: ErrStoryNotFound (no such story, or not a member), ErrNotHost,
+// ErrStoryFinished, ErrTurnTaken (turn isn't the current turn number).
+func SkipTurn(ctx context.Context, storyID, userID int64, turn int) error {
+	return pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if _, err := memberPosition(ctx, tx, storyID, userID); err != nil {
+			return err
+		}
+		if story.hostID != userID {
+			return ErrNotHost
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+		current, err := nextTurn(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if turn != current {
+			return ErrTurnTaken
+		}
+
+		// The skip row's author is the member whose turn it was.
+		tag, err := tx.Exec(ctx,
+			`INSERT INTO contributions (story_id, author_id, turn_number, skipped)
+			 SELECT $1, user_id, $3, true FROM story_members WHERE story_id = $1 AND position = $2`,
+			storyID, story.turnPosition, turn)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation &&
+			pgErr.ConstraintName == "contributions_story_turn_key" {
+			return ErrTurnTaken
+		}
+		if err != nil {
+			return fmt.Errorf("insert skip: %w", err)
+		}
+		if tag.RowsAffected() != 1 {
+			// turn_position always points at a member (see advanceTurn),
+			// so this would be a bug; refuse rather than skip nobody.
+			return fmt.Errorf("insert skip: no member at turn position %d", story.turnPosition)
+		}
+		return advanceTurn(ctx, tx, storyID, story.turnPosition)
+	})
 }
 
 // EndStory marks the story finished. Only the host can do it.

@@ -124,3 +124,6 @@ Chosen with the user:
 - A **removed member** loses access to the story, including in the library once it's finished. Their past text stays and keeps their name.
 - The **host's immediate edits** apply only to their own contributions. Everyone else's edits go through a request the host approves.
 - **Blind mode** is enforced by the server. While a blind story is active, its hidden text never leaves the API, including in edit requests, events and notifications.
+
+**2026-11-21: A skipped turn is a row in `contributions` (`skipped = true`, no text).**
+The README requires skips to be recorded so turn numbers stay in order, and blind mode (Phase 6) must be able to leave them out. Keeping them in `contributions` means one sequence of turn numbers, still protected by the unique `(story_id, turn_number)` rule, and "the next turn" stays `MAX(turn_number) + 1`. A separate `skips` table would split the sequence across two tables, which no single unique constraint can protect. The cost is that every reader of story text must filter `NOT skipped`. Today that's one place (`loadStory`), and `text` is NULL on skip rows (enforced by a CHECK), so a forgotten filter would fail loudly instead of showing an empty turn. The skip takes the turn number like a write does, so a double click can't skip two people.

@@ -52,8 +52,8 @@ Error:
 | `contribution_not_one_word` | 400 | A "one word" story got text with whitespace inside |
 | `contribution_not_one_sentence` | 400 | A "one sentence" story got text with a line break |
 | `not_your_turn`       | 403    | It's another member's turn |
-| `not_host`            | 403    | Only the story's host can do this (end it) |
-| `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written (a double submit) or the page is out of date. Reload the story |
+| `not_host`            | 403    | Only the story's host can do this (end it, skip a turn) |
+| `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written or skipped (e.g. a double submit) or the page is out of date. Reload the story |
 | `story_not_finished`  | 409    | Only finished stories can be shared |
 | `share_not_found`     | 404    | No finished story has this share token |
 
@@ -154,6 +154,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `status`: `active` or `finished`. `finishedAt` is set once finished.
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
+- **Skipped turns are not in `contributions`**, but they do use up a turn number. So `turn` can have gaps (1, 3, 4…), and `currentTurn.number` is the next number after the last written *or skipped* turn.
 - `inviteToken` is **only sent to the host, and only while the story is active**; otherwise the field is missing.
 - `shareToken` is the public read link's token. It's sent to every member once someone has shared the (finished) story; until then the field is missing. (The example shows both tokens for the sake of the example; a real story never has both, since one needs it active and the other finished.)
 - `currentTurn` is the turn to be written next and who writes it, or `null` once the story is finished.
@@ -230,6 +231,25 @@ Ends the story: `status` becomes `finished` and `finishedAt` is set. Afterwards 
 | 403    | `not_host` | You're a member but not the host |
 | 404    | `story_not_found` | No such story, or not a member |
 | 409    | `story_finished` | Already ended |
+
+### `POST /api/stories/:id/skip` 🔒
+
+Skips the current turn: it's recorded as skipped (it takes up its turn number but has no text and isn't shown) and the turn passes to the next member. Only the host can do this, for anyone's turn, their own included, and only while the story is active.
+
+Request:
+```json
+{ "turn": 4 }
+```
+
+`turn` is the turn number being skipped (`currentTurn.number`), required (≥ 1). As with contributions, if it isn't the current turn any more the skip fails with `turn_taken`, so a double click never skips two people, and a turn written meanwhile is never skipped. A skipped member whose page still shows their turn gets `turn_taken` when they send it.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story) | Skipped |
+| 400    | `invalid_body` | Missing or invalid `turn` |
+| 403    | `not_host` | You're a member but not the host |
+| 404    | `story_not_found` | No such story, or not a member |
+| 409    | `turn_taken` / `story_finished` | Stale turn number, or the story has ended |
 
 ### `POST /api/invites/:token/join` 🔒
 

@@ -313,3 +313,36 @@ func TestEndStory(t *testing.T) {
 	wantError(t, send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", late.cookie),
 		fiber.StatusConflict, "story_finished")
 }
+
+func TestSkipTurn(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend, stranger := newPlayer(t), newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", friend.cookie)
+	writeTurn(t, app, host, story.ID, 1, "Once")
+	skipPath := storyPath(story.ID, "/skip")
+
+	wantError(t, send(t, app, "POST", skipPath, `{"turn":2}`, friend.cookie), fiber.StatusForbidden, "not_host")
+	wantError(t, send(t, app, "POST", skipPath, `{"turn":2}`, stranger.cookie), fiber.StatusNotFound, "story_not_found")
+	wantError(t, send(t, app, "POST", skipPath, `{}`, host.cookie), fiber.StatusBadRequest, "invalid_body")
+	wantError(t, send(t, app, "POST", skipPath, `{"turn":1}`, host.cookie), fiber.StatusConflict, "turn_taken")
+
+	r := send(t, app, "POST", skipPath, `{"turn":2}`, host.cookie)
+	if r.status != fiber.StatusOK {
+		t.Fatalf("host skips the friend: got %d %s", r.status, r.body)
+	}
+	got := decodeStory(t, r.body)
+	if got.CurrentTurn == nil || got.CurrentTurn.Number != 3 || got.CurrentTurn.UserID != host.ID {
+		t.Errorf("currentTurn = %+v, want turn 3 for the host", got.CurrentTurn)
+	}
+	// The skip isn't shown as a contribution.
+	if len(got.Contributions) != 1 {
+		t.Errorf("contributions = %+v, want only turn 1", got.Contributions)
+	}
+	// The friend's page was still on turn 2.
+	wantError(t, writeTurn(t, app, friend, story.ID, 2, "upon"), fiber.StatusConflict, "turn_taken")
+
+	send(t, app, "POST", storyPath(story.ID, "/end"), "", host.cookie)
+	wantError(t, send(t, app, "POST", skipPath, `{"turn":3}`, host.cookie), fiber.StatusConflict, "story_finished")
+}

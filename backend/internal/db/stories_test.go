@@ -495,3 +495,116 @@ func TestJoinAfterGapGoesToTheEnd(t *testing.T) {
 	write(t, id, e)
 	write(t, id, a)
 }
+
+// skip makes the host skip the current turn, and checks it was `want`'s.
+func skip(t *testing.T, storyID int64, host, want db.User) {
+	t.Helper()
+	turn := currentTurn(t, storyID, host)
+	if turn.UserID != want.ID {
+		t.Fatalf("turn %d: it's user %d's turn, want %s (%d)", turn.Number, turn.UserID, want.Username, want.ID)
+	}
+	if err := db.SkipTurn(context.Background(), storyID, host.ID, turn.Number); err != nil {
+		t.Fatalf("skip turn %d of %s: %v", turn.Number, want.Username, err)
+	}
+}
+
+func TestSkipTurn(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+
+	write(t, id, a)   // turn 1
+	skip(t, id, a, b) // turn 2: B is skipped
+	write(t, id, c)   // turn 3
+	skip(t, id, a, a) // turn 4: the host skips their own turn
+	write(t, id, b)   // turn 5
+
+	// The skipped member's late write (still for turn 2) is stale.
+	if _, err := db.AddContribution(ctx, id, b.ID, 2, "late"); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("late write after a skip: got %v, want ErrTurnTaken", err)
+	}
+
+	s, err := db.GetStoryForMember(ctx, id, a.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	// Skips aren't contributions; the turn numbers keep counting them.
+	var turns []int
+	for _, c := range s.Contributions {
+		turns = append(turns, c.Turn)
+	}
+	if fmt.Sprint(turns) != "[1 3 5]" {
+		t.Errorf("contribution turns = %v, want [1 3 5]", turns)
+	}
+	if turn := s.CurrentTurn(); turn == nil || *turn != (db.Turn{Number: 6, UserID: c.ID}) {
+		t.Errorf("current turn = %+v, want turn 6 for C", turn)
+	}
+
+	var skips int
+	if err := db.DB.QueryRow(ctx,
+		`SELECT COUNT(*) FROM contributions WHERE story_id = $1 AND skipped AND text IS NULL`,
+		id).Scan(&skips); err != nil {
+		t.Fatalf("count skips: %v", err)
+	}
+	if skips != 2 {
+		t.Errorf("skip rows = %d, want 2", skips)
+	}
+}
+
+func TestSkipTurnRules(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend, stranger := newUser(t, "host"), newUser(t, "friend"), newUser(t, "stranger")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+
+	if err := db.SkipTurn(ctx, id, friend.ID, 1); !errors.Is(err, db.ErrNotHost) {
+		t.Errorf("member skips: got %v, want ErrNotHost", err)
+	}
+	if err := db.SkipTurn(ctx, id, stranger.ID, 1); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member skips: got %v, want ErrStoryNotFound", err)
+	}
+	if err := db.SkipTurn(ctx, id, host.ID, 2); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("future turn: got %v, want ErrTurnTaken", err)
+	}
+	skip(t, id, host, host)
+	// The same skip again (a double click) doesn't skip the friend too.
+	if err := db.SkipTurn(ctx, id, host.ID, 1); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("repeated skip: got %v, want ErrTurnTaken", err)
+	}
+	if got := currentTurn(t, id, host); got != (db.Turn{Number: 2, UserID: friend.ID}) {
+		t.Errorf("current turn = %+v, want turn 2 for the friend", got)
+	}
+
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if err := db.SkipTurn(ctx, id, host.ID, 2); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("finished story: got %v, want ErrStoryFinished", err)
+	}
+}
+
+// A skip row has no text, and a written turn always has text.
+func TestSkippedTextConstraint(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host := newUser(t, "host")
+	id, _ := newStory(t, host)
+
+	for _, tc := range []struct {
+		name string
+		sql  string
+	}{
+		{"skip with text", `INSERT INTO contributions (story_id, author_id, text, turn_number, skipped) VALUES ($1, $2, 'x', 1, true)`},
+		{"turn without text", `INSERT INTO contributions (story_id, author_id, turn_number) VALUES ($1, $2, 1)`},
+	} {
+		_, err := db.DB.Exec(ctx, tc.sql, id, host.ID)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "contributions_skipped_text_check" {
+			t.Errorf("%s: got %v, want a contributions_skipped_text_check violation", tc.name, err)
+		}
+	}
+}

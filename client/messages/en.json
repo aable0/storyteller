@@ -114,6 +114,12 @@
 	"story_end_yes": "Yes, end it",
 	"story_end_cancel": "Cancel",
 
+	"story_skip_button": "Skip this turn",
+	"story_skip_confirm": "Skip {username}'s turn? It passes to the next member.",
+	"story_skip_confirm_own": "Skip your own turn? It passes to the next member.",
+	"story_skip_yes": "Yes, skip it",
+	"story_skip_cancel": "Cancel",
+
 	"story_new_title": "Start a story",
 	"story_new_field_title": "Title",
 	"story_new_limit_legend": "How much can each person write per turn?",
@@ -152,7 +158,7 @@
 	"error_contribution_not_one_word": "Only one word, without spaces.",
 	"error_contribution_not_one_sentence": "One sentence per turn, without line breaks.",
 	"error_not_your_turn": "It's not your turn.",
-	"error_turn_taken": "This turn has already been written. The page now shows the latest version.",
+	"error_turn_taken": "This turn is already over: it was written or skipped. The page now shows the latest version.",
 	"error_not_host": "Only the host can do that.",
 	"error_story_not_finished": "Only finished stories can be shared.",
 	"error_share_not_found": "This link doesn't lead to a story. Check that you copied all of it.",

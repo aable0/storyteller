@@ -10,6 +10,7 @@
 	import { pageTitle } from '$lib/title';
 	import CopyLink from '../../../../components/CopyLink.svelte';
 	import StoryText from '../../../../components/StoryText.svelte';
+	import SkipTurn from './SkipTurn.svelte';
 	import WriteTurn from './WriteTurn.svelte';
 
 	let { data } = $props();
@@ -60,6 +61,7 @@
 	let showAuthors = $state(false);
 	let refreshing = $state(false);
 	let sending = $state(false);
+	let skipping = $state(false);
 
 	// There are no live updates: this reruns the page's load function to
 	// fetch the latest version of the story.
@@ -70,8 +72,9 @@
 	}
 
 	// Refetch every 20 s while the tab is visible and when coming back to
-	// it, but never while a turn or the end of the story is being sent.
-	autoRefresh(() => sending || ending || refreshing);
+	// it, but never while a turn, a skip or the end of the story is being
+	// sent.
+	autoRefresh(() => sending || skipping || ending || refreshing);
 </script>
 
 <svelte:head>
@@ -180,6 +183,17 @@
 					<p class="mt-1 text-sm text-gray-400">{m.story_invite_hint()}</p>
 					<CopyLink url={inviteUrl} id="invite-link" label={m.story_invite_link_label()} />
 				</section>
+			{/if}
+
+			{#if canEnd && turn && turnHolder}
+				<SkipTurn
+					storyId={story.id}
+					turn={turn.number}
+					username={turnHolder.username}
+					own={myTurn}
+					onchange={refresh}
+					bind:busy={skipping}
+				/>
 			{/if}
 
 			{#if canEnd}

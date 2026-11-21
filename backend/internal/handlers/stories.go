@@ -223,10 +223,51 @@ func (h *Handler) EndStory(c *fiber.Ctx) error {
 		log.Printf("end story: %v", err)
 		return internalError(c)
 	}
+	return storyAfterChange(c, id, user, "end story")
+}
 
+type skipRequest struct {
+	// The turn number the host is skipping, as for a contribution: if
+	// it's no longer the current turn, the skip fails with turn_taken
+	// instead of skipping whoever is next.
+	Turn int `json:"turn"`
+}
+
+// SkipTurn lets the host pass over the current turn (anyone's, their own
+// included). It answers with the updated story.
+func (h *Handler) SkipTurn(c *fiber.Ctx) error {
+	id, ok := storyID(c)
+	if !ok {
+		return storyNotFound(c)
+	}
+	var req skipRequest
+	if err := c.BodyParser(&req); err != nil || req.Turn < 1 {
+		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
+	}
+	user := currentUser(c)
+	err := db.SkipTurn(c.UserContext(), id, user.ID, req.Turn)
+	switch {
+	case errors.Is(err, db.ErrStoryNotFound):
+		return storyNotFound(c)
+	case errors.Is(err, db.ErrNotHost):
+		return errorResponse(c, fiber.StatusForbidden, codeNotHost, "Only the host can skip a turn")
+	case errors.Is(err, db.ErrStoryFinished):
+		return storyFinished(c)
+	case errors.Is(err, db.ErrTurnTaken):
+		return turnTaken(c)
+	case err != nil:
+		log.Printf("skip turn: %v", err)
+		return internalError(c)
+	}
+	return storyAfterChange(c, id, user, "skip turn")
+}
+
+// storyAfterChange answers a host action (end, skip, remove) with the
+// story as it is now.
+func storyAfterChange(c *fiber.Ctx, id int64, user db.User, action string) error {
 	story, err := db.GetStoryForMember(c.UserContext(), id, user.ID)
 	if err != nil {
-		log.Printf("end story: load it back: %v", err)
+		log.Printf("%s: load it back: %v", action, err)
 		return internalError(c)
 	}
 	return c.JSON(fiber.Map{

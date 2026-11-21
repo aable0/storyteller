@@ -16,7 +16,7 @@ It's built for a private group of friends, not as a public platform. Problems th
   - The host sets the **contribution limit** for that story: one word, one sentence, or up to *N* characters.
   - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
 - **Turns:**
-  - **Strict round-robin.** Only the member whose turn it is can write. There are no timers and no skipping.
+  - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
   - Every member can read the whole story so far at any time.
 - **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
 - **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you.
@@ -103,7 +103,7 @@ The heart of the app, built as one complete slice from database to UI.
 > **Blind mode is enforced by the server, and every later phase must respect it.** While a blind story is active, its hidden text never leaves the API. That covers story pages, edit requests, live-update events and notifications. Events and notifications never carry story text.
 
 ### Phase 5: Host turn controls 🎛️
-- [ ] **Skip:** the host can skip the current turn, anyone's, their own included. The turn passes to the next member. The skip is recorded, so turn numbers stay in order and blind mode can leave skips out. For now it isn't shown in the story view.
+- [x] **Skip:** the host can skip the current turn, anyone's, their own included. The turn passes to the next member. The skip is recorded, so turn numbers stay in order and blind mode can leave skips out. For now it isn't shown in the story view.
 - [ ] **Remove:** the host can remove any member except themselves.
   - [ ] Their past contributions stay, still under their name (byline, "who wrote what", public page).
   - [ ] If it was their turn, the turn passes to the next member.
