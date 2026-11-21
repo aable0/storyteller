@@ -108,9 +108,10 @@ func textOfTurn(t *testing.T, r result, turn int) (text string, edited bool) {
 func TestEditFlow(t *testing.T) {
 	testdb.Setup(t)
 	app := newTestApp()
-	host, bob := newPlayer(t), newPlayer(t)
+	host, bob, cem := newPlayer(t), newPlayer(t), newPlayer(t)
 	story := createStory(t, app, host, `"limitType":"chars","limitChars":100`)
 	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", bob.cookie)
+	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", cem.cookie)
 	writeTurn(t, app, host, story.ID, 1, "Once upon a time")
 	writeTurn(t, app, bob, story.ID, 2, "there wsa a dragon")
 
@@ -126,6 +127,12 @@ func TestEditFlow(t *testing.T) {
 	}
 	if got := onlyRequest(t, "host's view", getStory(t, app, host, story.ID)); got.ID != req.ID {
 		t.Fatalf("host sees %+v, want %d", got, req.ID)
+	}
+	// Another member gets no requests at all, so not the proposed text.
+	r = getStory(t, app, cem, story.ID)
+	wantText(t, "cem's view", r, []string{"there was a dragon"}, []string{"there wsa a dragon"})
+	if reqs := decodeEdits(t, r.body).EditRequests; len(reqs) != 0 {
+		t.Errorf("cem sees %+v, want no requests", reqs)
 	}
 
 	// Approved: the text changes, and bob sees the answer.
