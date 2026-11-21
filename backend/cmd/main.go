@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"storyteller/config"
 	"storyteller/internal/db"
@@ -24,6 +25,11 @@ func main() {
 		log.Fatal("Failed to connect to the database", err)
 	}
 	defer db.DB.Close()
+
+	// Bring the schema up to date before serving requests
+	if err := db.Migrate(context.Background(), db.DB); err != nil {
+		log.Fatal("Failed to apply database migrations: ", err)
+	}
 
 	// Initilaze the app
 	app := fiber.New()

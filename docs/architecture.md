@@ -21,9 +21,9 @@ How StoryTeller fits together. This document describes the **current** state of 
 
 | Package              | Responsibility                                                       |
 | -------------------- | -------------------------------------------------------------------- |
-| `cmd`                | `main.go`: load `.env`, connect DB, configure CORS, register routes, listen |
+| `cmd`                | `main.go`: load `.env`, connect DB (with a ping), apply migrations, configure CORS, register routes, listen |
 | `config`             | Reads environment variables (`POSTGRES_URL`, `SECRET_KEY`, `PRODUCTION`) |
-| `internal/db`        | Connection pool and SQL queries (`CreateUser`, `GetUSerbyUsername`)  |
+| `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUSerbyUsername`) |
 | `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`) and password/JWT helpers |
 | `routes`             | Maps URLs to handlers                                                |
 
@@ -37,13 +37,19 @@ How StoryTeller fits together. This document describes the **current** state of 
 
 ## Data model
 
-There's currently **no schema or migration in the repo**. The code assumes a `users` table exists:
+The schema is defined by SQL migrations in `backend/internal/db/migrations/` (managed with [goose](https://github.com/pressly/goose)). The files are embedded into the binary, and **the backend applies pending migrations on startup** (`db.Migrate`, called from `main.go`). goose records applied versions in the `goose_db_version` table.
 
-| Table   | Columns (as used by the code)       |
-| ------- | ----------------------------------- |
-| `users` | `username`, `email`, `password` (bcrypt hash) |
+To change the schema, add a new numbered file (e.g. `00002_create_stories.sql`) with `-- +goose Up` and `-- +goose Down` sections. Never edit a migration that has already been applied.
 
-*(planned, Phase 0)* Migrations will define this table properly. *(planned, Phase 3)* `stories`, `story_members` and `contributions` will be added (see the roadmap in `README.md`).
+| Table   | Columns |
+| ------- | ------- |
+| `users` | `id` (identity PK), `username` (unique), `email` (unique), `password_hash` (bcrypt), `created_at` |
+
+*(planned, Phase 3)* `stories`, `story_members` and `contributions` will be added (see the roadmap in `README.md`).
+
+### Local database
+
+`docker-compose.yml` at the repo root runs PostgreSQL for development (port `127.0.0.1:5432`, user/password/db `storyteller`). `docker/postgres/init.sql` also creates `storyteller_test`, which the tests use.
 
 ## Client
 
