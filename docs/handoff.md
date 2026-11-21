@@ -93,6 +93,11 @@ These are covered by tests and `npm run check`, but weren't clicked through in a
 
 - **"Your turn" badges:** `GET /api/stories` returns only `id`, `title`, `status`, `createdAt`. For badges, add the turn holder to `ListStoriesForUser`: join `story_members` on `position = stories.turn_position`, and use `null` when finished. Then count the active stories where it's you.
 - **"N stories waiting" needs a plural message.** Paraglide's inlang message format supports `declarations` / `selectors` / `match` with `plural`. Check the Paraglide docs (variants).
+- **Auto-refresh (new roadmap item, chosen with the user):**
+  - Refetch on returning to the tab (`visibilitychange`), and poll about every 20 s while it's visible: `invalidateAll()` on the story page and the dashboard. No polling in hidden tabs, and none while a turn is being sent.
+  - The writing box keeps its text across refreshes as long as it's still your turn (`WriteTurn` stays mounted).
+  - Show "your turn" in the tab title.
+  - Real-time (SSE preferred over WebSockets) is planned for later; don't build it in Phase 4. See `docs/decisions.md`.
 - **Public share link:** give it **its own token** column (new migration). Never reuse `invite_token`: anyone holding a read link must not be able to join, and the invite token is hidden once a story finishes. The public endpoint must be outside `RequireAuth`, and the page outside `(app)/`, e.g. a new route group or a top-level route.
 - **Library:** finished stories you're a member of. `ListStoriesForUser` already returns the status. The reading view can reuse the prose rendering from `stories/[id]/+page.svelte`. Note how its whitespace works: `whitespace-pre-wrap` is on each span, not the `<p>`.
 - **The story page loads the whole story** (all contributions) on every view and every write (`AddContribution` loads it for the limit check). That's fine for a friend group; only revisit it if stories get very long.

@@ -95,6 +95,7 @@ The heart of the app, built as one complete slice from database to UI.
 - [ ] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.
 - [ ] Library: finished stories you were a member of, shown in a book-like reading view.
 - [ ] Public read-only share link for finished stories, which works without logging in.
+- [ ] Auto-refresh without real-time: the story page and dashboard refetch when you come back to the tab, and poll lightly (about every 20 s) while the tab is visible. No polling in hidden tabs, no refresh while a turn is being sent, and text being typed is kept. The tab title shows when it's your turn.
 - [ ] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
 
 ### Phase 5: Deploy 🌐
@@ -107,7 +108,7 @@ The heart of the app, built as one complete slice from database to UI.
 ### Later / if we go public
 These were left out on purpose. Reconsider them if the app grows beyond our friend group.
 - Email, browser push or Telegram/Discord "your turn" notifications.
-- Live updates (WebSockets or SSE) instead of refreshing.
+- Live updates (SSE or WebSockets) instead of polling. **Planned** once the app has proven fun with friends; Phase 4's polling is the stopgap (see `docs/decisions.md`).
 - Turn timers, letting the host skip or kick a member, and leaving a story.
 - Editing or undoing your last contribution.
 - Profiles and avatars.
