@@ -38,6 +38,10 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
      - If the page is busy (`paused()`), or a refresh is already running, the update is kept (`wanted`) and runs right after.
      - The 20 s polling and the refresh-on-return are unchanged.
    - No new UI strings or error codes.
+3. **Disconnect test** (`d7fd129`): `TestEventStream` checks that a closed connection is dropped from the hub (see Tests).
+4. **Code review fixes** (chosen by the user):
+   - the story page's `refresh()` now resets `refreshing` in a `finally`. Before, one failed `invalidateAll()` would have stopped polling **and** live updates on that page until a reload;
+   - **the story page starts fresh for another story.** SvelteKit reuses the page between `/stories/A` and `/stories/B`, and an open "Yes, end it", "Remove Bob?", skip confirmation or edit box carried over to the next story. Reproduced in Chrome before the fix (story 11 → 12 via an in-page link), and gone after it, both ways (link and Back). Fix: `{#key story.id}` around the page body, plus an `$effect.pre` that resets the page's own state.
 
 **Tests:**
 - `internal/live/hub_test.go` (no DB): routing per user, dedup, unsubscribe, a full buffer never blocks, the exact SSE lines, heartbeats, and a closed client noticed with and without events.
@@ -77,12 +81,15 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
 - **Browser:** Chrome is logged in as `P3_Alice`, interface in English. Acting as another user is easiest with `curl` and a cookie jar: `curl -c bob.jar -H 'Content-Type: application/json' -d '{"username":"P3_Bob","password":"password123"}' localhost:3000/api/login`, then `-b bob.jar` on each call. Keep the jars in the scratchpad, not the repo.
-- **`/code-review` for Phase 9** hasn't been run yet. The user should run it.
+- **`/code-review` for Phase 9 was run.** The user chose to fix two findings (see commit 4 above). It also listed "a stream outlives its login" and "returning to a tab fetches twice", which are already under known limits, and one more that was left alone (below).
 - **From Phase 8, still open:** an actual PDF download hasn't been clicked through in Chrome (it saves a file to Downloads). Click "Download PDF" on `/library/5` once to see the file in a real viewer.
 
 ## Code review findings in older code (not fixed, waiting for the user)
 
-From the Phase 8 `/code-review`, in Phase 5/7 code. The user chose to leave these; ask before fixing them.
+The user chose to leave these; ask before fixing them.
+- **From the Phase 9 review:** **The PDF drop cap can be only punctuation** (`internal/pdf/layout.go`, `splitDropCap`). A story starting with "— Hello" gets a large "—" as the cap, and "Hello" starts in body size. The web reader's `::first-letter` would include the next letter. Possible fix: no drop cap when the first word is only punctuation.
+
+From the Phase 8 `/code-review`, in Phase 5/7 code:
 - **A pending edit request can't be withdrawn** (`db/edits.go`, `handlers/edits.go`). Typing the original text back gives `edit_unchanged`, and the old proposal stays pending. Possible fix: that case deletes the pending request (a design decision).
 - **"Edit requests (0)"** (`EditRequests.svelte`): after a failed approve/reject whose request is gone after the refresh, the heading shows with an empty list.
 - **Switching the edit box to another part drops its text** (`EditParts.svelte`, `open()`).
