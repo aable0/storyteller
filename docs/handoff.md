@@ -4,42 +4,86 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 0: Clean up what exists (2026-11-21).
+**Last finished:** Phase 1: Finish authentication (2026-11-21).
 
-**Next:** Phase 1: Finish authentication.
+**Next:** Phase 2: i18n and app shell.
 
-## What Phase 0 built
+## What Phase 1 built
 
-- `backend/.env` is untracked and git-ignored. `backend/.env.example` and `client/.env.example` document every variable. The local secrets were regenerated, and the old database is gone.
-- `docker-compose.yml` runs Postgres 19 on `127.0.0.1:5432` with the `storyteller` (dev) and `storyteller_test` (tests) databases.
-- Migrations: goose, with SQL files in `backend/internal/db/migrations/` embedded in the binary and applied on startup under an advisory lock. `00001_create_users.sql` creates `users(id, username, email, password_hash, created_at)`.
-- Config: `config.Load()` validates everything at startup and exits listing all problems. `PRODUCTION` defaults to `true`. `CORS_ORIGINS` and `PORT` come from env. Handlers get config via `handlers.New(cfg)`.
-- Bug fixes: pgx v5 only, with an `ErrUserNotFound` sentinel. Login gives an identical 401 `invalid_credentials` for an unknown user or a wrong password, with timing equalised by a dummy bcrypt check. Hash and token errors are handled. The password hash is no longer printed.
-- Every error response is `{success:false, code, message}`. Use `errorResponse()` and the `code*` constants in `internal/handlers/handler.go`, and list new codes in `docs/api.md`.
-- Client: API calls use `apiUrl()` from `$lib/api` (`PUBLIC_API_URL`). The whole client was Prettier-formatted, so `npm run lint` passes.
-- Tests:
-  - config validation, and the password/JWT helpers;
-  - DB-backed tests for the not-found case and identical login failures.
-- Getting Started is written in `README.md`, and `CLAUDE.md` commands are updated.
+**Backend**
+- **JWT and middleware:**
+  - The JWT now holds only `sub` (user ID), `iat` and `exp`. Old Phase 0 tokens are rejected.
+  - `RequireAuth` (`internal/handlers/middleware.go`) verifies the cookie and loads the user with `db.GetUserByID`. It stores the user in `c.Locals`, and handlers read it with `currentUser(c)`. Any failure is a 401 `unauthenticated`.
+  - To protect a whole group in Phase 3: `api.Group("/stories", h.RequireAuth)`.
+- **New endpoints:** `POST /api/logout` (public and idempotent; it clears the cookie through the shared `authCookie` builder) and `GET /api/me`. Login and register also return `user`.
+- **Signup validation** (`validate.go`):
+  - username: 3–20 ASCII letters, digits or `_`;
+  - email: plain address, lowercased;
+  - password: at least 8 characters and at most 72 bytes;
+  - the checks run before bcrypt. Duplicates return 409 `username_taken` / `email_taken`.
+- **Case-insensitive uniqueness:** migration `00002` adds unique indexes on `lower(username)` and `lower(email)`. Usernames keep their typed case, and login ignores case. `db.CreateUser` maps the unique violation by **index name** to `ErrUsernameTaken` / `ErrEmailTaken`, so don't rename those indexes.
+- **bcrypt cost:** 14 → 12.
+
+**Client**
+- **SPA mode:** `ssr = false` in `src/routes/+layout.ts`.
+- **Session:**
+  - `src/lib/session.svelte.ts` holds `session.user` (`$state`).
+  - `loadSession(fetch)` fills it once from `/api/me`.
+  - `setUser()` and `logout()` update it.
+- **Route groups:**
+  - `src/routes/(app)/`: every page needs a login. The guard is in `+layout.ts`, and the layout has a minimal header with a Log out button.
+  - `src/routes/(auth)/`: login and signup. A user who is already logged in is sent on.
+- **Redirects:** `?redirectTo=` is honoured after login and signup, and it's checked by `safeRedirect()` in `src/lib/redirect.ts` (blocks open redirects).
+- **API calls:** `api<T>()` in `src/lib/api.ts` never throws. It returns `{ok, data}` or `{ok:false, code}` (`network_error` when the backend is unreachable).
+- **Error text:** `errorMessage(code)` in `src/lib/errors.ts` is the single map from codes to text.
+
+**Tests and checks**
+- **Tests:**
+  - unit tests for `ParseToken` and validation;
+  - DB-backed handler tests for register, login, logout, me and every middleware rejection case.
+  - Handler tests build the app with `routes.Setup`, so the route wiring is tested too. The run had 89 passing tests and subtests with `TEST_DATABASE_URL`.
+- **Browser check:** a click-through in Chrome. Phase 0's open item is now done. It covered:
+  - the protected-page redirect;
+  - the error messages;
+  - a case-insensitive "taken" error;
+  - signup going back to the original page;
+  - reload staying logged in;
+  - logout;
+  - case-insensitive login;
+  - the password-mismatch error.
 
 ## Open items / manual steps
 
-- **Not done in Phase 0:** a manual browser check of signup and login through the UI. Curl, a CORS preflight check and a Vite env check covered the same paths. It's worth clicking through once (`docker compose up -d`, backend, `npm run dev`, sign up at `/signup`, then check the `jwt` cookie in devtools).
-- The DB container uses `restart: unless-stopped`, so it comes back after a reboot until you run `docker compose down`.
-- Nothing needs rotating: the old database password was local-only and isn't reused.
+- **Test accounts in the dev DB:** `curl_25031` and `Browser_Tester` were created during verification. Delete them if you like:
+  `docker compose exec db psql -U storyteller -c "DELETE FROM users WHERE lower(username) IN ('curl_25031','browser_tester');"`
+- **Open question for the user:** logins last **24 hours** with no renewal, while turns may be days apart, so friends will log in almost every visit. Options: a longer lifetime (e.g. 30 days) or sliding renewal in the middleware. Decide before Phase 3 or 4.
+- **Phase 5 hosting constraint:** the cookie is `SameSite=Strict`, so the client and API must share a registrable domain (`app.example.com` + `api.example.com` works; two unrelated domains don't). See `docs/decisions.md`.
 
-## Notes and pitfalls for Phase 1
+## Notes and pitfalls for Phase 2
 
-- **The JWT has no user id.** Claims are only `username`, `email` and `exp`. The Phase 1 middleware and `/api/me` should put the user id in the token (e.g. `sub`) and load the user by id.
-- **Signup has no validation.** A duplicate username or email currently returns a 500 `internal_error`. Detect the unique violation (pgx `*pgconn.PgError` with code `23505`, and the constraint name `users_username_key` or `users_email_key`) and return `username_taken` / `email_taken`.
-- **Uniqueness is case-sensitive**, so "Alice" and "alice" can both register. Decide on normalisation, e.g. lowercase usernames and emails, or a new migration with unique indexes on `lower(...)`.
-- **bcrypt cost 14 takes about 2 s per hash** on this machine, and every login and signup pays it. Consider lowering it to 12. The `bcryptCost` constant is in `internal/handlers/auth.go`, and `dummyHash` follows it automatically.
-- **Logout:** clearing the cookie needs the same `Path=/` and `SameSite`. Reuse the pattern in `setAuthCookie`.
+- **Hard-coded English to move into translations:**
+  - `src/lib/errors.ts`, the whole map; that file is the intended single swap point;
+  - the login and signup pages (labels, headings, links, the username `title` tooltip);
+  - the `(app)/+layout.svelte` header ("Signed in as", "Log out");
+  - the `(app)/+page.svelte` placeholder.
+- **Language choice is browser-side:** with `ssr = false`, detect and remember it in the browser (`localStorage` or a cookie read client-side, plus `navigator.language` as the default). Check that the chosen library (Paraglide or svelte-i18n) supports a client-only setup before committing to it.
+- **The app shell** replaces the minimal header in `src/routes/(app)/+layout.svelte`. Keep the Log out button reachable there. In the browser test, a password manager's "save login?" bar covered the top-right corner just after signup. That's not our bug, but avoid placing the only logout control where such bars appear.
+- **Error codes:** the API already returns stable codes everywhere (roadmap item "make sure the API returns error codes"). Mostly verify it, and add any new codes to both `errors.ts`/translations and `docs/api.md`.
+
+## Notes for Phase 3 (good to know early)
+
+- **Expired logins mid-session:** `session.user` stays set until a reload, and `api()` treats a 401 `unauthenticated` like any other error. Only `/api/me` is protected today, so this doesn't matter yet. Once story endpoints are protected, handle `unauthenticated` centrally: clear `session.user` and go to `loginUrl(current path)`.
+- **Invite links:** the join page must live under `src/routes/(app)/`, so the guard sends logged-out visitors through login or signup and back via `redirectTo`. The links between login and signup keep `redirectTo`.
+- **Test usernames:** tests that register through the API must use `testdb.UniqueUsername()`. `testdb.UniqueName()` is longer than the 20-character limit. Direct `db.CreateUser` inserts skip validation, so `UniqueName` is fine there.
+
+## Unchanged from before
+
 - **Tests:**
-  - Plain `go test ./...` **skips** DB tests. Set `TEST_DATABASE_URL` (see `CLAUDE.md`).
-  - DB tests never delete rows, because packages run in parallel on the same DB. Use `testdb.UniqueName()` for usernames.
-  - Handler tests follow `internal/handlers/login_test.go` (`app.Test(req, -1)`; the `-1` disables the timeout, which slow bcrypt would otherwise hit).
-- **Frontend forms** still use the old `on:submit|preventDefault` syntax and only `console.log` the result, ignoring `code`. Phase 1 rewrites them (runes and `onsubmit`). Phase 2 translates the codes.
-- `db.DB` is still a package global. That's fine for now.
-- `go.mod` requires Go 1.26 or newer. Fiber v2 is marked deprecated upstream; staying on it is recorded in `docs/decisions.md`.
-- npm 11 blocks esbuild's postinstall script during `npm install`. That's harmless, and Vite works.
+  - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`).
+  - DB tests never delete rows (packages run in parallel on one DB).
+- **Database:**
+  - `db.DB` is still a package global.
+  - The DB container has `restart: unless-stopped`.
+- **Tooling:**
+  - Fiber v2 is kept on purpose (`docs/decisions.md`).
+  - npm 11 blocks esbuild's postinstall, which is harmless.
