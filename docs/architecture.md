@@ -23,7 +23,7 @@ How StoryTeller fits together. This document describes the **current** state of 
 | -------------------- | -------------------------------------------------------------------- |
 | `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp`, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
-| `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) |
+| `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries: users (`db.go`: `CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) and stories (`stories.go`: `CreateStory`, `ListStoriesForUser`, `GetStoryForMember`, `JoinByInvite`, `AddContribution`, `EndStory`, each returning sentinel errors such as `ErrStoryNotFound` or `ErrNotYourTurn`) |
 | `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
 | `routes`             | `NewApp(cfg)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
@@ -74,7 +74,24 @@ To change the schema, add a new numbered file (e.g. `00002_create_stories.sql`) 
 
 Usernames keep the case they were typed with, but uniqueness and login ignore it. `db.CreateUser` lets the unique indexes reject duplicates and maps the PostgreSQL error (code `23505`, by index name) to `ErrUsernameTaken` / `ErrEmailTaken`. There's no "does it exist?" query first, which would race with a simultaneous signup.
 
-*(planned, Phase 3)* `stories`, `story_members` and `contributions` will be added (see the roadmap in `README.md`).
+| Table           | Columns |
+| --------------- | ------- |
+| `stories`       | `id`, `host_id` → users, `title`, `limit_type` (`word` / `sentence` / `chars`), `limit_chars` (10–2000, set only for `chars`), `status` (`active` / `finished`), `turn_position` (whose turn it is, as a member position), `invite_token` (unique), `created_at`, `finished_at` (set iff finished). Migration `00003` |
+| `story_members` | PK `(story_id, user_id)`, `position` (1 = host, then join order; unique per story), `joined_at` |
+| `contributions` | `id`, `story_id`, `author_id` → users, `text`, `turn_number` (1, 2, 3… per story; **unique per story**: `contributions_story_turn_key`), `created_at` |
+
+Rules the database enforces with named `CHECK` constraints: the limit type and status values, `limit_chars` being set only (and always) for `chars`, and `finished_at` being set exactly when the story is finished.
+
+**Deleting:** deleting a story deletes its members and contributions (`ON DELETE CASCADE`). References to `users` have no cascade, so deleting a user who hosts, joined or wrote in a story fails. Story text is never lost by accident; delete the user's stories first if you really mean it.
+
+### Turns
+
+- **Whose turn** is stored on the story (`turn_position`), not computed from the contribution count. Positions are 1..n with no gaps, because nobody can leave yet.
+- **Writing a turn** (`db.AddContribution`) saves the text with `turn_number = last + 1` and then advances `turn_position` to `turn_position % members + 1` (… → n → 1).
+- **Joining** (`db.JoinByInvite`) appends the new member at position `n + 1` and leaves `turn_position` alone. So whoever's turn it was keeps it, and the newcomer writes after the current last member (see `docs/decisions.md`).
+- **Serializing writes:** every write to a story (contribute, join, end) runs in a transaction that starts with `SELECT … FROM stories WHERE id = $1 FOR UPDATE` (`lockStory`). Writes to the same story therefore happen one at a time, and a join can't interleave with a turn.
+- **Stale or doubled submissions:** the client sends the turn number it's writing for. If it's not the current one, the write fails with `ErrTurnTaken`, which catches a double submit (two tabs, or a host who is alone in a story and so always has the turn). The unique `(story_id, turn_number)` rule is the backstop and is mapped to the same error by constraint name.
+- **Reading:** `db.GetStoryForMember` reads the story, members and contributions in one read-only `REPEATABLE READ` transaction, so the three queries see the same moment. `Story.CurrentTurn()` derives `{number, userId}` from them (nil once finished).
 
 ### Local database
 

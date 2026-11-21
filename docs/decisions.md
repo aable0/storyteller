@@ -78,3 +78,12 @@ Paraglide compiles `client/messages/{en,tr}.json` into typed functions (`m.login
 
 **2026-11-21: Logins last 30 days, with no renewal.**
 Turns may be days apart, so the earlier 24-hour lifetime meant logging in on almost every visit. Chosen with the user over sliding renewal (re-issuing the cookie in `RequireAuth` when it's past half its life), which would keep active users logged in forever but needs more code and a test. The cost is that a stolen or pre-logout token stays valid for up to 30 days, which is acceptable for a private friend group (see the stateless-logout entry above). Existing 24-hour tokens keep working until they expire.
+
+**2026-11-21: Whose turn it is is stored on the story (`turn_position`), so someone joining never takes a turn another member was already shown.**
+Chosen with the user. Case: A, B and C have each written, so it's A's turn, and then D joins. With "turn = contribution count mod members", D's arrival would change whose turn it is to someone arbitrary. With "the member after the last writer", D (after C) would go next and A's "your turn" would vanish. Storing the current position, advancing it after each contribution and leaving it alone on join means A keeps the turn and D writes after C in the next round. It costs one column and one `UPDATE` per turn.
+
+**2026-11-21: Story writes are serialized with a row lock (`SELECT … FOR UPDATE` on the story), and the client sends the turn number it's writing for.**
+The lock makes "check whose turn it is, insert, advance the turn" atomic per story, without a stricter isolation level and its retry loop. The turn number sent by the client is what makes the `(story_id, turn_number)` uniqueness meaningful: without it, a host alone in a story (who always has the turn) could submit the same text twice from two tabs. A mismatch is the `turn_taken` error.
+
+**2026-11-21: Deleting a user doesn't cascade into stories.**
+Foreign keys to `users` keep the default `NO ACTION`, so deleting a user who hosts, joined or wrote in a story fails. The stories are the point of the app, and there's no account deletion feature yet, so failing loudly is safer than silently removing other people's story text. Deleting a story does cascade to its members and contributions.

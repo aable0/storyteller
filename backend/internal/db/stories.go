@@ -1,0 +1,426 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Contribution limit types (stories.limit_type).
+const (
+	LimitWord     = "word"
+	LimitSentence = "sentence"
+	LimitChars    = "chars"
+)
+
+// Story statuses (stories.status).
+const (
+	StatusActive   = "active"
+	StatusFinished = "finished"
+)
+
+// Errors returned by the story functions. Handlers check them with
+// errors.Is and turn each into its own API error code.
+var (
+	// ErrStoryNotFound: no such story, or the user isn't a member of it.
+	// The two cases are deliberately the same, so non-members can't find
+	// out which story IDs exist.
+	ErrStoryNotFound  = errors.New("story not found")
+	ErrInviteNotFound = errors.New("invite not found")
+	ErrStoryFinished  = errors.New("story is finished")
+	ErrNotYourTurn    = errors.New("not your turn")
+	// ErrTurnTaken: the contribution was written for a turn that's no
+	// longer the current one (e.g. sent twice, or from a stale page).
+	ErrTurnTaken = errors.New("turn already taken")
+	ErrNotHost   = errors.New("only the host can do this")
+)
+
+// UserRef is the public part of a user, as shown next to stories.
+type UserRef struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+}
+
+// StorySummary is one entry of a user's story list.
+type StorySummary struct {
+	ID        int64     `json:"id"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Member is a story member, in turn order.
+type Member struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Position int    `json:"position"`
+}
+
+// Contribution is one turn's text.
+type Contribution struct {
+	Turn      int       `json:"turn"`
+	Author    UserRef   `json:"author"`
+	Text      string    `json:"text"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Story is a whole story: its settings, members and contributions.
+// InviteToken and TurnPosition are tagged json:"-": the handler decides
+// who sees the token, and sends the current turn in a friendlier shape.
+type Story struct {
+	ID            int64          `json:"id"`
+	Title         string         `json:"title"`
+	Status        string         `json:"status"`
+	LimitType     string         `json:"limitType"`
+	LimitChars    *int           `json:"limitChars"` // nil unless LimitType is LimitChars
+	Host          UserRef        `json:"host"`
+	CreatedAt     time.Time      `json:"createdAt"`
+	FinishedAt    *time.Time     `json:"finishedAt"`
+	Members       []Member       `json:"members"`
+	Contributions []Contribution `json:"contributions"`
+	InviteToken   string         `json:"-"`
+	TurnPosition  int            `json:"-"`
+}
+
+// Turn says which turn is next and who writes it.
+type Turn struct {
+	Number int   `json:"number"`
+	UserID int64 `json:"userId"`
+}
+
+// CurrentTurn returns the next turn, or nil once the story is finished.
+func (s Story) CurrentTurn() *Turn {
+	if s.Status != StatusActive {
+		return nil
+	}
+	for _, m := range s.Members {
+		if m.Position == s.TurnPosition {
+			return &Turn{Number: len(s.Contributions) + 1, UserID: m.ID}
+		}
+	}
+	return nil // can't happen: turn_position always points at a member
+}
+
+// NewStory holds what's needed to create a story.
+type NewStory struct {
+	HostID      int64
+	Title       string
+	LimitType   string
+	LimitChars  *int
+	InviteToken string
+}
+
+// CreateStory inserts a story and makes the host its first member
+// (position 1, so the host takes the first turn). It returns the new ID.
+func CreateStory(ctx context.Context, s NewStory) (int64, error) {
+	var id int64
+	// Both inserts happen in one transaction: there's never a story
+	// without its host as a member.
+	err := pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx,
+			`INSERT INTO stories (host_id, title, limit_type, limit_chars, invite_token)
+			 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+			s.HostID, s.Title, s.LimitType, s.LimitChars, s.InviteToken).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("insert story: %w", err)
+		}
+		_, err = tx.Exec(ctx,
+			`INSERT INTO story_members (story_id, user_id, position) VALUES ($1, $2, 1)`,
+			id, s.HostID)
+		if err != nil {
+			return fmt.Errorf("insert host as member: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("create story: %w", err)
+	}
+	return id, nil
+}
+
+// ListStoriesForUser returns the stories the user is a member of,
+// newest first.
+func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, error) {
+	rows, err := DB.Query(ctx,
+		`SELECT s.id, s.title, s.status, s.created_at
+		 FROM stories s JOIN story_members m ON m.story_id = s.id
+		 WHERE m.user_id = $1
+		 ORDER BY s.created_at DESC, s.id DESC`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list stories: %w", err)
+	}
+	stories, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (StorySummary, error) {
+		var s StorySummary
+		err := row.Scan(&s.ID, &s.Title, &s.Status, &s.CreatedAt)
+		return s, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list stories: %w", err)
+	}
+	return stories, nil
+}
+
+// GetStoryForMember loads a whole story for one of its members. It
+// returns ErrStoryNotFound if the story doesn't exist or the user isn't
+// a member.
+func GetStoryForMember(ctx context.Context, storyID, userID int64) (Story, error) {
+	var s Story
+	// Three queries, read in one REPEATABLE READ transaction so they all
+	// see the same moment: a contribution landing in between can't make
+	// the turn number and the turn holder disagree.
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, DB, opts, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx,
+			`SELECT s.id, s.title, s.status, s.limit_type, s.limit_chars, s.host_id, u.username,
+			        s.created_at, s.finished_at, s.invite_token, s.turn_position
+			 FROM stories s JOIN users u ON u.id = s.host_id
+			 WHERE s.id = $1
+			   AND EXISTS (SELECT 1 FROM story_members WHERE story_id = s.id AND user_id = $2)`,
+			storyID, userID).Scan(&s.ID, &s.Title, &s.Status, &s.LimitType, &s.LimitChars,
+			&s.Host.ID, &s.Host.Username, &s.CreatedAt, &s.FinishedAt, &s.InviteToken, &s.TurnPosition)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrStoryNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("select story: %w", err)
+		}
+
+		rows, err := tx.Query(ctx,
+			`SELECT u.id, u.username, m.position
+			 FROM story_members m JOIN users u ON u.id = m.user_id
+			 WHERE m.story_id = $1 ORDER BY m.position`, storyID)
+		if err != nil {
+			return fmt.Errorf("select members: %w", err)
+		}
+		s.Members, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Member, error) {
+			var m Member
+			err := row.Scan(&m.ID, &m.Username, &m.Position)
+			return m, err
+		})
+		if err != nil {
+			return fmt.Errorf("select members: %w", err)
+		}
+
+		rows, err = tx.Query(ctx,
+			`SELECT c.turn_number, u.id, u.username, c.text, c.created_at
+			 FROM contributions c JOIN users u ON u.id = c.author_id
+			 WHERE c.story_id = $1 ORDER BY c.turn_number`, storyID)
+		if err != nil {
+			return fmt.Errorf("select contributions: %w", err)
+		}
+		s.Contributions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Contribution, error) {
+			var c Contribution
+			err := row.Scan(&c.Turn, &c.Author.ID, &c.Author.Username, &c.Text, &c.CreatedAt)
+			return c, err
+		})
+		if err != nil {
+			return fmt.Errorf("select contributions: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Story{}, err
+	}
+	return s, nil
+}
+
+// lockedStory is what the write functions read from a story while
+// holding its row lock.
+type lockedStory struct {
+	hostID       int64
+	status       string
+	turnPosition int
+}
+
+// lockStory reads a story and locks its row until the transaction ends
+// (SELECT ... FOR UPDATE). Every function that changes a story calls it
+// first, so writes to the same story (a contribution, a join, ending it)
+// happen one after another instead of interleaving. It returns
+// ErrStoryNotFound if there's no such story.
+func lockStory(ctx context.Context, tx pgx.Tx, storyID int64) (lockedStory, error) {
+	var s lockedStory
+	err := tx.QueryRow(ctx,
+		`SELECT host_id, status, turn_position FROM stories WHERE id = $1 FOR UPDATE`,
+		storyID).Scan(&s.hostID, &s.status, &s.turnPosition)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s, ErrStoryNotFound
+	}
+	if err != nil {
+		return s, fmt.Errorf("lock story: %w", err)
+	}
+	return s, nil
+}
+
+// memberPosition returns the user's position in the story, or
+// ErrStoryNotFound if they aren't a member.
+func memberPosition(ctx context.Context, tx pgx.Tx, storyID, userID int64) (int, error) {
+	var position int
+	err := tx.QueryRow(ctx,
+		`SELECT position FROM story_members WHERE story_id = $1 AND user_id = $2`,
+		storyID, userID).Scan(&position)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrStoryNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("select member: %w", err)
+	}
+	return position, nil
+}
+
+// JoinByInvite adds the user to the end of the turn order of the story
+// with this invite token. It returns the story's ID, and alreadyMember
+// is true (with no error) if they were already in it.
+//
+// It returns ErrInviteNotFound for an unknown token and ErrStoryFinished
+// if the story has ended (unless they're already a member).
+func JoinByInvite(ctx context.Context, token string, userID int64) (storyID int64, alreadyMember bool, err error) {
+	err = pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx,
+			`SELECT id FROM stories WHERE invite_token = $1`, token).Scan(&storyID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInviteNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("find invite: %w", err)
+		}
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+
+		_, err = memberPosition(ctx, tx, storyID, userID)
+		switch {
+		case err == nil:
+			alreadyMember = true
+			return nil
+		case !errors.Is(err, ErrStoryNotFound):
+			return err
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+
+		// The story row is locked, so no one else can join at the same
+		// time and take the same position. turn_position doesn't change:
+		// whoever's turn it was keeps it.
+		_, err = tx.Exec(ctx,
+			`INSERT INTO story_members (story_id, user_id, position)
+			 SELECT $1, $2, COUNT(*) + 1 FROM story_members WHERE story_id = $1`,
+			storyID, userID)
+		if err != nil {
+			return fmt.Errorf("insert member: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return storyID, alreadyMember, nil
+}
+
+// AddContribution saves the user's text as turn number `turn` of the
+// story and passes the turn to the next member. The caller has already
+// checked the text against the story's contribution limit.
+//
+// Errors: ErrStoryNotFound (no such story, or not a member),
+// ErrStoryFinished, ErrTurnTaken (turn isn't the current turn number),
+// ErrNotYourTurn.
+func AddContribution(ctx context.Context, storyID, userID int64, turn int, text string) (Contribution, error) {
+	var c Contribution
+	err := pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		position, err := memberPosition(ctx, tx, storyID, userID)
+		if err != nil {
+			return err
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+
+		var current, members int
+		err = tx.QueryRow(ctx,
+			`SELECT (SELECT COALESCE(MAX(turn_number), 0) + 1 FROM contributions WHERE story_id = $1),
+			        (SELECT COUNT(*) FROM story_members WHERE story_id = $1)`,
+			storyID).Scan(&current, &members)
+		if err != nil {
+			return fmt.Errorf("select current turn: %w", err)
+		}
+		// The turn number is checked first: if it's stale, the page that
+		// sent it is out of date, whoever's turn it is now.
+		if turn != current {
+			return ErrTurnTaken
+		}
+		if position != story.turnPosition {
+			return ErrNotYourTurn
+		}
+
+		err = tx.QueryRow(ctx,
+			`WITH c AS (
+			     INSERT INTO contributions (story_id, author_id, text, turn_number)
+			     VALUES ($1, $2, $3, $4) RETURNING author_id, created_at
+			 )
+			 SELECT u.username, c.created_at FROM c JOIN users u ON u.id = c.author_id`,
+			storyID, userID, text, turn).Scan(&c.Author.Username, &c.CreatedAt)
+		// The row lock makes a clash impossible here, but the unique rule
+		// on (story_id, turn_number) is the last line of defence.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation &&
+			pgErr.ConstraintName == "contributions_story_turn_key" {
+			return ErrTurnTaken
+		}
+		if err != nil {
+			return fmt.Errorf("insert contribution: %w", err)
+		}
+
+		// Pass the turn on: 1 → 2 → ... → members → 1.
+		_, err = tx.Exec(ctx,
+			`UPDATE stories SET turn_position = turn_position % $2 + 1 WHERE id = $1`,
+			storyID, members)
+		if err != nil {
+			return fmt.Errorf("advance turn: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Contribution{}, err
+	}
+	c.Turn = turn
+	c.Author.ID = userID
+	c.Text = text
+	return c, nil
+}
+
+// EndStory marks the story finished. Only the host can do it.
+//
+// Errors: ErrStoryNotFound (no such story, or not a member), ErrNotHost,
+// ErrStoryFinished (already ended).
+func EndStory(ctx context.Context, storyID, userID int64) error {
+	return pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if _, err := memberPosition(ctx, tx, storyID, userID); err != nil {
+			return err
+		}
+		if story.hostID != userID {
+			return ErrNotHost
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+		_, err = tx.Exec(ctx,
+			`UPDATE stories SET status = 'finished', finished_at = now() WHERE id = $1`, storyID)
+		if err != nil {
+			return fmt.Errorf("end story: %w", err)
+		}
+		return nil
+	})
+}

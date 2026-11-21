@@ -1,0 +1,320 @@
+package db_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+
+	"storyteller/internal/db"
+	"storyteller/internal/testdb"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// newUser inserts a user with a unique name.
+func newUser(t *testing.T, prefix string) db.User {
+	t.Helper()
+	name := testdb.UniqueName(prefix)
+	u, err := db.CreateUser(context.Background(), name, name+"@example.com", "hash")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	return u
+}
+
+// newStory creates a "chars 280" story hosted by host.
+func newStory(t *testing.T, host db.User) (id int64, token string) {
+	t.Helper()
+	token = testdb.UniqueName("invite")
+	limit := 280
+	id, err := db.CreateStory(context.Background(), db.NewStory{
+		HostID: host.ID, Title: "Test story", LimitType: db.LimitChars,
+		LimitChars: &limit, InviteToken: token,
+	})
+	if err != nil {
+		t.Fatalf("CreateStory: %v", err)
+	}
+	return id, token
+}
+
+func join(t *testing.T, token string, u db.User) {
+	t.Helper()
+	if _, _, err := db.JoinByInvite(context.Background(), token, u.ID); err != nil {
+		t.Fatalf("%s joins: %v", u.Username, err)
+	}
+}
+
+// currentTurn loads the story as `as` and returns its current turn.
+func currentTurn(t *testing.T, storyID int64, as db.User) db.Turn {
+	t.Helper()
+	s, err := db.GetStoryForMember(context.Background(), storyID, as.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	turn := s.CurrentTurn()
+	if turn == nil {
+		t.Fatal("no current turn")
+	}
+	return *turn
+}
+
+// write makes whoever's turn it is write the current turn, and checks
+// that it's `want`.
+func write(t *testing.T, storyID int64, want db.User) {
+	t.Helper()
+	turn := currentTurn(t, storyID, want)
+	if turn.UserID != want.ID {
+		t.Fatalf("turn %d: it's user %d's turn, want %s (%d)", turn.Number, turn.UserID, want.Username, want.ID)
+	}
+	if _, err := db.AddContribution(context.Background(), storyID, want.ID, turn.Number,
+		fmt.Sprintf("turn %d", turn.Number)); err != nil {
+		t.Fatalf("turn %d by %s: %v", turn.Number, want.Username, err)
+	}
+}
+
+func TestCreateStoryMakesHostFirstMember(t *testing.T) {
+	testdb.Setup(t)
+	host := newUser(t, "host")
+	id, _ := newStory(t, host)
+
+	s, err := db.GetStoryForMember(context.Background(), id, host.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	if s.Host.ID != host.ID || s.Status != db.StatusActive || s.LimitType != db.LimitChars ||
+		s.LimitChars == nil || *s.LimitChars != 280 {
+		t.Errorf("unexpected story %+v", s)
+	}
+	if len(s.Members) != 1 || s.Members[0].ID != host.ID || s.Members[0].Position != 1 {
+		t.Errorf("members = %+v, want only the host at position 1", s.Members)
+	}
+	if len(s.Contributions) != 0 {
+		t.Errorf("contributions = %+v, want none", s.Contributions)
+	}
+	if turn := s.CurrentTurn(); turn == nil || *turn != (db.Turn{Number: 1, UserID: host.ID}) {
+		t.Errorf("current turn = %+v, want turn 1 for the host", turn)
+	}
+
+	list, err := db.ListStoriesForUser(context.Background(), host.ID)
+	if err != nil {
+		t.Fatalf("ListStoriesForUser: %v", err)
+	}
+	if len(list) == 0 || list[0].ID != id {
+		t.Errorf("list = %+v, want story %d first", list, id)
+	}
+}
+
+func TestNonMemberCantSeeStory(t *testing.T) {
+	testdb.Setup(t)
+	id, _ := newStory(t, newUser(t, "host"))
+	stranger := newUser(t, "stranger")
+
+	if _, err := db.GetStoryForMember(context.Background(), id, stranger.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member: got %v, want ErrStoryNotFound", err)
+	}
+	if _, err := db.GetStoryForMember(context.Background(), -1, stranger.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("unknown story: got %v, want ErrStoryNotFound", err)
+	}
+	if _, err := db.AddContribution(context.Background(), id, stranger.ID, 1, "hi"); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member writes: got %v, want ErrStoryNotFound", err)
+	}
+}
+
+func TestTurnsRotateInJoinOrder(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+
+	for round := 0; round < 3; round++ {
+		write(t, id, a)
+		write(t, id, b)
+		write(t, id, c)
+	}
+}
+
+// The rule chosen for Phase 3 (docs/decisions.md): someone who joins
+// goes to the end of the order and never takes a turn someone else was
+// already shown.
+func TestJoinAfterFullRoundKeepsCurrentTurn(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	write(t, id, a)
+	write(t, id, b)
+	write(t, id, c)
+
+	join(t, token, d) // it's A's turn again when D joins
+	write(t, id, a)   // A keeps it
+	write(t, id, b)
+	write(t, id, c)
+	write(t, id, d) // D comes after C
+	write(t, id, a)
+}
+
+func TestJoinMidRound(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	write(t, id, a)
+
+	join(t, token, c) // B is up
+	write(t, id, b)
+	write(t, id, c)
+	write(t, id, a)
+}
+
+func TestWrongTurnIsRejected(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b := newUser(t, "a"), newUser(t, "b")
+	id, token := newStory(t, a)
+	join(t, token, b)
+
+	// Turn 1 is A's.
+	if _, err := db.AddContribution(ctx, id, b.ID, 1, "me first"); !errors.Is(err, db.ErrNotYourTurn) {
+		t.Errorf("B writes A's turn: got %v, want ErrNotYourTurn", err)
+	}
+	// A stale or future turn number.
+	if _, err := db.AddContribution(ctx, id, a.ID, 2, "too early"); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("wrong turn number: got %v, want ErrTurnTaken", err)
+	}
+	write(t, id, a)
+	// A sends turn 1 again (a double submit).
+	if _, err := db.AddContribution(ctx, id, a.ID, 1, "again"); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("repeated turn: got %v, want ErrTurnTaken", err)
+	}
+}
+
+func TestSingleMemberStory(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host := newUser(t, "solo")
+	id, _ := newStory(t, host)
+
+	// Alone, the host takes every turn…
+	write(t, id, host)
+	write(t, id, host)
+	// …but a double submit of the same turn is still caught.
+	if _, err := db.AddContribution(ctx, id, host.ID, 2, "again"); !errors.Is(err, db.ErrTurnTaken) {
+		t.Errorf("repeated turn: got %v, want ErrTurnTaken", err)
+	}
+	if got := currentTurn(t, id, host); got.Number != 3 {
+		t.Errorf("current turn = %d, want 3", got.Number)
+	}
+}
+
+func TestJoinByInvite(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend := newUser(t, "host"), newUser(t, "friend")
+	id, token := newStory(t, host)
+
+	gotID, already, err := db.JoinByInvite(ctx, token, friend.ID)
+	if err != nil || gotID != id || already {
+		t.Fatalf("first join: got (%d, %v, %v), want (%d, false, nil)", gotID, already, err, id)
+	}
+	// Joining again changes nothing.
+	gotID, already, err = db.JoinByInvite(ctx, token, friend.ID)
+	if err != nil || gotID != id || !already {
+		t.Fatalf("second join: got (%d, %v, %v), want (%d, true, nil)", gotID, already, err, id)
+	}
+	// The host opening their own link is also "already a member".
+	if _, already, err := db.JoinByInvite(ctx, token, host.ID); err != nil || !already {
+		t.Errorf("host joins: got (%v, %v), want (true, nil)", already, err)
+	}
+
+	s, err := db.GetStoryForMember(ctx, id, friend.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	if len(s.Members) != 2 || s.Members[1].ID != friend.ID || s.Members[1].Position != 2 {
+		t.Errorf("members = %+v, want the friend at position 2", s.Members)
+	}
+
+	if _, _, err := db.JoinByInvite(ctx, testdb.UniqueName("nope"), friend.ID); !errors.Is(err, db.ErrInviteNotFound) {
+		t.Errorf("unknown token: got %v, want ErrInviteNotFound", err)
+	}
+}
+
+func TestEndStory(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend, late := newUser(t, "host"), newUser(t, "friend"), newUser(t, "late")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+
+	if err := db.EndStory(ctx, id, friend.ID); !errors.Is(err, db.ErrNotHost) {
+		t.Errorf("member ends: got %v, want ErrNotHost", err)
+	}
+	if err := db.EndStory(ctx, id, late.ID); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member ends: got %v, want ErrStoryNotFound", err)
+	}
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("host ends: %v", err)
+	}
+	if err := db.EndStory(ctx, id, host.ID); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("end twice: got %v, want ErrStoryFinished", err)
+	}
+
+	s, err := db.GetStoryForMember(ctx, id, host.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	if s.Status != db.StatusFinished || s.FinishedAt == nil || s.CurrentTurn() != nil {
+		t.Errorf("after ending: status %q, finishedAt %v, turn %v", s.Status, s.FinishedAt, s.CurrentTurn())
+	}
+
+	if _, err := db.AddContribution(ctx, id, host.ID, 1, "more"); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("write after end: got %v, want ErrStoryFinished", err)
+	}
+	if _, _, err := db.JoinByInvite(ctx, token, late.ID); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("join after end: got %v, want ErrStoryFinished", err)
+	}
+	// A member opening the link of a finished story still gets to it.
+	if _, already, err := db.JoinByInvite(ctx, token, friend.ID); err != nil || !already {
+		t.Errorf("member opens link after end: got (%v, %v), want (true, nil)", already, err)
+	}
+}
+
+// The API path never reaches the unique rule (the row lock and the turn
+// check come first), so test the rule itself with a direct insert.
+func TestDuplicateTurnViolatesConstraint(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host := newUser(t, "host")
+	id, _ := newStory(t, host)
+	write(t, id, host)
+
+	_, err := db.DB.Exec(ctx,
+		`INSERT INTO contributions (story_id, author_id, text, turn_number) VALUES ($1, $2, 'dup', 1)`,
+		id, host.ID)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "contributions_story_turn_key" {
+		t.Errorf("duplicate turn: got %v, want a contributions_story_turn_key violation", err)
+	}
+}
+
+func TestLimitCharsConstraint(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host := newUser(t, "host")
+	tooBig, some := 5000, 100
+	cases := []db.NewStory{
+		{LimitType: db.LimitChars, LimitChars: &tooBig},
+		{LimitType: db.LimitChars, LimitChars: nil},
+		{LimitType: db.LimitWord, LimitChars: &some},
+		{LimitType: "paragraph"},
+	}
+	for _, s := range cases {
+		s.HostID, s.Title, s.InviteToken = host.ID, "Bad", testdb.UniqueName("invite")
+		if _, err := db.CreateStory(ctx, s); err == nil {
+			t.Errorf("CreateStory(%s, %v) succeeded, want a check violation", s.LimitType, s.LimitChars)
+		}
+	}
+}
