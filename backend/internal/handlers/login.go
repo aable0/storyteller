@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"log"
+	"strings"
 
 	"storyteller/internal/db"
 
@@ -24,7 +25,9 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
 	}
 
-	user, err := db.GetUserByUsername(c.UserContext(), req.Username)
+	// Same cleanup as signup. The lookup ignores case, so "alice" can
+	// log in to the account "Alice".
+	user, err := db.GetUserByUsername(c.UserContext(), strings.TrimSpace(req.Username))
 	if errors.Is(err, db.ErrUserNotFound) {
 		// Do the same slow bcrypt work as a real check (see dummyHash).
 		VerifyPassword(req.Password, dummyHash())

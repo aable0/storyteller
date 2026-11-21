@@ -27,9 +27,14 @@ Error:
 | Code                  | Status | Meaning |
 | --------------------- | ------ | ------- |
 | `invalid_body`        | 400    | The body isn't valid JSON for this endpoint |
+| `invalid_username`    | 400    | Username isn't 3–20 characters of `A–Z a–z 0–9 _` |
+| `invalid_email`       | 400    | Email address doesn't look valid |
+| `password_too_short`  | 400    | The password is under 8 characters |
 | `password_too_long`   | 400    | The password is over 72 bytes (bcrypt's limit) |
 | `invalid_credentials` | 401    | Wrong username or password. The API deliberately doesn't say which |
 | `unauthenticated`     | 401    | A protected endpoint was called without a valid login cookie. Log in again |
+| `username_taken`      | 409    | Another account has this username (case doesn't matter) |
+| `email_taken`         | 409    | Another account has this email (case doesn't matter) |
 | `internal_error`      | 500    | Unexpected server error. Details are only in the server log |
 
 ## Endpoints
@@ -46,8 +51,14 @@ Request:
 | Status | Body | When |
 | ------ | ---- | ---- |
 | 200    | `{ "success": true, "message": "User alice registered successfully", "user": { "id": 1, "username": "alice", "email": "alice@example.com" } }` + sets `jwt` cookie | Created |
-| 400    | `invalid_body` / `password_too_long` | See error codes |
-| 500    | `internal_error` | Insert failed. *(Phase 1)* A duplicate username or email will get its own code |
+| 400    | `invalid_body` / `invalid_username` / `invalid_email` / `password_too_short` / `password_too_long` | Input breaks a rule below. Only the first problem is reported |
+| 409    | `username_taken` / `email_taken` | Already registered, ignoring case |
+| 500    | `internal_error` | Database or token error |
+
+Rules (checked in this order, before the password is hashed):
+- `username`: surrounding spaces are trimmed, then 3–20 ASCII letters, digits or `_`. Stored with the case as typed ("Alice"), but unique ignoring case.
+- `email`: trimmed and lowercased; a plain address (`name@domain.tld`, no display name), at most 254 characters.
+- `password`: at least 8 characters and at most 72 bytes. Used exactly as typed (spaces count).
 
 ### `POST /api/login`
 
@@ -55,6 +66,8 @@ Request:
 ```json
 { "username": "alice", "password": "secret123" }
 ```
+
+The username is trimmed and matched ignoring case, so `alice` logs in to `Alice`.
 
 | Status | Body | When |
 | ------ | ---- | ---- |

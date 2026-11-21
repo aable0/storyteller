@@ -8,7 +8,6 @@ import (
 	"storyteller/internal/db"
 
 	"github.com/gofiber/fiber/v2"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type registerRequest struct {
@@ -24,19 +23,27 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
 	}
 
-	hash, err := HashPassword(req.Password)
-	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-		return errorResponse(c, fiber.StatusBadRequest, codePasswordTooLong, "Password is longer than 72 bytes")
+	// Check the input before hashing, so bad requests don't cost a
+	// slow bcrypt run.
+	req, verr := validateRegister(req)
+	if verr != nil {
+		return errorResponse(c, fiber.StatusBadRequest, verr.code, verr.message)
 	}
+
+	hash, err := HashPassword(req.Password)
 	if err != nil {
+		// Too-long passwords were already rejected, so this is unexpected.
 		log.Printf("register: hash password: %v", err)
 		return internalError(c)
 	}
 
-	// TODO(Phase 1): validate input and return "username/email taken"
-	// errors. For now a duplicate is reported as an internal error.
 	user, err := db.CreateUser(c.UserContext(), req.Username, req.Email, hash)
-	if err != nil {
+	switch {
+	case errors.Is(err, db.ErrUsernameTaken):
+		return errorResponse(c, fiber.StatusConflict, codeUsernameTaken, "That username is already taken")
+	case errors.Is(err, db.ErrEmailTaken):
+		return errorResponse(c, fiber.StatusConflict, codeEmailTaken, "That email address is already registered")
+	case err != nil:
 		log.Printf("register: %v", err)
 		return internalError(c)
 	}

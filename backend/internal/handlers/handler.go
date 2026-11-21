@@ -27,7 +27,12 @@ const (
 	codeInvalidBody        = "invalid_body"
 	codeInvalidCredentials = "invalid_credentials"
 	codeUnauthenticated    = "unauthenticated"
+	codeInvalidUsername    = "invalid_username"
+	codeInvalidEmail       = "invalid_email"
+	codePasswordTooShort   = "password_too_short"
 	codePasswordTooLong    = "password_too_long"
+	codeUsernameTaken      = "username_taken"
+	codeEmailTaken         = "email_taken"
 	codeInternal           = "internal_error"
 )
 

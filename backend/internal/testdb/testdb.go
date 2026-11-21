@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -40,4 +41,10 @@ var counter atomic.Int64
 // wipe the table, because packages run in parallel against the same DB.
 func UniqueName(prefix string) string {
 	return fmt.Sprintf("%s_%d_%d", prefix, time.Now().UnixNano(), counter.Add(1))
+}
+
+// UniqueUsername is like UniqueName, but short enough (at most 20
+// characters) to pass the signup rules, e.g. "u_dc8kq1z2w0ab_3".
+func UniqueUsername() string {
+	return "u_" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_" + strconv.FormatInt(counter.Add(1), 36)
 }

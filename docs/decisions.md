@@ -60,3 +60,6 @@ Cost 14 took about 2 s per hash on the dev machine, and every login and signup p
 
 **2026-11-21: Logout is stateless: it only deletes the cookie.**
 There's no server-side session or token blocklist, so a token copied before logout keeps working until it expires (24 h). For a private friend group that's an acceptable trade-off against keeping session state in the database. If it ever matters (e.g. "log out everywhere"), add a `token_version` column to `users`, put it in the token, and bump it on logout.
+
+**2026-11-21: Usernames are ASCII (`A–Z a–z 0–9 _`, 3–20 characters), keep their case, and are unique ignoring case.**
+Chosen with the user. ASCII names are easy to type on any keyboard and avoid Unicode case-folding traps (PostgreSQL turns both `İ` and `I` into `i`, but `ı` stays separate). Stories themselves can be in any language. Keeping the typed case lets people write "Ayse" rather than "ayse", while "ayse" can't register as a second account. Implemented with unique indexes on `lower(username)` and `lower(email)` (migration `00002`), not by lowercasing in Go, so the database is the single place the rule lives. Emails are also lowercased on input, since their case never matters. Alternative: forcing usernames to lowercase (simpler, but people can't choose capitalisation).

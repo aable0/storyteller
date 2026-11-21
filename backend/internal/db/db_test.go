@@ -3,6 +3,7 @@ package db_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"storyteller/internal/db"
@@ -48,8 +49,40 @@ func TestCreateUserDuplicateUsername(t *testing.T) {
 	if _, err := db.CreateUser(ctx, name, name+"@example.com", "hash"); err != nil {
 		t.Fatalf("first CreateUser: %v", err)
 	}
-	if _, err := db.CreateUser(ctx, name, name+"-2@example.com", "hash"); err == nil {
-		t.Fatal("second CreateUser with the same username succeeded, want an error")
+	// Uniqueness ignores case.
+	if _, err := db.CreateUser(ctx, strings.ToUpper(name), name+"-2@example.com", "hash"); !errors.Is(err, db.ErrUsernameTaken) {
+		t.Fatalf("same username in upper case: got %v, want ErrUsernameTaken", err)
+	}
+}
+
+func TestCreateUserDuplicateEmail(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	name := testdb.UniqueName("dupmail")
+
+	if _, err := db.CreateUser(ctx, name, name+"@example.com", "hash"); err != nil {
+		t.Fatalf("first CreateUser: %v", err)
+	}
+	if _, err := db.CreateUser(ctx, name+"_2", strings.ToUpper(name)+"@EXAMPLE.COM", "hash"); !errors.Is(err, db.ErrEmailTaken) {
+		t.Fatalf("same email in upper case: got %v, want ErrEmailTaken", err)
+	}
+}
+
+func TestGetUserByUsernameIgnoresCase(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	name := testdb.UniqueName("Erin")
+
+	created, err := db.CreateUser(ctx, name, name+"@example.com", "hash")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	got, err := db.GetUserByUsername(ctx, strings.ToLower(name))
+	if err != nil {
+		t.Fatalf("GetUserByUsername: %v", err)
+	}
+	if got.ID != created.ID || got.Username != name {
+		t.Errorf("got %+v, want ID %d with the original case %q", got, created.ID, name)
 	}
 }
 

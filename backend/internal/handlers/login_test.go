@@ -41,6 +41,17 @@ func TestLogin(t *testing.T) {
 		}
 	})
 
+	t.Run("username is matched ignoring case", func(t *testing.T) {
+		r := send(t, app, "POST", "/api/login", loginBody(" "+strings.ToUpper(name)+" ", "right-password"), "")
+		if r.status != fiber.StatusOK {
+			t.Fatalf("status %d, body %s", r.status, r.body)
+		}
+		// The response shows the username as it was registered.
+		if got := decodeUser(t, r.body); got.Username != name {
+			t.Errorf("got username %q, want %q", got.Username, name)
+		}
+	})
+
 	t.Run("unknown user and wrong password look identical", func(t *testing.T) {
 		wrongPassword := send(t, app, "POST", "/api/login", loginBody(name, "nope"), "")
 		unknownUser := send(t, app, "POST", "/api/login", loginBody(testdb.UniqueName("ghost"), "nope"), "")
