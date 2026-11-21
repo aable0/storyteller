@@ -95,18 +95,23 @@ type Contribution struct {
 // handler decides who sees the tokens, and sends the current turn in a
 // friendlier shape.
 type Story struct {
-	ID            int64          `json:"id"`
-	Title         string         `json:"title"`
-	Status        string         `json:"status"`
-	LimitType     string         `json:"limitType"`
-	LimitChars    *int           `json:"limitChars"` // nil unless LimitType is LimitChars
-	Visibility    string         `json:"visibility"`
-	BlindWindow   *int           `json:"blindWindow"` // nil unless Visibility is VisibilityBlind
-	Host          UserRef        `json:"host"`
-	CreatedAt     time.Time      `json:"createdAt"`
-	FinishedAt    *time.Time     `json:"finishedAt"`
-	Members       []Member       `json:"members"`
+	ID          int64      `json:"id"`
+	Title       string     `json:"title"`
+	Status      string     `json:"status"`
+	LimitType   string     `json:"limitType"`
+	LimitChars  *int       `json:"limitChars"` // nil unless LimitType is LimitChars
+	Visibility  string     `json:"visibility"`
+	BlindWindow *int       `json:"blindWindow"` // nil unless Visibility is VisibilityBlind
+	Host        UserRef    `json:"host"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	FinishedAt  *time.Time `json:"finishedAt"`
+	Members     []Member   `json:"members"`
+	// Contributions are the written turns the viewer may see: all of
+	// them, except in an active blind story (see applyBlindWindow).
 	Contributions []Contribution `json:"contributions"`
+	// HiddenCount is how many written turns blind mode leaves out of
+	// Contributions: 0 for a full story or a finished one.
+	HiddenCount int `json:"hiddenCount"`
 	// Authors is the byline: the members in turn order, then anyone
 	// who was removed but wrote at least one turn (see bylineAuthors).
 	Authors      []UserRef `json:"authors"`
@@ -303,13 +308,42 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		if err != nil {
 			return err
 		}
+		// The byline is built from every written turn, before blind mode
+		// hides any, so a removed member whose text is hidden still
+		// appears in it.
 		s.Authors = bylineAuthors(s.Members, s.Contributions)
+		applyBlindWindow(&s)
 		return nil
 	})
 	if err != nil {
 		return Story{}, err
 	}
 	return s, nil
+}
+
+// applyBlindWindow hides what blind mode hides: in an active blind story,
+// only the last BlindWindow written turns stay in Contributions, and
+// HiddenCount says how many were left out. Every story a member or a
+// share link reads goes through loadStory, which calls this last, so the
+// hidden text never leaves this package.
+//
+// Contributions holds written turns only (skips are filtered out in
+// SQL), so skips don't use up the window. Finished stories show
+// everything.
+func applyBlindWindow(s *Story) {
+	if s.Visibility != VisibilityBlind || s.Status != StatusActive {
+		return
+	}
+	// A blind story always has a window (a CHECK rule). If one were ever
+	// missing, hide everything rather than show everything.
+	window := 0
+	if s.BlindWindow != nil {
+		window = *s.BlindWindow
+	}
+	if hidden := len(s.Contributions) - window; hidden > 0 {
+		s.Contributions = s.Contributions[hidden:]
+		s.HiddenCount = hidden
+	}
 }
 
 // bylineAuthors lists who wrote a story, for its byline: the current

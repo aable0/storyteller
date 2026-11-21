@@ -133,3 +133,13 @@ The alternative was a soft delete (a `removed_at` column on `story_members`). Th
 
 **2026-11-21: Skip and remove work only on active stories; a blocked person is told why.**
 Chosen with the user. Both are turn controls. Once a story is finished nothing changes in it, so every member keeps it in their library. A blocked person who opens the invite link sees "You can't join this story: the host removed you from it" (`join_blocked`), not a vague "no such link". In a friend group an honest message causes less confusion than a link that seems broken. There's no "unblock" yet; if it's ever needed, it's deleting the `story_blocks` row.
+
+**2026-11-21: Blind mode is filtered in one place, `loadStory`, after the full story is loaded.**
+Every API response that carries story text gets it from `loadStory` (through `GetStoryForMember` or `GetSharedStory`). So trimming there, as its last step, covers today's endpoints and any later one that reuses it, and no handler can forget. It trims the loaded rows in Go instead of adding `LIMIT N` to the SQL, for two reasons. The byline (`authors`) must still include a removed member whose text is all hidden. And the window has to count written turns only, while `NextTurn` counts skips too. Both come from the full list, and trimming last keeps them correct without extra queries. The cost is reading a few hidden rows that are thrown away, which is nothing at a friend group's story sizes. If a blind story ever had no window, it would hide everything rather than show everything (the CHECK makes that impossible anyway). The mode can't change after creation simply because no endpoint changes it.
+
+Defaults approved with the Phase 6 plan:
+- members get `hiddenCount`, so the page can say how many earlier parts are hidden (turn numbers already hint at it, and it reveals no text);
+- `visibility` is optional in the API and defaults to `full`;
+- the create form's default window is 3;
+- "Show who wrote what" stays available on the visible parts;
+- the public share page is unchanged. It only shows finished stories, where nothing is hidden, and it doesn't mention the mode.

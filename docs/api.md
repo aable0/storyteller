@@ -141,6 +141,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
   "limitChars": 280,
   "visibility": "full",
   "blindWindow": null,
+  "hiddenCount": 0,
   "host": { "id": 1, "username": "alice" },
   "createdAt": "2026-11-21T16:00:00Z",
   "finishedAt": null,
@@ -164,6 +165,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `status`: `active` or `finished`. `finishedAt` is set once finished.
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
 - `visibility`: `full` or `blind`, chosen at creation and never changed. `blindWindow` (1–10) is only set (not `null`) for `blind`.
+- **Blind mode:** while a `blind` story is active, `contributions` holds only the last `blindWindow` **written** turns (skips don't count), for every member, the host included. `hiddenCount` is how many written turns were left out. The hidden text is never sent by any endpoint. Once the story is finished, `contributions` is the whole story and `hiddenCount` is `0`. For a `full` story it's always `0`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
 - `members` are only the **current** members. Someone the host removed is no longer listed, but their contributions stay, with their `author`. Positions can therefore have gaps (1, 3, 4); show the list's order rather than the numbers.
 - `authors` is the **byline**: the members in turn order, then removed members who wrote at least one turn, in the order they first wrote. Someone who was removed without ever writing (only skipped) isn't in it.

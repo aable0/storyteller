@@ -873,3 +873,138 @@ func TestAuthorsIncludeRemovedWriters(t *testing.T) {
 		t.Errorf("authors = %v, want %v (members first, then removed writers)", names, want)
 	}
 }
+
+// newBlindStory creates a blind "chars 280" story hosted by host, where
+// members see the last n written turns.
+func newBlindStory(t *testing.T, host db.User, n int) (id int64, token string) {
+	t.Helper()
+	token = testdb.UniqueName("invite")
+	limit := 280
+	id, err := db.CreateStory(context.Background(), db.NewStory{
+		HostID: host.ID, Title: "Blind story", LimitType: db.LimitChars, LimitChars: &limit,
+		Visibility: db.VisibilityBlind, BlindWindow: &n, InviteToken: token,
+	})
+	if err != nil {
+		t.Fatalf("CreateStory: %v", err)
+	}
+	return id, token
+}
+
+// visible loads the story as `as` and returns the turn numbers of the
+// contributions they can see, and how many are hidden.
+func visible(t *testing.T, storyID int64, as db.User) (turns []int, hidden int) {
+	t.Helper()
+	s, err := db.GetStoryForMember(context.Background(), storyID, as.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember as %s: %v", as.Username, err)
+	}
+	return contributionTurns(s), s.HiddenCount
+}
+
+func contributionTurns(s db.Story) []int {
+	turns := []int{}
+	for _, c := range s.Contributions {
+		turns = append(turns, c.Turn)
+	}
+	return turns
+}
+
+func TestBlindWindow(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newBlindStory(t, a, 2)
+	join(t, token, b)
+	join(t, token, c)
+
+	write(t, id, a)   // 1
+	write(t, id, b)   // 2
+	write(t, id, c)   // 3: C's only text
+	skip(t, id, a, a) // 4
+	write(t, id, b)   // 5
+	skip(t, id, a, c) // 6
+	write(t, id, a)   // 7
+	skip(t, id, a, b) // 8: the latest turn is a skip
+
+	// The window is the last 2 *written* turns: skips (4, 6, 8) don't use
+	// it up, and everyone, the host included, sees the same.
+	for _, u := range []db.User{a, b, c} {
+		turns, hidden := visible(t, id, u)
+		if fmt.Sprint(turns) != "[5 7]" || hidden != 3 {
+			t.Errorf("as %s: turns %v, %d hidden; want [5 7], 3 hidden", u.Username, turns, hidden)
+		}
+	}
+	// The next turn still counts the skips.
+	if turn := currentTurn(t, id, a); turn.Number != 9 {
+		t.Errorf("next turn = %d, want 9", turn.Number)
+	}
+
+	// C's text is all hidden, but once removed, C stays in the byline:
+	// it's built before the window is applied.
+	remove(t, id, a, c, false)
+	s, err := db.GetStoryForMember(ctx, id, a.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	var names []string
+	for _, u := range s.Authors {
+		names = append(names, u.Username)
+	}
+	if want := fmt.Sprint([]string{a.Username, b.Username, c.Username}); fmt.Sprint(names) != want {
+		t.Errorf("authors = %v, want %v", names, want)
+	}
+
+	// A newcomer sees only the window too.
+	join(t, token, d)
+	if turns, hidden := visible(t, id, d); fmt.Sprint(turns) != "[5 7]" || hidden != 3 {
+		t.Errorf("newcomer: turns %v, %d hidden; want [5 7], 3 hidden", turns, hidden)
+	}
+
+	// Once it's finished, everything shows, to members and on the share link.
+	if err := db.EndStory(ctx, id, a.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if turns, hidden := visible(t, id, b); fmt.Sprint(turns) != "[1 2 3 5 7]" || hidden != 0 {
+		t.Errorf("finished: turns %v, %d hidden; want [1 2 3 5 7], 0 hidden", turns, hidden)
+	}
+	shareToken, err := db.ShareStory(ctx, id, a.ID, testdb.UniqueName("share"))
+	if err != nil {
+		t.Fatalf("ShareStory: %v", err)
+	}
+	shared, err := db.GetSharedStory(ctx, shareToken)
+	if err != nil {
+		t.Fatalf("GetSharedStory: %v", err)
+	}
+	if turns := contributionTurns(shared); fmt.Sprint(turns) != "[1 2 3 5 7]" || shared.HiddenCount != 0 {
+		t.Errorf("shared: turns %v, %d hidden; want [1 2 3 5 7], 0 hidden", turns, shared.HiddenCount)
+	}
+}
+
+func TestBlindWindowNotFullYet(t *testing.T) {
+	testdb.Setup(t)
+	a, b := newUser(t, "a"), newUser(t, "b")
+	id, token := newBlindStory(t, a, 3)
+	join(t, token, b)
+
+	if turns, hidden := visible(t, id, a); len(turns) != 0 || hidden != 0 {
+		t.Errorf("empty story: turns %v, %d hidden; want none", turns, hidden)
+	}
+	write(t, id, a)
+	skip(t, id, a, b)
+	write(t, id, a)
+	if turns, hidden := visible(t, id, b); fmt.Sprint(turns) != "[1 3]" || hidden != 0 {
+		t.Errorf("turns %v, %d hidden; want [1 3], 0 hidden", turns, hidden)
+	}
+}
+
+func TestFullStoryShowsEverything(t *testing.T) {
+	testdb.Setup(t)
+	a := newUser(t, "a")
+	id, _ := newStory(t, a)
+	for range 12 {
+		write(t, id, a)
+	}
+	if turns, hidden := visible(t, id, a); len(turns) != 12 || hidden != 0 {
+		t.Errorf("turns %v, %d hidden; want all 12, 0 hidden", turns, hidden)
+	}
+}
