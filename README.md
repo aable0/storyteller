@@ -175,7 +175,7 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] **Fallback:** polling and the refetch on returning to the tab stay.
 - [x] **Tests.**
 
-### Phase 10: UI/UX foundation: design system and app shell 🧭
+### Phase 10: UI/UX foundation: design system and app shell 🧭 ✅
 The app should look and feel deliberate, and new UI should be built from shared parts instead of copied class strings. This covers how things work (layouts, flows), not only how they look.
 - [x] **Audit:** screenshots of every page at phone width (about 390 px) and on desktop, in English and Turkish, with a list of the visual and UX problems (`docs/ui-audit.md`).
 - [x] **Direction:** 2–3 mockups of the story page on a phone, in contrasting styles. The user picks one (or a mix). Light, dark or both is decided here too.

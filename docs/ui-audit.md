@@ -38,16 +38,16 @@ Phase 11 should look at these when it gets to them:
 
 ## Cross-cutting
 
-- [ ] `visual` both: the UI font stack (`ui-sans-serif, system-ui, sans-serif`) falls back to a monospace-looking face, while the story text is `ui-serif, Georgia…` 18px. That gives three looks: mono UI, serif story, and a mono 12px "(edited)" tag inside the serif text. The writing textarea and the edit textarea also use the mono UI font, so what you type looks different from how it will read.
+- [ ] `visual` both: the UI font stack (`ui-sans-serif, system-ui, sans-serif`) falls back to a monospace-looking face, while the story text is `ui-serif, Georgia…` 18px. That gives three looks: mono UI, serif story, and a mono 12px "(edited)" tag inside the serif text. The writing textarea and the edit textarea also use the mono UI font, so what you type looks different from how it will read. *(Phase 10: the UI font is Inter now. The writing and edit boxes move to the serif in Phase 11, with `TextArea serif`.)*
 - [ ] `visual` both: the page is pure black (`body bg-black`) with gray-900 cards, but text inputs are pure white (title, writing textarea, number fields, login/signup fields). The invite/share link input and the language select are dark (gray-900/800). Inputs look inconsistent, and the white boxes glare on black.
 - [ ] `a11y` both: primary buttons are white on blue-500 at 3.68:1 contrast ("Add to the story", "Start a story", "Create story", "Log in", "Approve"). They are 16px bold, which does not count as large text, so they fail the 4.5:1 AA minimum.
 - [ ] `a11y` both: gray-500 (rgb 107,114,128) secondary text is below 4.5:1. Turn-order numbers "1." on the blue active row are 3.04:1. "2." and the "Now:" label on gray-900 are 3.67:1. "(edited)" and "… 3 earlier parts are hidden" on the story card are 4.16:1.
-- [ ] `ux` 390: the header is `position: static`, 146 px tall (17% of an 844 screen), in three rows: logo / Dashboard+Library / "Signed in as P3_A…" + language select + Log out. "Signed in as P3_Alice" is truncated with an ellipsis.
-- [ ] `ux` both: the language select and a full "Log out" button are always in the header. They have the same visual weight as the navigation, and on a phone they take a whole header row.
+- [x] `ux` 390: the header is `position: static`, 146 px tall (17% of an 844 screen), in three rows: logo / Dashboard+Library / "Signed in as P3_A…" + language select + Log out. "Signed in as P3_Alice" is truncated with an ellipsis.
+- [x] `ux` both: the language select and a full "Log out" button are always in the header. They have the same visual weight as the navigation, and on a phone they take a whole header row.
 - [ ] `a11y` both: many tap targets are under 44 px. Nav links are 33 px tall, the language select 28, Log out and all `.btn` buttons 36, checkboxes and radios 16x16 (radio label rows 24 px tall), "Remove" 60x20, "Edit" (edit mode) 49x24, and inline text links 19–21 px tall ("4 finished stories…", "← Back to the library", "Sign up").
-- [ ] `a11y` both: focus is the browser default thin (~1 px) ring. It is visible on the dark background but faint, and on the blue primary button it is just a thin white line. The select's focus only changes its border colour. There is no skip-to-content link (the first Tab goes to the logo).
+- [x] `a11y` both: focus is the browser default thin (~1 px) ring. It is visible on the dark background but faint, and on the blue primary button it is just a thin white line. The select's focus only changes its border colour. There is no skip-to-content link (the first Tab goes to the logo).
 - [ ] `visual` both: buttons use `rounded` (4px) while cards use rounded-md/lg. Every secondary action (Copy link, Skip this turn, End story, Refresh, Edit my parts) uses the same gray `.btn-secondary`, so destructive actions look the same as harmless ones until their confirmation appears.
-- [ ] `ux` both: required fields use native browser validation bubbles ("Please fill out this field."), which come in the browser's language and style, not the app's. Seen in English only. In Turkish they would most likely still be in the browser language, but this wasn't tested.
+- [ ] `ux` both: required fields use native browser validation bubbles ("Please fill out this field."), which come in the browser's language and style, not the app's. Seen in English only. In Turkish they would most likely still be in the browser language, but this wasn't tested. *(Phase 10: login and signup check their own fields now. `/stories/new` remains, in Phase 11.)*
 
 ## Dashboard `/`
 
@@ -134,29 +134,29 @@ Writing box / invite
 ## Error pages
 
 - [ ] `visual` both: the two not-found pages look different. `/stories/99999` keeps the full app header and shows a left-aligned red sentence ("This story doesn't exist, or you're not a member of it.") with an underlined text link. `/nope` drops the nav (logo + language only, even when logged in) and shows a centered red sentence with a gray button "Go to the start page".
-- [ ] `ux` both: `/nope` says "That page or action doesn't exist." The word "action" is odd for a mistyped URL. Both pages show "not found" in red error text with no heading.
+- [ ] `ux` both: `/nope` says "That page or action doesn't exist." The word "action" is odd for a mistyped URL. Both pages show "not found" in red error text with no heading. *(Phase 10: `/nope` has a heading and its own text. The in-page errors like `/stories/99999` remain, in Phase 11.)*
 - [ ] `ux` both: `/join/not-a-real-token` (bad token) shows a red sentence and a "Back to the dashboard" text link, in the same style as the story not-found page. Seen in TR ("Bu davet bağlantısı çalışmıyor. Tamamını kopyaladığından emin ol."). The EN string in `en.json` is "This invite link doesn't work. Check that you copied all of it."
-- [ ] `visual` 390: `/stories/99999` keeps the 146 px three-row header with the red sentence wrapping onto two lines. `/nope` has a slim header (logo + language), a centered red sentence over two lines and a button. No overflow on either.
+- [ ] `visual` 390: `/stories/99999` keeps the 146 px three-row header with the red sentence wrapping onto two lines. `/nope` has a slim header (logo + language), a centered red sentence over two lines and a button. No overflow on either. *(Phase 10: the header is one row everywhere. The in-page error itself remains, in Phase 11.)*
 - Join page with a valid token: not opened. It POSTs a join as soon as it loads (`(app)/join/[token]/+page.svelte`), so opening it would change data.
 
 ## Login `/login` and Signup `/signup`
 
-- [ ] `ux` both: no branding or context. The page has only a "Log in" heading (no app name, no logo, no line about what StoryTeller is) and a language select alone in the top-right corner. A friend arriving from an invite link sees nothing about the invite.
-- [ ] `visual` both: the form is vertically centered, so when "Wrong username or password." appears the whole form shifts up (about 15 px, estimated from a scaled screenshot).
-- [ ] `a11y` both: the error has `role="alert"`, red-400 text under the password field, and focus stays in the password field. The inputs don't get `aria-invalid`, and the wrong password stays in the field.
-- [ ] `ux` both: submitting empty fields shows the browser's native bubble ("Please fill out this field."), which is not in the app's style or language.
-- [ ] `ux` both (signup): the rules (username 3–20 characters, `[A-Za-z0-9_]`, password at least 8 characters) are only HTML attributes, with no visible hints. A rule-breaking username will get the browser's generic "match the requested format" message.
+- [x] `ux` both: no branding or context. The page has only a "Log in" heading (no app name, no logo, no line about what StoryTeller is) and a language select alone in the top-right corner. A friend arriving from an invite link sees nothing about the invite.
+- [x] `visual` both: the form is vertically centered, so when "Wrong username or password." appears the whole form shifts up (about 15 px, estimated from a scaled screenshot).
+- [x] `a11y` both: the error has `role="alert"`, red-400 text under the password field, and focus stays in the password field. The inputs don't get `aria-invalid`, and the wrong password stays in the field.
+- [x] `ux` both: submitting empty fields shows the browser's native bubble ("Please fill out this field."), which is not in the app's style or language.
+- [x] `ux` both (signup): the rules (username 3–20 characters, `[A-Za-z0-9_]`, password at least 8 characters) are only HTML attributes, with no visible hints. A rule-breaking username will get the browser's generic "match the requested format" message.
 - [ ] `ux` desktop: opening `/login` while logged in, the URL stays on `/login` for under a second before the client redirects to `/` (whether the form flashes wasn't checked).
 - 390: the login form starts at y=326 and the signup form spans y=242–618. No overflow.
 
 ## Turkish (length)
 
-- [ ] `tr` desktop 868: the header wraps to two rows (106 px vs 61 px in EN). "P3_Alice olarak giriş yapıldı" + "Türkçe" + "Çıkış yap" move to a second line under the nav.
-- [ ] `tr` 390: the header stays 146 px and "P3_Alice olarak giriş yapıldı" is cut to "P3_Alice olar…".
+- [x] `tr` desktop 868: the header wraps to two rows (106 px vs 61 px in EN). "P3_Alice olarak giriş yapıldı" + "Türkçe" + "Çıkış yap" move to a second line under the nav.
+- [x] `tr` 390: the header stays 146 px and "P3_Alice olarak giriş yapıldı" is cut to "P3_Alice olar…".
 - [ ] `tr` 390 story 11: the current-turn row "1. P3_Alice kurucu sen şu an yazıyor" fills the row exactly (status ends at x=348 in a row ending at x=360 with 12 px padding). Any longer username would wrap or clip.
 - [ ] `tr` desktop 1742: in the sidebar, "şu an yazıyor" wraps under the "kurucu" "sen" badges.
 - [ ] `tr` 390: "Parçalarımı düzenle" drops below the "Kimin ne yazdığını göster" checkbox, and "Hikâye başlat" wraps below the "Ana sayfa" heading. Both are acceptable, but the layout differs from EN.
-- [ ] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR).
+- [ ] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR). *(Phase 10: login and signup no longer use them. `/stories/new` remains.)*
 - No horizontal overflow on any TR page measured (scrollWidth = clientWidth).
 
 ## Good, keep

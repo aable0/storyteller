@@ -1,0 +1,276 @@
+<meta charset="utf-8">
+<title>StoryTeller Directions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: intro + controls, then three phone frames of direction B (revised) side by side, stacking on narrow screens. */
+:root {
+  --bg: #eeeceb; --fg: #1d1b1a; --muted: #5f5a55; --line: #d6d2ce; --panel: #ffffff; --bezel: #262422;
+  --chrome: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0b0b; --fg: #e6e1d6; --muted: #a29b92; --line: #2e2b29; --panel: #1d1b1a; --bezel: #000; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0c0b0b; --fg: #e6e1d6; --muted: #a29b92; --line: #2e2b29; --panel: #1d1b1a; --bezel: #000; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--chrome);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.intro { max-width: 74ch; margin: 0 auto 24px; }
+.intro h1 { font-size: 1.5rem; margin: 0 0 6px; text-wrap: balance; }
+.intro p { margin: 0 0 8px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: .88rem; border: 0; background: var(--panel); color: var(--fg); padding: 6px 12px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ctl-label { font-size: .85rem; color: var(--muted); margin-right: 6px; }
+button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+.frames { display: flex; flex-wrap: wrap; gap: 32px 28px; justify-content: center; align-items: flex-start; }
+figure { margin: 0; width: 390px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+figcaption { font-size: .88rem; color: var(--muted); min-height: 2.6em; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.frame { width: 390px; max-width: 100%; height: 844px; border-radius: 44px; border: 10px solid var(--bezel); overflow: hidden; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,.22); }
+.notes { max-width: 74ch; margin: 28px auto 0; font-size: .9rem; color: var(--muted); }
+.notes ul { padding-left: 18px; margin: 6px 0 0; }
+
+/* ============ The app (Night, revised) ============ */
+.app { --ui: "Inter", system-ui, sans-serif; --story: "Newsreader", Georgia, serif;
+  --bg: #141312; --raised: #1d1b1a; --line: #2e2b29; --field: #77706a; --ink: #e6e1d6; --muted: #8e8880;
+  --accent: #c86d51; --on-accent: #141312; --danger: #f08a80; --on-danger: #1a0b09;
+  --a1: #8fb8f2; --a2: #8fd1a8; --a3: #c3a8f0; --a4: #e3c46f;
+  position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 15px; }
+.app[data-accent="sage"] { --accent: #9db58a; }
+.app[data-accent="iris"] { --accent: #a9a2d9; }
+.app * { box-sizing: border-box; }
+.app button { font: inherit; cursor: pointer; }
+.app .scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
+.app .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.app .top { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 46px 20px 0; }
+.app .bar { display: flex; align-items: center; min-height: 44px; gap: 4px; }
+.app .back { background: none; border: 0; color: var(--muted); font-size: .9rem; padding: 10px 8px 10px 0; display: flex; align-items: center; gap: 6px; margin-right: auto; }
+.app .back .n { color: var(--ink); font-variant-numeric: tabular-nums; }
+.app .icon { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); border-radius: 10px; }
+.app .icon[aria-pressed="true"] { color: var(--ink); background: var(--raised); }
+.app .icon .glyph { font-family: var(--story); font-size: 1.05rem; line-height: 1; }
+.app .icon .glyph sup { font-family: var(--ui); font-size: .6em; font-weight: 600; }
+.app .flat { background: none; border: 0; color: var(--ink); font-size: .9rem; padding: 12px 0 12px 8px; }
+.app .turnline { font-size: .9rem; color: var(--accent); font-weight: 500; padding: 2px 0 6px; }
+.app .notice { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); font-size: .88rem; padding: 11px 0; }
+.app .notice span { color: var(--muted); }
+
+.app main { padding: 0 20px 230px; }
+.app h1 { font-family: var(--story); font-weight: 600; font-size: 1.75rem; line-height: 1.2; margin: 24px 0 16px; text-wrap: balance; }
+.app .legend { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .82rem; color: var(--muted); }
+.app .legend li { display: flex; align-items: baseline; gap: 4px; }
+.app .legend b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.app .prose { font-family: var(--story); font-size: 18px; line-height: 1.7; margin: 0; color: var(--ink); }
+.app .prose sup { font-family: var(--ui); font-size: .6em; font-weight: 600; margin-right: 1px; }
+.app .prose .new { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
+.app .prose .edited { font-family: var(--ui); font-size: .7em; color: var(--muted); }
+.app:not([data-authors]) .prose sup, .app:not([data-authors]) .legend, .app:not([data-authors]) .prose .edited { display: none; }
+
+.app .composer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--raised); border-top: 1px solid var(--line); padding: 12px 20px 28px; }
+.app .composer .head { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
+.app .composer .head label { color: var(--ink); }
+.app .composer .head .count { font-variant-numeric: tabular-nums; }
+.app .composer textarea { display: block; width: 100%; resize: none; height: 84px; background: var(--bg); color: var(--ink); border: 1px solid var(--field); border-radius: 10px; padding: 10px 12px; font: 18px/1.5 var(--story); }
+.app .composer textarea::placeholder { color: var(--muted); font-style: italic; }
+.app .composer .row { display: flex; justify-content: flex-end; margin-top: 10px; }
+.app .primary { background: var(--ink); color: var(--bg); border: 0; border-radius: 10px; padding: 0 20px; min-height: 44px; font-weight: 600; font-size: .95rem; }
+.app .secondary { background: none; color: var(--ink); border: 1px solid var(--field); border-radius: 10px; padding: 0 16px; min-height: 44px; font-weight: 500; font-size: .92rem; }
+.app .danger { background: var(--danger); color: var(--on-danger); border: 0; border-radius: 10px; padding: 0 16px; min-height: 44px; font-weight: 600; font-size: .92rem; }
+.app .textbtn { background: none; border: 0; color: var(--muted); font-size: .88rem; min-height: 44px; padding: 0 4px; }
+.app .textbtn.warn { color: var(--danger); }
+
+.app .scrim { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.55); }
+.app .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 96px; z-index: 6; background: var(--raised); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; overflow-y: auto; padding: 6px 20px 32px; }
+.app .grab { width: 36px; height: 4px; border-radius: 4px; background: var(--line); margin: 6px auto 4px; }
+.app .shead { display: flex; justify-content: space-between; align-items: center; }
+.app .shead h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.app .sheet section { border-top: 1px solid var(--line); padding: 16px 0; }
+.app .sheet section:first-of-type { border-top: 0; }
+.app .sheet h3 { margin: 0 0 10px; font-size: .82rem; font-weight: 500; color: var(--muted); }
+.app .sheet .meta { font-size: .88rem; color: var(--muted); padding: 4px 0 14px; }
+.app .req .who { font-size: .9rem; margin-bottom: 8px; }
+.app .req .txt { font-family: var(--story); font-size: 1.02rem; line-height: 1.55; }
+.app .req ins { text-decoration: none; background: color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: 1.5px solid var(--accent); }
+.app .req del { color: var(--muted); }
+.app .req .lbl { font-size: .78rem; color: var(--muted); margin-top: 8px; }
+.app .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.app ol.members { list-style: none; margin: 0; padding: 0; }
+.app ol.members li { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .95rem; }
+.app ol.members .n { width: 16px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .85rem; }
+.app ol.members .tag { color: var(--muted); font-size: .82rem; }
+.app ol.members .now { margin-left: auto; color: var(--accent); font-size: .82rem; }
+.app ol.members .textbtn { margin-left: auto; }
+.app .confirm { margin-top: 4px; padding: 14px; border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line)); border-radius: 12px; font-size: .92rem; }
+.app .rows { display: flex; flex-direction: column; }
+.app .rows button { text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink); min-height: 48px; font-size: .95rem; padding: 0; }
+.app .rows button:first-child { border-top: 0; }
+.app .rows button.warn { color: var(--danger); }
+.app .rows small { display: block; color: var(--muted); font-size: .8rem; margin-top: -2px; padding-bottom: 8px; }
+</style>
+
+<section class="intro">
+  <h1>Night, revised</h1>
+  <p>Direction B with your notes applied: warm charcoal, Newsreader for the story and the writing box, Inter for the interface, flat controls, uniform prose. The three phones are three moments on the same story page.</p>
+  <p>Changed from your notes: the input border is lighter than <code>#2E2B29</code>, so the writing box passes the 3:1 rule for form controls. The turn limit moved into the writing box's label instead of disappearing. Destructive actions use their own red.</p>
+  <div class="controls">
+    <div><span class="ctl-label">Accent</span><span class="seg" role="group" aria-label="Accent colour">
+      <button type="button" data-accent="terracotta" aria-pressed="true"><i class="sw" style="background:#c86d51"></i>Terracotta</button>
+      <button type="button" data-accent="sage" aria-pressed="false"><i class="sw" style="background:#9db58a"></i>Sage</button>
+      <button type="button" data-accent="iris" aria-pressed="false"><i class="sw" style="background:#a9a2d9"></i>Iris</button>
+    </span></div>
+    <div><span class="ctl-label">Interface</span><span class="seg" role="group" aria-label="Interface language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="tr" aria-pressed="false">Türkçe</button>
+    </span></div>
+  </div>
+</section>
+
+<div class="frames">
+  <figure>
+    <figcaption><b>Reading, your turn.</b> Uniform prose. The newest part has a thin accent underline. The writing bar stays at the bottom.</figcaption>
+    <div class="frame"><div class="app" data-phone></div></div>
+  </figure>
+  <figure>
+    <figcaption><b>"Who wrote what" on</b> (the ¹² button, top right): numbers, colours and a flat legend.</figcaption>
+    <div class="frame"><div class="app" data-phone data-authors></div></div>
+  </figure>
+  <figure>
+    <figcaption><b>Story info sheet</b> (host): the edit request with the change marked, turn order, "Edit my parts", host tools, and "End story" confirmation open.</figcaption>
+    <div class="frame"><div class="app" data-phone data-sheet-open></div></div>
+  </figure>
+</div>
+
+<section class="notes">
+  <p>Every button in the phones works: the ¹² toggle, Story info, the edit-request notice and Close.</p>
+  <ul>
+    <li>On a wide screen the Story info sheet would become a side panel that stays open next to the story.</li>
+    <li>The library reader and the book PDF keep their light paper page.</li>
+  </ul>
+</section>
+
+<template id="phone">
+  <div class="scroll">
+    <div class="top">
+      <div class="bar">
+        <button class="back" type="button">‹ <span class="t" data-tr="Ana sayfa">Dashboard</span> <span class="n">(1)</span></button>
+        <button class="icon" type="button" data-authors-toggle aria-label="Show who wrote what" title="Show who wrote what"><span class="glyph" aria-hidden="true">A<sup>12</sup></span></button>
+        <button class="flat t" type="button" data-open data-tr="Hikâye bilgisi">Story info</button>
+      </div>
+      <div class="turnline t" data-tr="Sıra sende · 7. tur">It's your turn · turn 7</div>
+      <button class="notice" type="button" data-open><span class="t" data-tr="1 düzenleme isteği yanıtını bekliyor">1 edit request is waiting for your answer</span> →</button>
+    </div>
+    <main>
+      <h1>Çay Ocağındaki Ejderha</h1>
+      <ul class="legend" data-legend aria-label="Authors"></ul>
+      <p class="prose" data-prose></p>
+    </main>
+  </div>
+  <div class="composer">
+    <div class="head"><label class="t" data-tr="7. turu yaz · en fazla 200 karakter">Write turn 7 · up to 200 characters</label><span class="count">38 / 200</span></div>
+    <textarea aria-label="Write turn 7" data-ph-tr="Hikâyeyi sürdür…" placeholder="Continue the story…">Ejderha sevinçle kuyruğunu salladı ve </textarea>
+    <div class="row"><button class="primary t" type="button" data-tr="Hikâyeye ekle">Add to the story</button></div>
+  </div>
+  <div class="scrim" hidden data-sheet data-close></div>
+  <div class="sheet" hidden data-sheet role="dialog" aria-label="Story info">
+    <div class="grab"></div>
+    <div class="shead"><h2 class="t" data-tr="Hikâye bilgisi">Story info</h2><button class="textbtn t" type="button" data-close data-tr="Kapat">Close</button></div>
+    <div class="meta t" data-tr="Alice başlattı · Her tur: en fazla 200 karakter · Açık">Started by Alice · Each turn: up to 200 characters · Full</div>
+    <section class="req">
+      <h3 class="t" data-tr="Düzenleme istekleri (1)">Edit requests (1)</h3>
+      <div class="who t" data-tr="Bob, 2. tur">Bob, turn 2</div>
+      <div class="txt">Haftalarca <del>kimse</del> <ins>tek bir müşteri bile</ins> gelmedi; ejderha her sabah bardakları tek tek parlattı.</div>
+      <div class="acts"><button class="primary t" type="button" data-tr="Onayla">Approve</button><button class="secondary t" type="button" data-tr="Reddet">Reject</button></div>
+    </section>
+    <section>
+      <h3 class="t" data-tr="Sıra">Turn order</h3>
+      <ol class="members">
+        <li><span class="n">1</span>Alice <span class="tag t" data-tr="kurucu · sen">host · you</span><span class="now t" data-tr="şu an yazıyor">writing now</span></li>
+        <li><span class="n">2</span>Bob <button class="textbtn t" type="button" data-tr="Çıkar">Remove</button></li>
+        <li><span class="n">3</span>Işıl <button class="textbtn t" type="button" data-tr="Çıkar">Remove</button></li>
+        <li><span class="n">4</span>Doğan <button class="textbtn t" type="button" data-tr="Çıkar">Remove</button></li>
+      </ol>
+    </section>
+    <section>
+      <div class="rows">
+        <button type="button"><span class="t" data-tr="Parçalarımı düzenle">Edit my parts</span><small class="t" data-tr="Düzenlemelerin hemen uygulanır.">Your edits apply at once.</small></button>
+        <button type="button"><span class="t" data-tr="Davet bağlantısını kopyala">Copy invite link</span><small class="t" data-tr="Açan herkes sıranın sonuna eklenir.">Anyone who opens it joins at the end of the turn order.</small></button>
+        <button type="button" class="t" data-tr="Bu turu atla">Skip this turn</button>
+        <button type="button" class="warn t" data-tr="Hikâyeyi bitir">End story</button>
+      </div>
+      <div class="confirm">
+        <span class="t" data-tr="Hikâye herkes için bitirilsin mi? Bundan sonra kimse yazamaz ve bu geri alınamaz.">End the story for everyone? Nobody can write in it after this, and it can't be undone.</span>
+        <div class="acts"><button class="danger t" type="button" data-tr="Evet, bitir">Yes, end it</button><button class="secondary t" type="button" data-tr="Vazgeç">Cancel</button></div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script>
+const authors = ['Alice', 'Bob', 'Işıl', 'Doğan'];
+const parts = [
+  [1, 'Bir zamanlar İstanbul’un dar bir sokağında, bir ejderha küçük bir çay ocağı açtı.'],
+  [2, 'Haftalarca kimse gelmedi; ejderha her sabah bardakları tek tek parlattı.'],
+  [3, 'Sonunda bir gün, ıslak pelerinli küçük bir şövalye kapıyı çaldı.', true],
+  [4, 'Şövalye naneli çay istedi, ama ejderhanın dolabında yalnızca ıhlamur vardı.'],
+  [1, 'Ejderha utançtan kızardı ve burnundan minik, pembe bir duman çıktı. Şövalye hiçbir şey fark etmemiş gibi yaptı ve pelerinini kapının yanındaki çiviye astı.'],
+  [2, 'Şövalye gülümsedi: «Ihlamur da olur, yeter ki sıcak olsun.»']
+];
+const tpl = document.getElementById('phone');
+document.querySelectorAll('[data-phone]').forEach(app => {
+  app.append(tpl.content.cloneNode(true));
+  const prose = app.querySelector('[data-prose]');
+  parts.forEach(([n, text, edited], i) => {
+    const s = document.createElement('span');
+    s.dataset.a = n;
+    if (i === parts.length - 1) s.className = 'new';
+    const sup = document.createElement('sup'); sup.textContent = n; sup.setAttribute('aria-hidden', 'true');
+    const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = authors[n - 1] + ': ';
+    s.append(sup, sr, text);
+    prose.append(s);
+    if (edited) { const e = document.createElement('span'); e.className = 'edited t'; e.dataset.tr = ' (düzenlendi)'; e.textContent = ' (edited)'; prose.append(e); }
+    prose.append(' ');
+  });
+  const legend = app.querySelector('[data-legend]');
+  authors.forEach((name, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b style="color:var(--a${i + 1})">${i + 1}</b><span style="color:var(--a${i + 1})">${name}</span>`;
+    legend.append(li);
+  });
+  const paint = () => {
+    const on = app.hasAttribute('data-authors');
+    app.querySelector('[data-authors-toggle]').setAttribute('aria-pressed', String(on));
+    prose.querySelectorAll('[data-a]').forEach(s => s.style.color = on ? `var(--a${s.dataset.a})` : '');
+  };
+  paint();
+  app.querySelector('[data-authors-toggle]').addEventListener('click', () => { app.toggleAttribute('data-authors'); paint(); });
+  const sheet = open => app.querySelectorAll('[data-sheet]').forEach(el => el.hidden = !open);
+  app.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => sheet(true)));
+  app.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => sheet(false)));
+  if (app.hasAttribute('data-sheet-open')) sheet(true);
+});
+const press = (group, btn) => group.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === btn)));
+document.querySelectorAll('[data-accent]').forEach(b => b.addEventListener('click', () => {
+  press(b.parentElement, b);
+  document.querySelectorAll('.app').forEach(a => a.dataset.accent = b.dataset.accent);
+}));
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+  press(b.parentElement, b);
+  const tr = b.dataset.lang === 'tr';
+  document.querySelectorAll('.app .t').forEach(el => {
+    if (el.dataset.en === undefined) el.dataset.en = el.textContent;
+    el.textContent = tr ? el.dataset.tr : el.dataset.en;
+  });
+  document.querySelectorAll('.app [data-ph-tr]').forEach(el => {
+    if (el.dataset.phEn === undefined) el.dataset.phEn = el.placeholder;
+    el.placeholder = tr ? el.dataset.phTr : el.dataset.phEn;
+  });
+  document.querySelectorAll('.app').forEach(a => a.setAttribute('lang', tr ? 'tr' : 'en'));
+}));
+</script>

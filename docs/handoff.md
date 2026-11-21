@@ -4,73 +4,99 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 9: Live updates (SSE) (2026-11-22).
+**Last finished:** Phase 10: UI/UX foundation (design system and app shell) (2026-11-22).
 
-**Next:** Phase 10: UI/UX foundation (design system and app shell). The roadmap changed after Phase 9: two UI phases (10–11) come before Deploy (now 12) and Web Push (now 13). See the last entry in `docs/decisions.md`.
+**Next:** Phase 11: UI/UX: the pages. Rebuild the dashboard, new-story form, story page, library, reader, public page and join page on the Phase 10 system, working through `docs/ui-audit.md`.
 
 The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the README, the README wins.
 
-## What Phase 9 built
+## What Phase 10 built
 
-**Chosen with the user** (recorded in `docs/decisions.md`):
-- **The stream closes while the tab is hidden.** Over HTTP/1.1 a browser allows only ~6 connections per server, so background tabs holding streams could stall the app. The cost: a background tab's title doesn't flip to "✍ Your turn" (Phase 13's push covers that).
+**Chosen with the user** (all in `docs/decisions.md`):
+- **Direction "Night"**, picked from three story-page mockups, then revised from the user's own notes:
+  - warm charcoal `#141312` and off-white `#E6E1D6`;
+  - a **sage** accent `#9DB58A`, chosen over terracotta after comparing them on the same screen;
+  - a separate red for destructive actions;
+  - Newsreader for stories and titles, Inter for the interface;
+  - flat controls (no pills, no boxes around lists);
+  - **dark only**.
+- **Story-page plan for Phase 11** (decisions.md, and the mockup below):
+  - uniform prose;
+  - the newest part with a thin sage underline;
+  - a ¹² icon toggle for "who wrote what";
+  - the writing box pinned to the bottom;
+  - a "Story info" sheet for the turn order, edit requests, Edit my parts and the host tools;
+  - a one-line "N edit requests are waiting →" notice;
+  - the turn limit in the writing box's label.
+- **Tests:** a contrast check in `npm run lint`, plus Vitest with Testing Library.
+- **No "legacy wrapper":** it was planned in case the new theme was light. Since the app stays dark, the old pages are readable as they are.
+
+**The mockup:**
+- In the repo: `docs/mockups/story-page-night.html`. Open it in a browser; it needs internet for the Google Fonts.
+- The user's private artifact: https://claude.ai/artifact/Bbtf6FCQ6LTqDZLtMRXoeU (version 2 is the chosen one).
+- It shows three phone moments: reading on your turn, "who wrote what" on, and the Story info sheet with "End story" confirming.
 
 **Commits:**
-1. **Backend** (`c825207`):
-   - New package `backend/internal/live`:
-     - `Hub` with `Subscribe(userID)`, `Publish(Event, userIDs...)` and `Serve(w, userID)`;
-     - `Event` is only `{storyId, kind}`, so no text can leak;
-     - the 8 kinds: `turn_written`, `turn_skipped`, `member_joined`, `member_removed`, `edit_requested`, `edit_applied`, `edit_rejected`, `story_finished`.
-     - `Serve` writes `retry: 5000` and `: connected` first, then `data: {json}` per event and `: ping` every 25 s. A failed write means the client left: it unsubscribes.
-     - `Serve` **recovers its own panics**, because fasthttp runs it in a separate goroutine outside Fiber's `recover`.
-   - `GET /api/events` (`handlers/events.go`, behind `RequireAuth`).
-   - The handlers publish **after** the action is committed, with `notifyMembers` (all current members, plus the removed user for `member_removed`) or `notifyUsers` (`edit_requested` and `edit_rejected` go to the host and the requester only). Recipients are listed in `docs/api.md`.
-   - Wiring: `routes.NewApp(cfg, hub)`, `handlers.New(cfg, hub)`, and `main.go` makes one `live.NewHub()`.
-   - DB:
-     - new `db.MemberIDs`;
-     - `db.DecideEditRequest` now also returns the requester's ID.
-2. **Client** (`ac6489b`):
-   - `client/src/lib/liveUpdates.svelte.ts`: `liveUpdates()` (called by the `(app)` layout) and `onLiveUpdate(fn)`.
-     - One `EventSource` per visible tab, closed when the tab is hidden.
-     - Listeners are called on every event **and every (re)connection**.
-     - After a permanent failure (e.g. a 401) it retries after 30 s.
-   - `autoRefresh.svelte.ts` refetches on any live update.
-     - If the page is busy (`paused()`), or a refresh is already running, the update is kept (`wanted`) and runs right after.
-     - The 20 s polling and the refresh-on-return are unchanged.
-   - No new UI strings or error codes.
-3. **Disconnect test** (`d7fd129`): `TestEventStream` checks that a closed connection is dropped from the hub (see Tests).
-4. **Code review fixes** (chosen by the user):
-   - the story page's `refresh()` now resets `refreshing` in a `finally`. Before, one failed `invalidateAll()` would have stopped polling **and** live updates on that page until a reload;
-   - **the story page starts fresh for another story.** SvelteKit reuses the page between `/stories/A` and `/stories/B`, and an open "Yes, end it", "Remove Bob?", skip confirmation or edit box carried over to the next story. Reproduced in Chrome before the fix (story 11 → 12 via an in-page link), and gone after it, both ways (link and Back). Fix: `{#key story.id}` around the page body, plus an `$effect.pre` that resets the page's own state.
+1. `39e6b0d` **Audit:** `docs/ui-audit.md`, with 74 problems per page (tagged visual/ux/a11y/tr, with measurements), the top 10, "Good, keep" and "Not covered". Phase 10 ticked 10 items and annotated 5 partly-fixed ones.
+2. `bc79aea` **Direction**, recorded in decisions.md.
+3. `5db3239` **Tokens and fonts:**
+   - `client/tokens.js` holds the colours and the 8 author colours. `tailwind.config.ts` adds the colour classes, `text-meta/control/story/title`, `rounded-control/sheet` and `shadow-float`.
+   - `scripts/check-contrast.js` checks 62 pairs in `npm run lint`. A mutation test proved it fails.
+   - The `@fontsource-variable` Inter and Newsreader replace `font-sans`/`font-serif`, so the old pages got them too.
+   - `app.css` base: `color-scheme: dark` and one `:focus-visible` sage outline.
+   - `authorColours.ts` now uses `text-author-N` for the dark palette.
+4. `a8140b0` **Components** in `client/src/components/ui/`:
+   - Button, TextField, TextArea, Select (on `Field`), InlineConfirm, Notice, Badge, Panel, EmptyState and Loading, with shared class lists in `styles.ts`;
+   - Vitest with Testing Library (`npm test`), in jsdom.
+5. `8053a57` **App shell:**
+   - a one-row header (45 px on phones, down from 146);
+   - `AccountMenu.svelte`, holding "Signed in as", the language and Log out;
+   - a skip link;
+   - the stale `Notice`;
+   - a new error page with a heading and its own 404 text.
+6. `35b0e48` **Login and signup:**
+   - the app name, a tagline and an invite note (when `redirectTo` is `/join/…`);
+   - `novalidate` with their own checks (`lib/authForms.ts`: the server's rules and error codes, plus the client-only `field_required`), with errors under each field and focus on the first problem;
+   - a wrong password clears the password field;
+   - the form doesn't jump.
+7. `ee4b363` **Rules:** `docs/ui-guide.md` (tokens, type, which component when, behaviour rules, the checklist before a page is done). CLAUDE.md points to it.
+8. This handoff, plus the mockup copy and the audit ticks.
 
-**Tests:**
-- `internal/live/hub_test.go` (no DB): routing per user, dedup, unsubscribe, a full buffer never blocks, the exact SSE lines, heartbeats, and a closed client noticed with and without events.
-- **A closed tab is unsubscribed through fasthttp too:** `TestEventStream` closes its connection and waits (up to 2 s) for `hub.Streams(user)` to drop to 0. A mutation check (removing the unsubscribe) made it fail, so it really guards this. This matters because every tab hide closes a stream.
-- `internal/handlers/events_test.go`:
-  - every action's recipients, and that failed actions send nothing;
-  - `TestEventStream`: a **real listener** (`app.Listener` on `127.0.0.1:0`) checking the headers, CORS, and the exact `data:` line in a blind story.
-  - **Never** request an authenticated `/api/events` through `send`/`app.Test`: it waits forever for the stream to end.
-- `TestMemberIDs`, and the requester ID in the DB edit tests.
+**Tests:** `npm test` runs 27 tests:
+- `InlineConfirm.test.ts`: focus in and out, Cancel before Yes, Escape, busy, errors. Removing the focus return made 2 of them fail.
+- `Button`, `Notice` and `TextField` tests.
+- `lib/authForms.test.ts`: the server's username, email and password rules, including Turkish passwords counted in characters and limited to 72 bytes.
+- Backend tests are unchanged and pass.
 
-**Verified in Chrome** (as `P3_Alice`, with Bob acting through `curl`):
-- story 11: Bob's edit request appeared within milliseconds, and Alice's half-typed turn stayed;
-- dashboard: Alice's own turn sent from curl removed the badge, the nav count and the "(1)" in the title at once;
-- hidden → stream closed, visible → reopened + refresh. This was **simulated** (overriding `document.visibilityState`), because the test tabs were in separate windows and never became hidden.
-- backend stopped: the stale note appeared. Restarted: the browser reconnected by itself (5 s retry), and the reconnection triggered a refresh.
-
-**Not clicked through in the browser:** a removed member's page turning into "not found" live (it's covered by the Go tests), and two real browser sessions side by side.
+**Checked in Chrome:**
+- The header at 390 px in EN and TR, including with a two-digit count: no overflow.
+- The account menu with the keyboard: Enter opens it, Tab moves inside it, Escape closes it and returns focus.
+- The skip link.
+- `/nope`.
+- Login: empty, wrong password, invite note, and logging back in.
+- Signup at 390 px in TR: all four client errors, and the server's "username taken" under its field (no account was created).
+- The stale notice: shown with the backend stopped, gone on its own after a restart.
+- The fonts' latin-ext files load for Turkish.
+- The old story page and reader stay readable inside the new shell.
 
 ## Open items / manual steps
 
-- **The backend was restarted by Claude** and runs in the background with Phase 9 code. If `go run ./cmd/main.go` says "address already in use", stop the old one first:
+- **`/code-review` hasn't been run for Phase 10.** Suggest it first, before starting Phase 11 work.
+- **The backend was restarted by Claude** (for the stale-notice check) and runs in the background. If `go run ./cmd/main.go` says "address already in use", stop the old one first:
   ```sh
   kill $(ss -ltnpH 'sport = :3000' | grep -o 'pid=[0-9]*' | cut -d= -f2)
   ```
-- **Test data in the dev DB:**
-  - users `P3_Alice`, `P3_Bob`, `P3_Cem` (password `password123`), and stories 1–12;
-  - story 5 is finished and shared (token `4MwVcInqusBmjeL9V_qHSQ`), handy for the reader and PDF;
-  - story 11 is active. Phase 9 added turns 14–16 there, so it's **Alice's turn 17**. Bob has two pending edit requests: turn 4 (old) and turn 14 (new).
-- **Cleanup** (unchanged):
+- **New npm packages:**
+  - fonts: `@fontsource-variable/inter` and `/newsreader`;
+  - dev only: `vitest`, `@testing-library/svelte`, `@testing-library/jest-dom` 6.10 (8.0 was 3 days old), `@testing-library/user-event` and `jsdom` 26.
+
+  They're installed here; another checkout needs `npm install`.
+- **Test data in the dev DB** is unchanged from Phase 9:
+  - users `P3_Alice`, `P3_Bob` and `P3_Cem` (password `password123`), and stories 1–12;
+  - story 5 is finished and shared (token `4MwVcInqusBmjeL9V_qHSQ`);
+  - story 11 is active, on Alice's turn 17, with Bob's two pending edit requests.
+
+  Cleanup:
   ```sh
   docker compose exec db psql -U storyteller -c "
     WITH t AS (SELECT id FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester'))
@@ -80,103 +106,120 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
        OR id IN (SELECT story_id FROM story_blocks WHERE user_id IN (SELECT id FROM t));
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
-- **Browser:** Chrome is logged in as `P3_Alice`, interface in English. Acting as another user is easiest with `curl` and a cookie jar: `curl -c bob.jar -H 'Content-Type: application/json' -d '{"username":"P3_Bob","password":"password123"}' localhost:3000/api/login`, then `-b bob.jar` on each call. Keep the jars in the scratchpad, not the repo.
-- **`/code-review` for Phase 9 was run.** The user chose to fix two findings (see commit 4 above). It also listed "a stream outlives its login" and "returning to a tab fetches twice", which are already under known limits, and one more that was left alone (below).
-- **From Phase 8, still open:** an actual PDF download hasn't been clicked through in Chrome (it saves a file to Downloads). Click "Download PDF" on `/library/5` once to see the file in a real viewer.
+- **Browser:** Chrome is logged in as `P3_Alice`, interface in English (`localStorage.PARAGLIDE_LOCALE = 'en'`).
+- **From Phase 8, still open:** an actual PDF download hasn't been clicked through in Chrome.
 
 ## Code review findings in older code (not fixed, waiting for the user)
 
-The user chose to leave these; ask before fixing them.
-- **From the Phase 9 review:** **The PDF drop cap can be only punctuation** (`internal/pdf/layout.go`, `splitDropCap`). A story starting with "— Hello" gets a large "—" as the cap, and "Hello" starts in body size. The web reader's `::first-letter` would include the next letter. Possible fix: no drop cap when the first word is only punctuation.
-
-From the Phase 8 `/code-review`, in Phase 5/7 code:
-- **A pending edit request can't be withdrawn** (`db/edits.go`, `handlers/edits.go`). Typing the original text back gives `edit_unchanged`, and the old proposal stays pending. Possible fix: that case deletes the pending request (a design decision).
-- **"Edit requests (0)"** (`EditRequests.svelte`): after a failed approve/reject whose request is gone after the refresh, the heading shows with an empty list.
+The user chose to leave these; ask before fixing them. Phase 11 touches some of this code, which may be the moment.
+- **The PDF drop cap can be only punctuation** (`internal/pdf/layout.go`, `splitDropCap`).
+- **A pending edit request can't be withdrawn** (`db/edits.go`, `handlers/edits.go`).
+- **"Edit requests (0)"** (`EditRequests.svelte`): shown after a failed approve/reject whose request is gone.
 - **Switching the edit box to another part drops its text** (`EditParts.svelte`, `open()`).
 
-## Known limits (not fixed)
+## Notes for Phase 11 (the pages)
 
-- **Live updates:**
-  - **A stream outlives its login.** The login is checked when the stream opens. A logout in another tab, or the 30-day JWT expiring, doesn't close it until the tab hides, reloads or leaves the app. It only carries `{storyId, kind}`, and every refetch checks the login.
-  - **Extra refetches:** the tab that did an action also gets its own event, so it refetches once more after its own refresh. Coming back to a tab refreshes twice (visibility + the reconnection). A refetch is two small requests.
-  - **The tab title doesn't change in a hidden tab** (the user's choice, see above).
-  - **Single server only:** the hub is in memory.
-- **The PDF date is UTC.** For readers in Turkey (UTC+3), a story finished between 00:00 and 03:00 local time shows the previous day in the PDF.
-- **The PDF drops anything outside Latin, Greek and Cyrillic** (emoji, CJK, Arabic, Hebrew…).
-- **Removing a member renumbers and recolours** the authors listed after them.
-- **The skip guards the turn number, not the person** (from Phase 5/7). A stale "Skip Bob's turn?" in a second tab after a removal skips the next member.
-- **Re-sending the same pending edit text makes a new request ID** (from Phase 7). It's harmless.
+**Start from:**
+- `docs/ui-guide.md`, the rules;
+- `docs/ui-audit.md`, the problems, one checkbox each;
+- the mockup above;
+- the 2026-11-22 "Night" entry in `docs/decisions.md`.
 
-## Notes for Phase 10 (UI/UX foundation)
+The roadmap asks for every page at 390 px and on desktop, in both languages, with the keyboard.
 
-- **Chosen with the user before the phase:**
-  - visuals **and** UX (layouts and flows may change);
-  - **mockups first:** 2–3 contrasting directions of the story page on a phone, then the user picks;
-  - light/dark is decided from the mockups;
-  - two phases: Phase 10 = audit, direction, tokens, fonts, `src/components/ui/`, app shell, login/signup; Phase 11 = every other page.
-- **Tools:** the `frontend-design` skill (design direction guidance) is available; load it when starting the direction work. Mockups can be static HTML pages (a file in the scratchpad opened in Chrome, or a published artifact) so nothing in `client/` changes before the direction is picked.
-- **Audit tips:**
-  - Phone width on this machine: `resize_window` does nothing. Inject a fixed 390 px same-origin `<iframe>` of the page instead.
-  - Turkish strings are often longer; check both languages (the language menu in the header).
-  - Pages worth seeing in each state: dashboard (with and without stories), story 11 (host view, your turn, pending edit requests, "Edit my parts", colours on), story 12 (blind), `/library/5` and its public page `/read/4MwVcInqusBmjeL9V_qHSQ`, `/stories/new`, login, signup, an unknown story (error).
-- **Constraints to keep:**
-  - **Tailwind 3 drops class names built at runtime**: write full class names (see `authorColours.ts`). Tokens belong in `tailwind.config.ts`.
-  - **The author colours** (`authorColours.ts`) were contrast-checked against `gray-950`, `blue-950` and the reader's `amber-50` (ratios in `decisions.md`). New backgrounds mean re-checking, and colour must stay not the only cue (the numbers).
-  - **The book PDF matches the reader** (Phase 8 rule). If the reader's look changes in Phase 11, `internal/pdf` follows, or `decisions.md` says why not.
-  - **Every UI string** goes in `en.json` and `tr.json`; `npm run lint` checks the keys match.
-  - **Story page behaviour** must survive the rebuild (Phase 11): the `TurnDraft` in the page, `bind:busy` on each action component (it pauses `autoRefresh`), `{#key story.id}` around the body, the inline two-step confirmations (no `confirm()`), and the `stale` note from the load functions.
-  - **No SSR** (`ssr = false`), so fonts and CSS load in the browser; self-hosted fonts go in `client/static/` or are imported through Vite.
-- **Phase 11** will need the same audit list, so keep it in the repo (e.g. `docs/ui-audit.md`).
+**Use the components; don't copy classes.** If a page needs something new (a checkbox, a radio group, a sheet/dialog for "Story info", a toggle button), add it to `ui/`, with a test if it has behaviour, and a row in the guide.
+
+**The story page** (the most important screen, mostly used on phones):
+- **Writing box:** rebuild `TurnTextField` on `TextArea serif` with `counter` and `counterOver`. The many-sentences hint is `hint` with `hintTone="warning"`. Its error stays the `error` prop.
+- **The single-word limit** uses an `<input>` today. Use `TextField`, or add a serif option to it.
+- **Confirmations:** replace the three hand-built ones with `InlineConfirm`:
+  - **SkipTurn** must keep its "only while it's still the same turn" guard. Use a function binding: `bind:open={() => confirmingTurn === turn, (v) => (confirmingTurn = v ? turn : null)}`.
+  - **Members' remove** puts the rejoin/block radios in `children` and resets `block` in `onopen`.
+  - **InlineConfirm doesn't close itself after `onconfirm`.** The page sets `open = false` (as SkipTurn and end-story do today on success and on some failures).
+- **Must survive** (from Phase 9):
+  - the `TurnDraft` living in the page;
+  - `bind:busy` on every action component (it pauses `autoRefresh`);
+  - `{#key story.id}` around the body;
+  - the `stale` note from the load functions;
+  - live updates.
+- **"Story info" sheet:**
+  - it needs focus management, like InlineConfirm: focus in on open, back to the button on close, Escape;
+  - it becomes a side panel on wide screens.
+  - Consider a native `<dialog>` with `showModal()` for the phone sheet, but test it with the `autoRefresh` pause.
+- **Contrast check:** remove the two "until Phase 11" author backgrounds (`gray-950` and `blue-950`) from `scripts/check-contrast.js` once the old story page is gone, and add any new background the author colours appear on.
+- **The newest-part marker** becomes the sage underline (decisions.md), replacing the `bg-blue-950` highlight in `StoryText`.
+
+**The reader and the PDF:**
+- The reader now renders in Newsreader (through `font-serif`), but the book PDF still uses Noto Serif. The Phase 8 rule says the PDF matches the reader.
+- Either embed Newsreader in the PDF (OFL; gopdf needs static TTFs, e.g. Regular and SemiBold from the Newsreader release, plus coverage checks for Greek/Cyrillic, which Newsreader lacks), or record in decisions.md why Noto Serif stays.
+
+**Clean-up at the end of Phase 11:**
+- delete the legacy `.btn`, `.btn-blue`, `.btn-secondary` and `.badge` in `app.css`, and `FormElement.svelte` (still used by `/stories/new`);
+- `grep -rn 'gray-\|blue-\|text-white\|bg-black' client/src` should then find nothing but the reader's paper palette.
+
+**Pitfalls found this phase:**
+- **Two classes for the same CSS property** (e.g. `text-base` and `text-story`, `py-2` and `py-2.5`) are decided by Tailwind's CSS order, not the class order. `ui/styles.ts` builds each list so every property is set once.
+- **`prettier-plugin-tailwindcss` re-sorts classes** once they exist as tokens. Run `npm run format` (or prettier on the files) before `npm run lint`.
+- **Don't rewrite `messages/*.json` with `JSON.stringify`:** it reformats the plural entries (70 changed lines). Insert new keys as text before the final `}`.
+- **Testing components:**
+  - pass text snippets with `text()` from `ui/test-helpers.ts`;
+  - change a bindable prop from outside with `rerender({ open: false })`;
+  - focus changes after `tick()`, so use `waitFor`.
+- **Muted text never goes on `bg-hover`** (4.4:1). The contrast script leaves that pair out on purpose.
+- **Claude in Chrome** withholds a script's output when it contains anything that looks like an email address or cookie data. Return counts and ids, or take a screenshot.
+- **Switching the language in tests:** set `localStorage.PARAGLIDE_LOCALE` and reload, then set it back to `'en'` at the end.
+- **Phone width:** `resize_window` does nothing here. Inject a fixed 390 px same-origin `<iframe>`; a 2 px border on it eats into the width, so make it 394 px wide.
 
 ## Notes for Phase 12 (Deploy)
 
-- **SSE through the proxy** (the README's Phase 12 item):
-  - **No response buffering.** The API already sends `X-Accel-Buffering: no` (nginx honours it). Caddy's `reverse_proxy` flushes `text/event-stream` at once by default.
-  - **No compression on `/api/events`.** A gzip layer may hold back small events.
-  - **Long-lived connections:** the proxy's read/idle timeout must be longer than the **25 s heartbeat** (nginx's `proxy_read_timeout` defaults to 60 s, which is fine).
-  - **Don't add `ReadTimeout`/`WriteTimeout`/`IdleTimeout`** to `fiber.New` (`routes.go` says why).
-  - **HTTP/2** (any HTTPS proxy) lifts the ~6-connections-per-host limit. Not needed now that hidden tabs close their stream, but it's what would make background-tab streams possible.
-  - **One backend instance:** the hub is in memory. Two instances would need `LISTEN/NOTIFY` (see `decisions.md`).
-  - **After deploying,** open a story in two browsers and check that a turn shows up in the other within a second. In devtools, `/api/events` should show `data:` lines arriving one by one.
-- **Static adapter (SPA fallback):** with `adapter-static`, every route (`/stories/7`, `/library/5`, and especially the public `/read/<token>`, which people open cold from a chat message) must fall back to `index.html` (the `fallback` option).
-- **Links use the client's origin:** invite and share links are built from `page.url.origin`.
-- **Cookie:** it's `SameSite=Strict`, so the client and API must share a registrable domain.
-  - The **PDF link** depends on this too: it's a plain top-level link to the API.
-  - So does `EventSource` (`withCredentials: true`).
-  - If the API ends up on the **same origin** (e.g. `/api` behind one proxy), check that SvelteKit's router doesn't intercept the PDF link (add `data-sveltekit-reload` or `rel="external"` if it does).
-- **The PDF fonts are embedded** (`go:embed`), so the Docker image needs no font packages.
-- **CI:**
-  - `TestWrite`'s text check skips without `pdftotext`. Install `poppler-utils` in the CI image to run it.
-  - Other candidates: `go vet`, `go test` with a Postgres service (`TEST_DATABASE_URL`), `npm run check`, `npm run lint`.
-  - `TestEventStream` opens a local TCP port (`127.0.0.1:0`), which works on GitHub's runners.
-- **Polling load:** about 2 small requests every 20 s per visible dashboard or story tab, plus one open stream per visible tab.
-- **Phone width on this machine:** `resize_window` does nothing here. Inject a fixed 390 px same-origin `<iframe>` of the page instead.
-- **Killing the backend from a script:** `pgrep -f`/`pkill -f` can kill the calling shell. Kill by port (the command above).
-- **Restart after backend edits:** a running backend picks up neither code changes nor new migrations.
+Unchanged from Phase 9 (SSE through the proxy, the static adapter's SPA fallback, links from the client's origin, the `SameSite=Strict` cookie, the embedded PDF fonts, CI, the polling load, killing the backend by port), plus:
+- **CI also runs `npm test`** (the README's Phase 12 item now says so).
+- **Font weight:** Inter and Newsreader's `opsz` files come to about 430 KB for latin plus latin-ext. They're cached after the first visit, and only the ranges a page uses are fetched. The `wght` (no optical size) files are smaller, if first-load size matters.
+- **`npm audit`** lists advisories in dev tools (`@sveltejs/kit`, `esbuild`, `cookie`, and `@vitest/mocker` from the test runner). They only run on the dev machine, but updating dependencies before deploying is worth a look.
+- **SSE details** (from Phase 9):
+  - no response buffering (the API sends `X-Accel-Buffering: no`);
+  - no compression on `/api/events`;
+  - proxy timeouts longer than the 25 s heartbeat;
+  - no `ReadTimeout`/`WriteTimeout`/`IdleTimeout` in `fiber.New`;
+  - one backend instance, since the hub is in memory.
+
+  After deploying, check that a turn shows in another browser within a second.
+- **`adapter-static` needs `fallback`,** especially for `/read/<token>`, which people open cold from a chat message.
+- **The cookie and the PDF link:** the cookie is `SameSite=Strict`, so the client and API must share a registrable domain. The PDF link and `EventSource` both depend on that. On the same origin, check that SvelteKit's router doesn't intercept the PDF link.
 
 ## Notes for Phase 13 (Web Push)
 
 - Notifications for edits must contain no text, in the user's language.
-- The places that publish live events (`notifyMembers` / `notifyUsers` in the handlers) are where most push notifications will be triggered too. The recipients differ, though: "your turn" goes to the next player only, and "turn completed" to the others.
+- `notifyMembers` / `notifyUsers` in the handlers are where most pushes will be triggered. "Your turn" goes to the next player only, and "turn completed" to the others.
+- The PWA icons and manifest colours should come from `client/tokens.js` (canvas `#141312`, accent `#9DB58A`).
+
+## Known limits (not fixed)
+
+- **Live updates:**
+  - a stream outlives its login until the tab hides or reloads;
+  - there are extra refetches;
+  - a hidden tab's title doesn't change;
+  - single server only.
+- **The PDF date is UTC.**
+- **The PDF drops anything outside Latin, Greek and Cyrillic.**
+- **Removing a member renumbers and recolours** the authors after them.
+- **The skip guards the turn number, not the person.**
+- **Re-sending the same pending edit text makes a new request ID.**
 
 ## Unchanged from before
 
-- **Tests:**
-  - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`).
-  - DB tests never delete rows (`dropMember` in `stories_test.go` deletes one membership row to make a gap, on its own test story).
-  - **Handler test helpers:**
-    - `newTestApp`, and `newLiveApp` (also returns the hub);
-    - `newPlayer`, `createStory`, `writeTurn`, `decodeStory`;
-    - `wantText` (in `blind_test.go`);
-    - in `edits_test.go`: `editPart`, `decide`, `getStory`, `decodeEdits`, `onlyRequest`, `requestOnTurn`;
-    - in `pdf_test.go`: `get`, `wantPDF`, `wantDownloadError`, `endStory`;
-    - in `events_test.go`: `listen` (subscribes players to the hub), then `want(what, event, players...)` / `none(what)`.
-  - **DB test helpers:**
-    - `write`, `skip`, `remove`, `join`, `positions`, `currentTurn`, `newBlindStory`, `visible`;
-    - in `edits_test.go`: `load`, `part`, `request`, `edit`, `requestStatus`.
-  - `db.CreateStory` needs `Visibility` set (the CHECK rejects `""`); the handler fills in the default.
-- **Every new string** goes in both locale files. Every new API error code goes in four places (constant in `handler.go`, `docs/api.md`, `errors.ts`, en+tr). Phase 9 added neither.
-- **Tailwind classes must appear in full in the source** (see `authorColours.ts`); building names like `text-${hue}-300` at runtime silently produces no CSS.
+- Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`). DB tests never delete rows.
+- **Handler test helpers:**
+  - `newTestApp`, `newLiveApp`;
+  - `newPlayer`, `createStory`, `writeTurn`, `decodeStory`, `wantText`;
+  - the edit helpers in `edits_test.go`;
+  - `get`/`wantPDF`/`endStory` in `pdf_test.go`;
+  - `listen`/`want`/`none` in `events_test.go`.
+- **Never request an authenticated `/api/events`** through `send` or `app.Test`.
+- **`db.CreateStory` needs `Visibility` set.**
+- **Every new string** goes in both locale files.
+- **Every new API error code** goes in four places: the constant in `handler.go`, `docs/api.md`, `errors.ts`, and en+tr. Client-only codes (`passwords_dont_match`, `turn_moved`, `field_required`) only go in `errors.ts` and the locale files.
+- **Tailwind class names appear in full** in the source.
 - **`db.DB` is a package global.** Fiber v2 is kept on purpose.
 - **npm 11** blocks esbuild's postinstall, which is harmless.
-- **The password manager** is disabled. If buttons seem dead right after signup, it's been re-enabled.
+- **The password manager is disabled.** If buttons seem dead right after signup, it's been re-enabled.
