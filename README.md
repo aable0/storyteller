@@ -62,7 +62,7 @@ Each phase should end with something that works and can be tried out. Tests are 
   - [x] Add a logout button.
 - [x] Tests: backend handler tests for register, login, logout, me and the middleware.
 
-### Phase 2: i18n and app shell 🌍
+### Phase 2: i18n and app shell 🌍 ✅
 - [x] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
 - [x] Move all existing UI text into translation files.
 - [x] Add a language switcher that remembers your choice.
@@ -161,7 +161,9 @@ These decisions weren't discussed explicitly and were filled in with simple defa
    npm install
    npm run dev
    ```
-   Open http://localhost:5173. You'll be sent to the login page; use **Sign up** to create an account.
+   Open http://localhost:5173. You'll be sent to the login page; use **Sign up** to create an account. The interface follows your browser's language (English or Turkish); switch it with the language menu.
+
+   The first `npm run dev` or `npm run check` needs internet access: Paraglide (i18n) downloads its inlang plugins once and caches them in `client/project.inlang/cache/`.
 
 ### Tests and checks
 
@@ -173,8 +175,8 @@ go build ./... && go vet ./... && go test ./...
 TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller_test?sslmode=disable' go test ./...
 
 # Client (from client/)
-npm run check
-npm run lint
+npm run check   # also compiles the translations
+npm run lint    # also checks that en.json and tr.json have the same keys
 ```
 
 Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
