@@ -5,17 +5,22 @@
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import {
+		BLIND_WINDOW_MAX,
+		BLIND_WINDOW_MIN,
 		LIMIT_CHARS_MAX,
 		LIMIT_CHARS_MIN,
 		TITLE_MAX,
 		type LimitType,
-		type Story
+		type Story,
+		type Visibility
 	} from '$lib/stories';
 	import { pageTitle } from '$lib/title';
 
 	let title = $state('');
 	let limitType = $state<LimitType>('sentence');
 	let limitChars = $state(280);
+	let visibility = $state<Visibility>('full');
+	let blindWindow = $state(3);
 	let errorCode = $state('');
 	let submitting = $state(false);
 
@@ -25,15 +30,26 @@
 		{ value: 'sentence', label: m.story_limit_sentence },
 		{ value: 'chars', label: m.story_new_limit_chars_option }
 	];
+	const visibilityOptions: { value: Visibility; label: () => string }[] = [
+		{ value: 'full', label: m.story_new_visibility_full },
+		{ value: 'blind', label: m.story_new_visibility_blind }
+	];
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		errorCode = '';
 		submitting = true;
+		// limitChars is only allowed with "chars", and blindWindow only
+		// with "blind".
 		const result = await api<{ story: Story }>('/api/stories', {
 			method: 'POST',
-			// limitChars is only allowed with "chars".
-			body: limitType === 'chars' ? { title, limitType, limitChars } : { title, limitType }
+			body: {
+				title,
+				limitType,
+				...(limitType === 'chars' && { limitChars }),
+				visibility,
+				...(visibility === 'blind' && { blindWindow })
+			}
 		});
 		submitting = false;
 
@@ -82,6 +98,34 @@
 				min={LIMIT_CHARS_MIN}
 				max={LIMIT_CHARS_MAX}
 				bind:value={limitChars}
+				class="mt-2 block w-32 rounded-md border-0 px-1.5 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300"
+			/>
+		{/if}
+	</fieldset>
+
+	<fieldset>
+		<legend class="text-sm font-medium leading-6">{m.story_new_visibility_legend()}</legend>
+		<p class="text-sm text-gray-400">{m.story_new_visibility_fixed()}</p>
+		<div class="mt-2 space-y-2">
+			{#each visibilityOptions as option (option.value)}
+				<label class="flex items-center gap-2">
+					<input type="radio" name="visibility" value={option.value} bind:group={visibility} />
+					{option.label()}
+				</label>
+			{/each}
+		</div>
+		{#if visibility === 'blind'}
+			<p class="mt-2 text-sm text-gray-400">{m.story_new_blind_hint()}</p>
+			<label for="blindWindow" class="mt-4 block text-sm font-medium leading-6">
+				{m.story_new_blind_label({ min: BLIND_WINDOW_MIN, max: BLIND_WINDOW_MAX })}
+			</label>
+			<input
+				id="blindWindow"
+				type="number"
+				required
+				min={BLIND_WINDOW_MIN}
+				max={BLIND_WINDOW_MAX}
+				bind:value={blindWindow}
 				class="mt-2 block w-32 rounded-md border-0 px-1.5 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300"
 			/>
 		{/if}

@@ -22,6 +22,8 @@
 		turn ? story?.members.find((member) => member.id === turn.userId) : undefined
 	);
 	const myTurn = $derived(turn !== null && turn.userId === session.user?.id);
+	// Blind mode only hides anything while the story is being written.
+	const blindActive = $derived(story?.visibility === 'blind' && story.status === 'active');
 
 	// Only the host gets the token, and joining is only possible while
 	// the story is active.
@@ -105,6 +107,9 @@
 					{m.story_hosted_by({ username: story.host.username })} · {m.story_limit({
 						limit: limitLabel(story)
 					})}
+					{#if story.visibility === 'blind' && story.blindWindow}
+						· {m.story_visibility_blind({ count: story.blindWindow })}
+					{/if}
 				</p>
 			</header>
 
@@ -127,7 +132,16 @@
 				</p>
 			{/if}
 
+			{#if blindActive}
+				<p class="text-sm text-gray-400">🙈 {m.story_blind_note()}</p>
+			{/if}
+
 			<section class="rounded-lg bg-gray-950 p-5 ring-1 ring-gray-800">
+				{#if story.hiddenCount > 0}
+					<p class="mb-3 text-sm italic text-gray-500">
+						… {m.story_blind_hidden_count({ count: story.hiddenCount })}
+					</p>
+				{/if}
 				{#if story.contributions.length === 0}
 					<p class="italic text-gray-400">{m.story_empty()}</p>
 				{:else}

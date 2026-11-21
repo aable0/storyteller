@@ -14,11 +14,12 @@ It's built for a private group of friends, not as a public platform. Problems th
 - **Stories:**
   - Any user can create a story and becomes its host.
   - The host sets the **contribution limit** for that story: one word, one sentence, or up to *N* characters.
+  - The host also picks the **visibility mode**, which can't be changed later: **full** (everyone sees the whole story) or **blind** (while the story is being written, everyone, the host included, sees only the last *N* parts, 1–10; the whole story is revealed when it ends).
   - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
   - The host can **remove** a member (anyone but themselves). The member's past turns stay in the story under their name. The host chooses whether they may rejoin with the invite link or are blocked from it.
 - **Turns:**
   - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
-  - Every member can read the whole story so far at any time.
+  - Every member can read the story so far at any time: all of it, or in a blind story only the last *N* parts.
 - **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
 - **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you.
 - **Library:** finished stories can be reread by their members and shared through a public read-only link.
@@ -120,14 +121,14 @@ The heart of the app, built as one complete slice from database to UI.
   - a removed member getting 404s;
   - turn order after removals and rejoins.
 
-### Phase 6: Blind mode 🙈
-- [ ] **Visibility mode:** chosen when the story is created and locked afterwards. It is either `full` (everyone sees everything, as now) or `blind` with a number *N* from 1 to 10.
-- [ ] **Blind stories:** while active, every member, the host included, sees only the last *N* written contributions (skips don't count). The full story unlocks once it's finished (library and share link).
-- [ ] **Server-side:** the API never sends hidden text (see the note above).
-- [ ] **UI:**
+### Phase 6: Blind mode 🙈 ✅
+- [x] **Visibility mode:** chosen when the story is created and locked afterwards. It is either `full` (everyone sees everything, as now) or `blind` with a number *N* from 1 to 10.
+- [x] **Blind stories:** while active, every member, the host included, sees only the last *N* written contributions (skips don't count). The full story unlocks once it's finished (library and share link).
+- [x] **Server-side:** the API never sends hidden text (see the note above).
+- [x] **UI:**
   - the mode on the create form;
   - the story page shows the mode and says that earlier text is hidden until the end.
-- [ ] **Tests:** the window of visible contributions (including skips), and that hidden text never leaves the API.
+- [x] **Tests:** the window of visible contributions (including skips), and that hidden text never leaves the API.
 
 ### Phase 7: Contribution edits ✏️
 - [ ] **No deleting.** Every edit locks once the story is finished.

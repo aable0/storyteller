@@ -4,6 +4,7 @@ import { m } from '$lib/paraglide/messages';
 
 export type LimitType = 'word' | 'sentence' | 'chars';
 export type StoryStatus = 'active' | 'finished';
+export type Visibility = 'full' | 'blind';
 
 export interface UserRef {
 	id: number;
@@ -45,6 +46,14 @@ export interface Story {
 	limitType: LimitType;
 	/** Only set when `limitType` is `chars`. */
 	limitChars: number | null;
+	visibility: Visibility;
+	/** Only set when `visibility` is `blind`: how many written parts members see. */
+	blindWindow: number | null;
+	/**
+	 * How many written parts blind mode hides (the server never sends
+	 * their text). 0 for full stories and finished ones.
+	 */
+	hiddenCount: number;
 	host: UserRef;
 	createdAt: string;
 	finishedAt: string | null;
@@ -76,6 +85,8 @@ export interface PublicStory {
 export const LIMIT_CHARS_MIN = 10;
 export const LIMIT_CHARS_MAX = 2000;
 export const TITLE_MAX = 100;
+export const BLIND_WINDOW_MIN = 1;
+export const BLIND_WINDOW_MAX = 10;
 const WORD_MAX = 50;
 const SENTENCE_MAX = 300;
 
