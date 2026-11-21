@@ -41,7 +41,9 @@
 	const hasMessage = $derived(error !== '' || hint !== '');
 </script>
 
-<div class="space-y-1.5">
+<!-- A flex column with gap, not space-y: a label kept for screen readers
+     only (sr-only, absolutely positioned) then takes no space above the control. -->
+<div class="flex flex-col gap-1.5">
 	<label for={id} class={labelHidden ? 'sr-only' : 'block text-control font-medium text-ink'}>
 		{label}
 	</label>

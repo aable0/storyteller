@@ -17,7 +17,7 @@
 <div class="min-h-screen text-white">
 	<header class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
 		<a href="/" class="text-lg font-bold">{m.app_name()}</a>
-		<LanguageSwitcher />
+		<div class="w-36"><LanguageSwitcher /></div>
 	</header>
 
 	<main class="mx-auto w-full max-w-5xl px-4 py-6">
