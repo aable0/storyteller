@@ -51,3 +51,9 @@ The "keep the stack" decision still holds. v2 still gets patch releases (updated
 
 **2026-11-21: The client reads `PUBLIC_API_URL` through `$env/static/public`.**
 Static env vars are type-checked (`npm run check` fails if the variable is missing) and inlined at build time. The trade-off is that a built client is tied to one API URL. For Phase 5 Docker builds the URL must be passed at **build** time, or this switches to `$env/dynamic/public` if one image needs to serve several environments.
+
+**2026-11-21: The JWT carries only the user ID (`sub`), and the middleware loads the user from the database on every request.**
+Phase 0 tokens held the username and email, which would go stale if either ever changed, and had no ID to look the user up by. With only `sub`, the database stays the single source of truth, and a deleted user is locked out at once. The cost is one primary-key query per authenticated request, which is nothing at friend-group scale. Tokens without a numeric `sub` (all Phase 0 tokens) are rejected, so everyone logs in once after the upgrade.
+
+**2026-11-21: bcrypt cost lowered from 14 to 12.**
+Cost 14 took about 2 s per hash on the dev machine, and every login and signup pays it. 12 is about 250 ms, which is still well above the commonly recommended minimum (10). Hashes made at cost 14 keep working, because bcrypt stores the cost inside the hash.

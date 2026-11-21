@@ -52,3 +52,26 @@ func TestCreateUserDuplicateUsername(t *testing.T) {
 		t.Fatal("second CreateUser with the same username succeeded, want an error")
 	}
 }
+
+func TestGetUserByID(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	name := testdb.UniqueName("carol")
+
+	created, err := db.CreateUser(ctx, name, name+"@example.com", "hash")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	got, err := db.GetUserByID(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if got != created {
+		t.Errorf("got %+v, want %+v", got, created)
+	}
+
+	// IDs start at 1, so -1 never exists.
+	if _, err := db.GetUserByID(ctx, -1); !errors.Is(err, db.ErrUserNotFound) {
+		t.Errorf("unknown ID: got %v, want ErrUserNotFound", err)
+	}
+}

@@ -69,3 +69,17 @@ func GetUserByUsername(ctx context.Context, username string) (User, error) {
 	}
 	return user, nil
 }
+
+// GetUserByID returns ErrUserNotFound if there is no such user.
+func GetUserByID(ctx context.Context, id int64) (User, error) {
+	var user User
+	query := `SELECT id, username, email, password_hash FROM users WHERE id = $1`
+	err := DB.QueryRow(ctx, query, id).Scan(&user.ID, &user.Username, &user.Email, &user.PasswordHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("get user by id: %w", err)
+	}
+	return user, nil
+}

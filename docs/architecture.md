@@ -23,8 +23,8 @@ How StoryTeller fits together. This document describes the **current** state of 
 | -------------------- | -------------------------------------------------------------------- |
 | `cmd`                | `main.go`: load `.env`, connect DB (with a ping), apply migrations, configure CORS, register routes, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
-| `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUserByUsername`, which returns `ErrUserNotFound`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`), password/JWT helpers (`auth.go`), and the shared error response helper and error codes (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`), password/JWT helpers (`auth.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
 | `routes`             | `Setup(app, cfg)` maps URLs to handlers                              |
 
@@ -43,10 +43,15 @@ Settings come from environment variables. In development they're read from `back
 ### Authentication flow
 
 1. `POST /api/register` or `POST /api/login` with JSON credentials.
-2. On register, the password is hashed with bcrypt (cost 14) and the user is inserted. On login, an unknown username and a wrong password get the same 401 `invalid_credentials`. For an unknown user a dummy bcrypt check still runs, so the response time doesn't give it away either.
-3. The backend signs a JWT (HS256, `SECRET_KEY`) with claims `username`, `email`, `exp` (24h).
-4. The JWT is set as the `jwt` cookie: `HttpOnly`, `SameSite=Strict`, and `Secure` unless `PRODUCTION=false`.
-5. *(planned, Phase 1)* Middleware verifies the cookie on protected routes, and `GET /api/me` returns the current user.
+2. On register, the password is hashed with bcrypt (cost 12) and the user is inserted. On login, an unknown username and a wrong password get the same 401 `invalid_credentials`. For an unknown user a dummy bcrypt check still runs, so the response time doesn't give it away either.
+3. The backend signs a JWT (HS256, `SECRET_KEY`) whose only claims are `sub` (user ID), `iat` and `exp` (24h).
+4. The JWT is set as the `jwt` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` unless `PRODUCTION=false`, expiring with the token. `Handler.authCookie` builds it, so setting and clearing it use identical attributes.
+5. On protected routes, `RequireAuth` (`internal/handlers/middleware.go`) runs before the handler:
+   - it reads the cookie, verifies it with `ParseToken` (HS256 only, `exp` required, numeric `sub`), and loads the user with `db.GetUserByID`;
+   - any failure is a 401 `unauthenticated`;
+   - on success it stores the `db.User` in `c.Locals("user")`, and the handler reads it with `currentUser(c)`.
+
+   Loading the user on every request costs one indexed query, but a deleted account is locked out immediately and the username/email are never stale.
 
 ## Data model
 

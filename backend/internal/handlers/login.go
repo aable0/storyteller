@@ -39,7 +39,7 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 		return invalidCredentials(c)
 	}
 
-	token, err := CreateToken(h.cfg.SecretKey, user.Username, user.Email)
+	token, err := CreateToken(h.cfg.SecretKey, user.ID)
 	if err != nil {
 		log.Printf("login: create token: %v", err)
 		return internalError(c)

@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"errors"
+	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -9,8 +12,9 @@ import (
 )
 
 // bcryptCost is how much work hashing a password takes. Each +1 doubles
-// the time, which is what makes brute-forcing stolen hashes slow.
-const bcryptCost = 14
+// the time, which is what makes brute-forcing stolen hashes slow. 12 takes
+// roughly a quarter of a second, which every login and signup pays.
+const bcryptCost = 12
 
 // tokenLifetime is how long a login stays valid.
 const tokenLifetime = 24 * time.Hour
@@ -41,12 +45,40 @@ var dummyHash = sync.OnceValue(func() string {
 	return hash
 })
 
-// CreateToken signs a JWT (HS256) that identifies the user.
-func CreateToken(secret, username, email string) (string, error) {
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"username": username,
-		"email":    email,
-		"exp":      time.Now().Add(tokenLifetime).Unix(),
+// CreateToken signs a JWT (HS256) that identifies the user by ID. The
+// token holds only the ID ("sub"); the username and email are loaded
+// fresh from the database on every request, so they're never stale.
+func CreateToken(secret string, userID int64) (string, error) {
+	now := time.Now()
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
+		Subject:   strconv.FormatInt(userID, 10),
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(now.Add(tokenLifetime)),
 	})
 	return token.SignedString([]byte(secret))
+}
+
+// errNoSubject is returned for a token without a usable user ID, such as
+// one issued before tokens carried "sub".
+var errNoSubject = errors.New("token has no valid subject")
+
+// ParseToken checks the token's signature and expiry and returns the
+// user ID it was issued for.
+func ParseToken(secret, tokenString string) (int64, error) {
+	var claims jwt.RegisteredClaims
+	_, err := jwt.ParseWithClaims(tokenString, &claims,
+		func(*jwt.Token) (any, error) { return []byte(secret), nil },
+		// Only accept the algorithm we sign with. Without this an attacker
+		// could pick a different one (the classic "alg: none" attack).
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+	)
+	if err != nil {
+		return 0, err
+	}
+	id, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("%w: %q", errNoSubject, claims.Subject)
+	}
+	return id, nil
 }

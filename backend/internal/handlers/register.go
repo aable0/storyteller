@@ -41,7 +41,7 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 		return internalError(c)
 	}
 
-	token, err := CreateToken(h.cfg.SecretKey, user.Username, user.Email)
+	token, err := CreateToken(h.cfg.SecretKey, user.ID)
 	if err != nil {
 		log.Printf("register: create token: %v", err)
 		return internalError(c)

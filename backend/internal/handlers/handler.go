@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"time"
+
 	"storyteller/config"
 
 	"github.com/gofiber/fiber/v2"
@@ -24,6 +26,7 @@ func New(cfg config.Config) *Handler {
 const (
 	codeInvalidBody        = "invalid_body"
 	codeInvalidCredentials = "invalid_credentials"
+	codeUnauthenticated    = "unauthenticated"
 	codePasswordTooLong    = "password_too_long"
 	codeInternal           = "internal_error"
 )
@@ -44,15 +47,27 @@ func internalError(c *fiber.Ctx) error {
 	return errorResponse(c, fiber.StatusInternalServerError, codeInternal, "Something went wrong")
 }
 
-// setAuthCookie stores the login token in an httpOnly cookie, so page
-// JavaScript can't read it.
-func (h *Handler) setAuthCookie(c *fiber.Ctx, token string) {
-	c.Cookie(&fiber.Cookie{
-		Name:     "jwt",
-		Value:    token,
+// authCookieName is the cookie that holds the login token.
+const authCookieName = "jwt"
+
+// authCookie builds the auth cookie. Setting and clearing it both go
+// through here, so the attributes can never drift apart. That matters:
+// the browser only replaces (or deletes) a cookie whose name, Path and
+// Domain match the one it has.
+func (h *Handler) authCookie(value string, expires time.Time) *fiber.Cookie {
+	return &fiber.Cookie{
+		Name:     authCookieName,
+		Value:    value,
 		Path:     "/",
-		HTTPOnly: true,
+		Expires:  expires,
+		HTTPOnly: true, // page JavaScript can't read it
 		Secure:   h.cfg.Production,
 		SameSite: fiber.CookieSameSiteStrictMode,
-	})
+	}
+}
+
+// setAuthCookie stores the login token in the auth cookie. It expires
+// together with the token.
+func (h *Handler) setAuthCookie(c *fiber.Ctx, token string) {
+	c.Cookie(h.authCookie(token, time.Now().Add(tokenLifetime)))
 }
