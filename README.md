@@ -101,7 +101,7 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] Auto-refresh without real-time: the story page and dashboard refetch when you come back to the tab, and poll lightly (about every 20 s) while the tab is visible. No polling in hidden tabs, no refresh while a turn is being sent, and text being typed is kept. The tab title shows when it's your turn.
 - [x] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
 
-> **Phases 5–9 were added before deploying** (see `docs/decisions.md`), and Web Push comes after Deploy. In every one of these phases, all new UI text is in English and Turkish, and the phase has its own tests.
+> **Phases 5–11 were added before deploying** (see `docs/decisions.md`), and Web Push comes after Deploy. In every one of these phases, all new UI text is in English and Turkish, and the phase has its own tests.
 >
 > **Blind mode is enforced by the server, and every later phase must respect it.** While a blind story is active, its hidden text never leaves the API. That covers story pages, edit requests, live-update events and notifications. Events and notifications never carry story text.
 
@@ -175,14 +175,39 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] **Fallback:** polling and the refetch on returning to the tab stay.
 - [x] **Tests.**
 
-### Phase 10: Deploy 🌐
+### Phase 10: UI/UX foundation: design system and app shell 🧭
+The app should look and feel deliberate, and new UI should be built from shared parts instead of copied class strings. This covers how things work (layouts, flows), not only how they look.
+- [ ] **Audit:** screenshots of every page at phone width (about 390 px) and on desktop, in English and Turkish, with a list of the visual and UX problems.
+- [ ] **Direction:** 2–3 mockups of the story page on a phone, in contrasting styles. The user picks one (or a mix). Light, dark or both is decided here too.
+- [ ] **Design tokens** in the Tailwind config: colours, type scale, spacing, radius and shadows.
+  - Fonts are self-hosted and cover Turkish.
+  - Text contrast meets WCAG AA. The author colours are re-checked against the new backgrounds.
+- [ ] **Components** in `src/components/ui/`: button, text input and textarea, card/panel, badge, inline confirmation, notice (error, stale, info), empty state and loading state.
+- [ ] **App shell** on the new system: header and navigation (with the "waiting" count), language switcher, page layout and the error page.
+- [ ] **Login and signup** rebuilt on it, as the first real pages.
+- [ ] **Rules written down:** which component to use when, so later UI stays consistent.
+
+### Phase 11: UI/UX: the pages 📱
+- [ ] **Rebuild every page** on the Phase 10 system, fixing the UX problems from the audit:
+  - the dashboard;
+  - the new-story form;
+  - the story page, the most important screen (mostly used on phones): reading, writing your turn, the host's controls, edits and members;
+  - the library, the reader and the public share page.
+- [ ] **Nothing that works today breaks:**
+  - half-typed turns and edits survive refreshes and live updates;
+  - blind mode, author colours and their legend;
+  - the book PDF still matches the reader. If the reader's look changes, the PDF follows.
+- [ ] **Every page is checked** at about 390 px and on desktop, in both languages, with the keyboard (visible focus, labels).
+- [ ] **Tests.**
+
+### Phase 12: Deploy 🌐
 - [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).
 - [ ] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
 - [ ] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
 - [ ] Automated database backups. The stories are the whole point of the app, so don't lose them.
 - [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check` and `npm run lint` on every push.
 
-### Phase 11: Web Push notifications (PWA) 🔔
+### Phase 13: Web Push notifications (PWA) 🔔
 Comes after Deploy because phone push needs HTTPS, and iOS only delivers web push to an app added to the home screen. So it can only be tested properly on a deployed app.
 - [ ] **PWA basics:** a web app manifest, icons and a service worker, plus a note for iOS users about "Add to Home Screen".
 - [ ] **Settings:**

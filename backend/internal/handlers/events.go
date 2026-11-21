@@ -22,7 +22,7 @@ func (h *Handler) Events(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderContentType, "text/event-stream")
 	c.Set(fiber.HeaderCacheControl, "no-cache")
 	// Tells nginx-style proxies to pass each event on at once instead of
-	// collecting the response first (Phase 10).
+	// collecting the response first (needed once deployed behind one).
 	c.Set("X-Accel-Buffering", "no")
 
 	c.Context().SetBodyStreamWriter(func(w *bufio.Writer) {

@@ -6,14 +6,14 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 **Last finished:** Phase 9: Live updates (SSE) (2026-11-22).
 
-**Next:** Phase 10: Deploy.
+**Next:** Phase 10: UI/UX foundation (design system and app shell). The roadmap changed after Phase 9: two UI phases (10–11) come before Deploy (now 12) and Web Push (now 13). See the last entry in `docs/decisions.md`.
 
 The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the README, the README wins.
 
 ## What Phase 9 built
 
 **Chosen with the user** (recorded in `docs/decisions.md`):
-- **The stream closes while the tab is hidden.** Over HTTP/1.1 a browser allows only ~6 connections per server, so background tabs holding streams could stall the app. The cost: a background tab's title doesn't flip to "✍ Your turn" (Phase 11's push covers that).
+- **The stream closes while the tab is hidden.** Over HTTP/1.1 a browser allows only ~6 connections per server, so background tabs holding streams could stall the app. The cost: a background tab's title doesn't flip to "✍ Your turn" (Phase 13's push covers that).
 
 **Commits:**
 1. **Backend** (`c825207`):
@@ -107,9 +107,30 @@ From the Phase 8 `/code-review`, in Phase 5/7 code:
 - **The skip guards the turn number, not the person** (from Phase 5/7). A stale "Skip Bob's turn?" in a second tab after a removal skips the next member.
 - **Re-sending the same pending edit text makes a new request ID** (from Phase 7). It's harmless.
 
-## Notes for Phase 10 (Deploy)
+## Notes for Phase 10 (UI/UX foundation)
 
-- **SSE through the proxy** (the README's Phase 10 item):
+- **Chosen with the user before the phase:**
+  - visuals **and** UX (layouts and flows may change);
+  - **mockups first:** 2–3 contrasting directions of the story page on a phone, then the user picks;
+  - light/dark is decided from the mockups;
+  - two phases: Phase 10 = audit, direction, tokens, fonts, `src/components/ui/`, app shell, login/signup; Phase 11 = every other page.
+- **Tools:** the `frontend-design` skill (design direction guidance) is available; load it when starting the direction work. Mockups can be static HTML pages (a file in the scratchpad opened in Chrome, or a published artifact) so nothing in `client/` changes before the direction is picked.
+- **Audit tips:**
+  - Phone width on this machine: `resize_window` does nothing. Inject a fixed 390 px same-origin `<iframe>` of the page instead.
+  - Turkish strings are often longer; check both languages (the language menu in the header).
+  - Pages worth seeing in each state: dashboard (with and without stories), story 11 (host view, your turn, pending edit requests, "Edit my parts", colours on), story 12 (blind), `/library/5` and its public page `/read/4MwVcInqusBmjeL9V_qHSQ`, `/stories/new`, login, signup, an unknown story (error).
+- **Constraints to keep:**
+  - **Tailwind 3 drops class names built at runtime**: write full class names (see `authorColours.ts`). Tokens belong in `tailwind.config.ts`.
+  - **The author colours** (`authorColours.ts`) were contrast-checked against `gray-950`, `blue-950` and the reader's `amber-50` (ratios in `decisions.md`). New backgrounds mean re-checking, and colour must stay not the only cue (the numbers).
+  - **The book PDF matches the reader** (Phase 8 rule). If the reader's look changes in Phase 11, `internal/pdf` follows, or `decisions.md` says why not.
+  - **Every UI string** goes in `en.json` and `tr.json`; `npm run lint` checks the keys match.
+  - **Story page behaviour** must survive the rebuild (Phase 11): the `TurnDraft` in the page, `bind:busy` on each action component (it pauses `autoRefresh`), `{#key story.id}` around the body, the inline two-step confirmations (no `confirm()`), and the `stale` note from the load functions.
+  - **No SSR** (`ssr = false`), so fonts and CSS load in the browser; self-hosted fonts go in `client/static/` or are imported through Vite.
+- **Phase 11** will need the same audit list, so keep it in the repo (e.g. `docs/ui-audit.md`).
+
+## Notes for Phase 12 (Deploy)
+
+- **SSE through the proxy** (the README's Phase 12 item):
   - **No response buffering.** The API already sends `X-Accel-Buffering: no` (nginx honours it). Caddy's `reverse_proxy` flushes `text/event-stream` at once by default.
   - **No compression on `/api/events`.** A gzip layer may hold back small events.
   - **Long-lived connections:** the proxy's read/idle timeout must be longer than the **25 s heartbeat** (nginx's `proxy_read_timeout` defaults to 60 s, which is fine).
@@ -133,7 +154,7 @@ From the Phase 8 `/code-review`, in Phase 5/7 code:
 - **Killing the backend from a script:** `pgrep -f`/`pkill -f` can kill the calling shell. Kill by port (the command above).
 - **Restart after backend edits:** a running backend picks up neither code changes nor new migrations.
 
-## Notes for Phase 11 (Web Push)
+## Notes for Phase 13 (Web Push)
 
 - Notifications for edits must contain no text, in the user's language.
 - The places that publish live events (`notifyMembers` / `notifyUsers` in the handlers) are where most push notifications will be triggered too. The recipients differ, though: "your turn" goes to the next player only, and "turn completed" to the others.
