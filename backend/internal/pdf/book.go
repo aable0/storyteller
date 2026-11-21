@@ -52,11 +52,15 @@ func Write(w io.Writer, b Book) error {
 		return fmt.Errorf("pdf: load bold font: %w", err)
 	}
 
-	has, err := glyphChecker(doc)
-	if err != nil {
-		return err
+	g := newGlyphs(doc)
+	// A font without "A" is the wrong file, not a story full of emoji.
+	if !g.has('A') && g.err == nil {
+		return fmt.Errorf("pdf: the embedded font has no %q", 'A')
 	}
-	b = drawable(b, has)
+	b = drawable(b, g.has)
+	if g.err != nil {
+		return fmt.Errorf("pdf: font check: %w", g.err)
+	}
 	doc.SetInfo(gopdf.PdfInfo{
 		Title:   b.Title,
 		Author:  strings.Join(b.Authors, ", "),
@@ -109,38 +113,43 @@ func Write(w io.Writer, b Book) error {
 	return nil
 }
 
-// glyphChecker reports whether both fonts (regular and bold) can draw a
+// glyphs reports whether both fonts (regular and bold) can draw a
 // character. Text can end up in either one (the drop cap is bold), so a
-// character must be in both.
-func glyphChecker(doc *gopdf.GoPdf) (func(rune) bool, error) {
-	var fails error
-	known := map[rune]bool{}
-	has := func(r rune) bool {
-		if ok, seen := known[r]; seen {
-			return ok
-		}
-		ok := true
-		for _, f := range []fontName{regular, bold} {
-			if err := doc.SetFont(string(f), "", bodySize); err != nil {
-				fails = err
-				return false
-			}
-			in, err := doc.IsCurrFontContainGlyph(r)
-			if err != nil {
-				fails = err
-				return false
-			}
-			ok = ok && in
-		}
-		known[r] = ok
+// character must be in both. If a check fails, it remembers the first
+// error and answers false from then on; Write checks err afterwards, so
+// a failing check can't quietly empty the text.
+type glyphs struct {
+	doc   *gopdf.GoPdf
+	known map[rune]bool
+	err   error
+}
+
+func newGlyphs(doc *gopdf.GoPdf) *glyphs {
+	return &glyphs{doc: doc, known: map[rune]bool{}}
+}
+
+func (g *glyphs) has(r rune) bool {
+	if g.err != nil {
+		return false
+	}
+	if ok, seen := g.known[r]; seen {
 		return ok
 	}
-	// Check one character now, so a broken font fails here rather than
-	// quietly leaving out every character.
-	if !has('A') || fails != nil {
-		return nil, fmt.Errorf("pdf: font check: %v", fails)
+	ok := true
+	for _, f := range []fontName{regular, bold} {
+		if err := g.doc.SetFont(string(f), "", bodySize); err != nil {
+			g.err = err
+			return false
+		}
+		in, err := g.doc.IsCurrFontContainGlyph(r)
+		if err != nil {
+			g.err = err
+			return false
+		}
+		ok = ok && in
 	}
-	return func(r rune) bool { return fails == nil && has(r) }, nil
+	g.known[r] = ok
+	return ok
 }
 
 // drawable returns b with every character the font can't draw left out.

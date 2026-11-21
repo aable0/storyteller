@@ -107,36 +107,32 @@ var turkishASCII = strings.NewReplacer(
 // asciiFilename keeps letters, digits, spaces and a few safe marks, and
 // turns anything else into "-" (runs of them into one).
 func asciiFilename(name string) string {
-	var b strings.Builder
-	dash := false
+	out := make([]byte, 0, len(name))
 	for _, r := range turkishASCII.Replace(name) {
-		ok := r < 0x80 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
-			strings.ContainsRune(" .,_-()!'", r))
-		if ok {
-			b.WriteRune(r)
-			dash = false
-		} else if !dash {
-			b.WriteRune('-')
-			dash = true
+		if r < 0x80 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
+			strings.ContainsRune(" .,_-()!'", r)) {
+			out = append(out, byte(r))
+		} else if len(out) == 0 || out[len(out)-1] != '-' {
+			out = append(out, '-')
 		}
 	}
-	out := strings.Trim(b.String(), " -.")
-	if out == "" {
-		return "story"
+	if trimmed := strings.Trim(string(out), " -."); trimmed != "" {
+		return trimmed
 	}
-	return out
+	return "story"
 }
 
 // percentEncode encodes everything but RFC 8187's attr-char set.
 func percentEncode(s string) string {
 	const safe = "!#$&+-.^_`|~"
-	var b strings.Builder
+	const hex = "0123456789ABCDEF"
+	out := make([]byte, 0, len(s)*3)
 	for _, c := range []byte(s) {
 		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte(safe, c) >= 0 {
-			b.WriteByte(c)
+			out = append(out, c)
 		} else {
-			fmt.Fprintf(&b, "%%%02X", c)
+			out = append(out, '%', hex[c>>4], hex[c&0x0f])
 		}
 	}
-	return b.String()
+	return string(out)
 }

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/signintech/gopdf"
 )
 
 // fakeMeasure makes every character half the font size wide, so the
@@ -193,7 +195,60 @@ func TestLayoutEmptyAndTinyStories(t *testing.T) {
 	}
 }
 
+// A header too tall for one page (a long title and a long byline) moves
+// on to the next page instead of running off the bottom, and the drop
+// cap starts where its three lines fit.
+func TestLayoutTallHeader(t *testing.T) {
+	authors := make([]string, 120)
+	for i := range authors {
+		authors[i] = "someone_" + strings.Repeat("x", i%10)
+	}
+	runs, pages := layout(Book{
+		Title:   strings.Repeat("Long title ", 30),
+		Authors: authors,
+		Parts:   []string{strings.Repeat("word ", 300)},
+	}, fakeMeasure)
+	if pages < 2 {
+		t.Fatalf("pages: got %d, want the header to spill onto a second page", pages)
+	}
+	var capRun *run
+	var body []run
+	for i, r := range runs {
+		if r.style != pageNumberStyle && r.y > pageHeight-marginBottom {
+			t.Errorf("run %q at y=%v runs into the bottom margin", r.text, r.y)
+		}
+		switch r.style {
+		case dropCapStyle:
+			capRun = &runs[i]
+		case bodyStyle:
+			body = append(body, r)
+		}
+	}
+	if capRun == nil || len(body) < dropCapLines {
+		t.Fatalf("drop cap %+v, %d body lines", capRun, len(body))
+	}
+	for i, r := range body[:dropCapLines] {
+		if r.page != capRun.page {
+			t.Errorf("line %d beside the drop cap is on page %d, the drop cap on page %d", i, r.page+1, capRun.page+1)
+		}
+	}
+}
+
 const turkish = "Ejderhanın çay partisi: ŞIK İstanbul ışıkları, ğüşıöç."
+
+// A failing glyph check is an error, not a quietly emptied text: here
+// no fonts are loaded, so the check can't run.
+func TestGlyphsReportTheirError(t *testing.T) {
+	doc := &gopdf.GoPdf{}
+	doc.Start(gopdf.Config{PageSize: *gopdf.PageSizeA5})
+	g := newGlyphs(doc)
+	if g.has('A') {
+		t.Error("has('A') without fonts: got true")
+	}
+	if g.err == nil {
+		t.Error("no error recorded for a failed check")
+	}
+}
 
 func TestWrite(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)

@@ -101,12 +101,14 @@ func layout(b Book, measure measureFunc) (runs []run, pages int) {
 		if i > 0 {
 			l.y += titleLineGap
 		}
+		l.nextLine()
 		l.centred(line, titleStyle)
 	}
 	l.y += 22
 	if len(b.Authors) > 0 {
 		names := strings.Fields(strings.Join(b.Authors, ", "))
 		for _, line := range wrap(names, 0, fixedWidth(textWidth), l.measureIn(metaStyle)) {
+			l.nextLine()
 			l.centred(line, metaStyle)
 			l.y += metaLineGap
 		}
@@ -114,10 +116,12 @@ func layout(b Book, measure measureFunc) (runs []run, pages int) {
 	if b.FinishedAt != nil {
 		// Language-free on purpose (no month names), and in UTC: the
 		// server doesn't know the reader's time zone.
+		l.nextLine()
 		l.centred(b.FinishedAt.UTC().Format("02.01.2006"), metaStyle)
 		l.y += metaLineGap
 	}
 	l.y += 10
+	l.nextLine()
 	l.centred(ornament, ornamentStyle)
 	l.y += 34
 
@@ -165,8 +169,12 @@ func (l *layouter) centred(text string, s style) {
 
 // nextLine starts a new page if the line at l.y would run into the
 // bottom margin.
-func (l *layouter) nextLine() {
-	if l.y > pageHeight-marginBottom {
+func (l *layouter) nextLine() { l.needLines(1) }
+
+// needLines starts a new page unless n body lines from l.y fit on this
+// one. The drop cap uses it so it never straddles a page break.
+func (l *layouter) needLines(n int) {
+	if l.y+float64(n-1)*bodyLineHeight > pageHeight-marginBottom {
 		l.pages++
 		l.y = marginTop + bodySize
 	}
@@ -204,7 +212,7 @@ func (l *layouter) body(parts []string) {
 			} else {
 				words[0] = rest
 			}
-			l.nextLine()
+			l.needLines(dropCapLines)
 			capLine = line
 			capIndent = l.measure(dropCapStyle, cap) + dropCapGap
 			// Its baseline is on the last line it spans.
@@ -308,18 +316,15 @@ func fitPrefix(word string, max float64, measure func(string) float64) int {
 // for example), so they don't turn into gaps or boxes. Line breaks stay,
 // and any other whitespace becomes a plain space.
 func keepDrawable(s string, has func(rune) bool) string {
-	var b strings.Builder
-	for _, r := range s {
+	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\n':
-			b.WriteRune(r)
+			return r
 		case unicode.IsSpace(r):
-			b.WriteRune(' ')
+			return ' '
 		case unicode.IsControl(r) || !has(r):
-			// Left out.
-		default:
-			b.WriteRune(r)
+			return -1 // left out
 		}
-	}
-	return b.String()
+		return r
+	}, s)
 }
