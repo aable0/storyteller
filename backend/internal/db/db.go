@@ -11,15 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type User struct{
-	Username string 	`json:"username"`
-	Email string 		`json:"email"`
-	Password string		`json:"password"`
+type User struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 var DB *pgxpool.Pool
 
-// TODO: pool config, wt? is the "context" 
+// TODO: pool config, wt? is the "context"
 
 func Connect() error {
 	connString := config.GetPostgresConnectionString()
@@ -30,7 +30,7 @@ func Connect() error {
 		return err
 	}
 
-  // Set the global variable
+	// Set the global variable
 	DB = pool
 	log.Println("Connected to Database Successfuly!")
 	return nil
@@ -38,19 +38,19 @@ func Connect() error {
 
 func CreateUser(user User) error {
 	query := `INSERT INTO users (username, email, password) VALUES ($1, $2, $3)`
-	if _,err := DB.Exec(context.Background(), query, user.Username, user.Email, user.Password); err!=nil{
+	if _, err := DB.Exec(context.Background(), query, user.Username, user.Email, user.Password); err != nil {
 		fmt.Println(err)
 		return err
 	}
 	return nil
 }
 
-func GetUSerbyUsername(usernameLogin string)(User, error){
+func GetUSerbyUsername(usernameLogin string) (User, error) {
 	var user User
-	
+
 	query := `SELECT username, email, password FROM users WHERE username=$1`
 	row := DB.QueryRow(context.Background(), query, usernameLogin)
-	if err := row.Scan(&user.Username, &user.Email, &user.Password); err!=nil{
+	if err := row.Scan(&user.Username, &user.Email, &user.Password); err != nil {
 		if err == pgx.ErrNoRows {
 			return user, fmt.Errorf("no user found with username %s", usernameLogin)
 		}
@@ -58,4 +58,3 @@ func GetUSerbyUsername(usernameLogin string)(User, error){
 	}
 	return user, nil
 }
-

@@ -7,14 +7,14 @@ import (
 )
 
 func Setup(app *fiber.App) {
-  test := app.Group("/test")
-  test.Get("/", handlers.Test)
+	test := app.Group("/test")
+	test.Get("/", handlers.Test)
 
-  api := app.Group("/api")
+	api := app.Group("/api")
 
-  register := api.Group("/register")
-  register.Post("/", handlers.Register)
+	register := api.Group("/register")
+	register.Post("/", handlers.Register)
 
-  login := api.Group("/login")
-  login.Post("/", handlers.Login)
+	login := api.Group("/login")
+	login.Post("/", handlers.Login)
 }
