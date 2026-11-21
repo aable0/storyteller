@@ -8,13 +8,28 @@ Update this file whenever an endpoint, a request/response shape, or an error cod
 
 ## Response format
 
-Current handlers mostly respond with:
+Success:
 
 ```json
 { "success": true, "message": "..." }
 ```
 
-*(planned)* Errors will also include a stable `code` field (e.g. `"username_taken"`) that the frontend can translate.
+Error:
+
+```json
+{ "success": false, "code": "invalid_credentials", "message": "Invalid username or password" }
+```
+
+`code` is stable and machine-readable. The frontend should translate it and show the result. `message` is English and only meant for developers.
+
+### Error codes
+
+| Code                  | Status | Meaning |
+| --------------------- | ------ | ------- |
+| `invalid_body`        | 400    | The body isn't valid JSON for this endpoint |
+| `password_too_long`   | 400    | The password is over 72 bytes (bcrypt's limit) |
+| `invalid_credentials` | 401    | Wrong username or password. The API deliberately doesn't say which |
+| `internal_error`      | 500    | Unexpected server error. Details are only in the server log |
 
 ## Endpoints
 
@@ -27,11 +42,11 @@ Request:
 { "username": "alice", "email": "alice@example.com", "password": "secret123" }
 ```
 
-| Status | Body                                                    | When                       |
-| ------ | ------------------------------------------------------- | -------------------------- |
+| Status | Body | When |
+| ------ | ---- | ---- |
 | 200    | `{ "success": true, "message": "User alice registered successfully" }` + sets `jwt` cookie | Created |
-| 400    | `{ "error": "Invalid request body" }`                   | Body isn't valid JSON      |
-| 500    | `{ "success": false, "message": "Failed to register user" }` | Insert failed (including a duplicate username or email) |
+| 400    | `invalid_body` / `password_too_long` | See error codes |
+| 500    | `internal_error` | Insert failed. *(Phase 1)* A duplicate username or email will get its own code |
 
 ### `POST /api/login`
 
@@ -40,12 +55,16 @@ Request:
 { "username": "alice", "password": "secret123" }
 ```
 
-| Status | Body                                                  | When                    |
-| ------ | ----------------------------------------------------- | ----------------------- |
+| Status | Body | When |
+| ------ | ---- | ---- |
 | 200    | `{ "success": true, "message": "Authorized" }` + sets `jwt` cookie | Correct credentials |
-| 400    | `{ "success": false, "message": "Invalid request body" }` | Body isn't valid JSON |
-| 401    | `{ "success": false, "message": "Wrong Password" }`   | Wrong password          |
-| 500    | `{ "success": false, "message": "Failed to get user: ..." }` | Unknown username or DB error *(bug, fixed in Phase 0)* |
+| 400    | `invalid_body` | Body isn't valid JSON |
+| 401    | `invalid_credentials` | Unknown username **or** wrong password. The response is identical in both cases, and takes about as long |
+| 500    | `internal_error` | Database or token error |
+
+### The `jwt` cookie
+
+An HS256 JWT signed with `SECRET_KEY`, with claims `username`, `email` and `exp` (24 hours). The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` unless `PRODUCTION=false`.
 
 ### `GET /test/`
 

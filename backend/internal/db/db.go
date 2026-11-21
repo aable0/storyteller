@@ -2,18 +2,26 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 
-	"github.com/jackc/pgx"
-
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// ErrUserNotFound is returned when no user matches a lookup. Callers
+// check for it with errors.Is to tell "doesn't exist" apart from a real
+// database failure.
+var ErrUserNotFound = errors.New("user not found")
+
+// User is a row of the users table. PasswordHash is tagged json:"-" so
+// it can never end up in an API response by accident.
 type User struct {
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	ID           int64  `json:"id"`
+	Username     string `json:"username"`
+	Email        string `json:"email"`
+	PasswordHash string `json:"-"`
 }
 
 var DB *pgxpool.Pool
@@ -38,25 +46,26 @@ func Connect(databaseURL string) error {
 	return nil
 }
 
-func CreateUser(user User) error {
-	query := `INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)`
-	if _, err := DB.Exec(context.Background(), query, user.Username, user.Email, user.Password); err != nil {
-		fmt.Println(err)
-		return err
+// CreateUser inserts a user and returns it with its new ID.
+func CreateUser(ctx context.Context, username, email, passwordHash string) (User, error) {
+	user := User{Username: username, Email: email, PasswordHash: passwordHash}
+	query := `INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id`
+	if err := DB.QueryRow(ctx, query, username, email, passwordHash).Scan(&user.ID); err != nil {
+		return User{}, fmt.Errorf("insert user: %w", err)
 	}
-	return nil
+	return user, nil
 }
 
-func GetUSerbyUsername(usernameLogin string) (User, error) {
+// GetUserByUsername returns ErrUserNotFound if there is no such user.
+func GetUserByUsername(ctx context.Context, username string) (User, error) {
 	var user User
-
-	query := `SELECT username, email, password_hash FROM users WHERE username=$1`
-	row := DB.QueryRow(context.Background(), query, usernameLogin)
-	if err := row.Scan(&user.Username, &user.Email, &user.Password); err != nil {
-		if err == pgx.ErrNoRows {
-			return user, fmt.Errorf("no user found with username %s", usernameLogin)
-		}
-		return user, fmt.Errorf("error fetching user: %v", err)
+	query := `SELECT id, username, email, password_hash FROM users WHERE username = $1`
+	err := DB.QueryRow(ctx, query, username).Scan(&user.ID, &user.Username, &user.Email, &user.PasswordHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("get user by username: %w", err)
 	}
 	return user, nil
 }

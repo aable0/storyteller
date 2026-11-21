@@ -1,0 +1,54 @@
+package db_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"storyteller/internal/db"
+	"storyteller/internal/testdb"
+)
+
+func TestGetUserByUsernameNotFound(t *testing.T) {
+	testdb.Setup(t)
+
+	_, err := db.GetUserByUsername(context.Background(), testdb.UniqueName("nobody"))
+	if !errors.Is(err, db.ErrUserNotFound) {
+		t.Fatalf("got error %v, want ErrUserNotFound", err)
+	}
+}
+
+func TestCreateThenGetUser(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	name := testdb.UniqueName("alice")
+
+	created, err := db.CreateUser(ctx, name, name+"@example.com", "hash")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if created.ID == 0 {
+		t.Error("CreateUser didn't return an ID")
+	}
+
+	got, err := db.GetUserByUsername(ctx, name)
+	if err != nil {
+		t.Fatalf("GetUserByUsername: %v", err)
+	}
+	if got != created {
+		t.Errorf("got %+v, want %+v", got, created)
+	}
+}
+
+func TestCreateUserDuplicateUsername(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	name := testdb.UniqueName("dup")
+
+	if _, err := db.CreateUser(ctx, name, name+"@example.com", "hash"); err != nil {
+		t.Fatalf("first CreateUser: %v", err)
+	}
+	if _, err := db.CreateUser(ctx, name, name+"-2@example.com", "hash"); err == nil {
+		t.Fatal("second CreateUser with the same username succeeded, want an error")
+	}
+}
