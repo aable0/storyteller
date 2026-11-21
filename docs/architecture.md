@@ -79,11 +79,11 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | Route        | State                                                          |
 | ------------ | -------------------------------------------------------------- |
 | `/`          | 🔒 Placeholder home page ("Welcome, name"). Phase 2 replaces it with the app shell |
-| `/login`     | Form that posts to `/api/login`. The result is only logged to the console |
-| `/signup`    | Form that posts to `/api/register`. The result is only logged to the console |
+| `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
+| `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
 | `/tellStory` | 🔒 Static mockup of the story view (hard-coded messages)       |
 
-🔒 Pages in the `src/routes/(app)/` route group need a login. The `(app)` folder doesn't appear in the URL.
+🔒 Pages in the `src/routes/(app)/` route group need a login. `/login` and `/signup` live in `src/routes/(auth)/`, whose layout sends an already logged-in user on to `?redirectTo` (or `/`). Folder names in parentheses don't appear in the URL.
 
 ### Session and route protection
 
@@ -98,4 +98,4 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 - `errorMessage(code)` in `src/lib/errors.ts` is the one place that turns error codes into text, so Phase 2 only has to translate that file.
 - `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
 
-Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value).
+Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`).
