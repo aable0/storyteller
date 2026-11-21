@@ -66,15 +66,31 @@ export function maxTurnLength(story: Pick<Story, 'limitType' | 'limitChars'>): n
 }
 
 /**
+ * The characters Go's unicode.IsSpace treats as whitespace, which the
+ * server uses to trim text and to spot a second word. JavaScript's `\s`
+ * and `trim()` differ slightly (they include U+FEFF and miss U+0085), so
+ * the client uses this list instead, to agree with the server exactly.
+ */
+const SPACE =
+	'[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const HAS_SPACE = new RegExp(SPACE);
+const EDGE_SPACE = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
+
+/** Trims the text the way the server does (Go's strings.TrimSpace). */
+export function trimLikeServer(text: string): string {
+	return text.replace(EDGE_SPACE, '');
+}
+
+/**
  * Checks a turn's text with the same rules as the server
  * (validateContribution in backend/internal/handlers/story_validate.go)
  * and returns the error code, or '' if it's fine. The server checks
  * again; this is only for instant feedback while typing.
  */
 export function checkTurn(story: Pick<Story, 'limitType' | 'limitChars'>, text: string): string {
-	const trimmed = text.trim();
+	const trimmed = trimLikeServer(text);
 	if (trimmed === '') return 'contribution_empty';
-	if (story.limitType === 'word' && /\s/.test(trimmed)) return 'contribution_not_one_word';
+	if (story.limitType === 'word' && HAS_SPACE.test(trimmed)) return 'contribution_not_one_word';
 	if (story.limitType === 'sentence' && /[\r\n]/.test(trimmed)) {
 		return 'contribution_not_one_sentence';
 	}

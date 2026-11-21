@@ -146,9 +146,11 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 	}
 	user := currentUser(c)
 
-	// Load the story for its contribution limit (and to answer 404 to
-	// non-members before looking at the text). Loading the whole story
-	// is more than needed, but cheap for a friend group's stories.
+	// Load the story for its contribution limit, and to answer the
+	// "page is out of date" errors (404, finished, turn moved on) before
+	// any complaint about the text: a stale page should hear that it's
+	// stale, so it refreshes. Loading the whole story is more than
+	// needed, but cheap for a friend group's stories.
 	story, err := db.GetStoryForMember(c.UserContext(), id, user.ID)
 	if errors.Is(err, db.ErrStoryNotFound) {
 		return storyNotFound(c)
@@ -157,6 +159,15 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 		log.Printf("add contribution: load story: %v", err)
 		return internalError(c)
 	}
+	turn := story.CurrentTurn()
+	switch {
+	case turn == nil:
+		return storyFinished(c)
+	case req.Turn != turn.Number:
+		return turnTaken(c)
+	case turn.UserID != user.ID:
+		return notYourTurn(c)
+	}
 	text, verr := validateContribution(story.LimitType, story.LimitChars, req.Text)
 	if verr != nil {
 		return errorResponse(c, fiber.StatusBadRequest, verr.code, verr.message)
@@ -164,7 +175,7 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 
 	// AddContribution checks the status and whose turn it is again,
 	// under the story's row lock, so this is safe even if the story
-	// changed since it was loaded above.
+	// changed in the moment since it was loaded above.
 	contribution, err := db.AddContribution(c.UserContext(), id, user.ID, req.Turn, text)
 	switch {
 	case errors.Is(err, db.ErrStoryNotFound):
@@ -172,9 +183,9 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 	case errors.Is(err, db.ErrStoryFinished):
 		return storyFinished(c)
 	case errors.Is(err, db.ErrTurnTaken):
-		return errorResponse(c, fiber.StatusConflict, codeTurnTaken, "That turn has already been written")
+		return turnTaken(c)
 	case errors.Is(err, db.ErrNotYourTurn):
-		return errorResponse(c, fiber.StatusForbidden, codeNotYourTurn, "It's not your turn")
+		return notYourTurn(c)
 	case err != nil:
 		log.Printf("add contribution: %v", err)
 		return internalError(c)
@@ -215,4 +226,12 @@ func (h *Handler) EndStory(c *fiber.Ctx) error {
 		"success": true,
 		"story":   storyResponse(story, user),
 	})
+}
+
+func turnTaken(c *fiber.Ctx) error {
+	return errorResponse(c, fiber.StatusConflict, codeTurnTaken, "That turn has already been written")
+}
+
+func notYourTurn(c *fiber.Ctx) error {
+	return errorResponse(c, fiber.StatusForbidden, codeNotYourTurn, "It's not your turn")
 }

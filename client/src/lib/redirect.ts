@@ -1,5 +1,5 @@
 /**
- * Returns `target` if it is a path on this site (like `/tellStory?x=1`),
+ * Returns `target` if it is a path on this site (like `/stories/7?x=1`),
  * otherwise `/`.
  *
  * Used for the `?redirectTo=` parameter after login. Without this check, a

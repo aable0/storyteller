@@ -1,6 +1,6 @@
 // Every page inside (app)/ needs a login. The folder name in parentheses
 // is a SvelteKit "route group": it groups pages without appearing in the
-// URL, so (app)/tellStory is still /tellStory.
+// URL, so (app)/library is still /library.
 
 import { redirect } from '@sveltejs/kit';
 import { loadSession, session } from '$lib/session.svelte';

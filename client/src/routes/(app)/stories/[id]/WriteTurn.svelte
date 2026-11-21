@@ -7,6 +7,7 @@
 		checkTurn,
 		looksLikeManySentences,
 		maxTurnLength,
+		trimLikeServer,
 		type Story
 	} from '$lib/stories';
 
@@ -24,15 +25,18 @@
 	let errorCode = $state('');
 	let submitting = $state(false);
 
-	const count = $derived(charCount(text.trim()));
+	const count = $derived(charCount(trimLikeServer(text)));
 	const max = $derived(maxTurnLength(story));
 	// Live check with the server's rules. An empty box isn't an error
 	// until they try to send it.
-	const liveError = $derived(text.trim() === '' ? '' : checkTurn(story, text));
+	const liveError = $derived(trimLikeServer(text) === '' ? '' : checkTurn(story, text));
 	const manySentences = $derived(story.limitType === 'sentence' && looksLikeManySentences(text));
 
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
+		// The button is disabled while sending, but the Enter shortcut
+		// isn't, so a quick second Enter must not send the turn again.
+		if (submitting) return;
 		errorCode = checkTurn(story, text);
 		if (errorCode) return;
 

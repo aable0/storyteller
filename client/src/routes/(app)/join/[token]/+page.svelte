@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
@@ -10,24 +9,33 @@
 	// The invite link. It lives in (app)/, so a logged-out visitor goes
 	// through login or signup first and is sent back here afterwards.
 	//
-	// Joining happens in onMount, not in a load function: SvelteKit may
+	// Joining happens in an effect, not in a load function: SvelteKit may
 	// run load functions early (e.g. when a link is hovered), and joining
-	// a story must only happen when the page is really opened.
+	// a story must only happen when the page is really opened. An effect
+	// (unlike onMount) also runs again if SvelteKit reuses this page for
+	// another invite link (/join/A → /join/B).
 	let errorCode = $state('');
 
-	onMount(async () => {
-		const token = encodeURIComponent(page.params.token ?? '');
+	$effect(() => {
+		const token = page.params.token ?? '';
+		errorCode = '';
+		void join(token);
+	});
+
+	async function join(token: string) {
 		const result = await api<{ storyId: number; alreadyMember: boolean }>(
-			`/api/invites/${token}/join`,
+			`/api/invites/${encodeURIComponent(token)}/join`,
 			{ method: 'POST' }
 		);
+		// Another invite link was opened meanwhile: that one wins.
+		if (page.params.token !== token) return;
 		if (!result.ok) {
 			errorCode = result.code;
 			return;
 		}
 		// replaceState: the back button shouldn't return to this page.
 		await goto(`/stories/${result.data.storyId}`, { replaceState: true });
-	});
+	}
 </script>
 
 <svelte:head>

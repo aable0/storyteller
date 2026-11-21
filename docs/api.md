@@ -211,7 +211,7 @@ The text is trimmed (and `\r\n` becomes `\n`), then checked against the story's 
 | 404    | `story_not_found` | No such story, or not a member |
 | 409    | `turn_taken` / `story_finished` | Stale turn number, or the story has ended |
 
-The checks run in this order: membership, then the text, then (under the story's row lock) finished, the turn number, and whose turn it is.
+The checks run in this order: membership, finished, the turn number, whose turn it is, and only then the text. So a page that is out of date always hears so (and can refresh) rather than getting a complaint about its text. The state checks run again under the story's row lock when the turn is saved.
 
 ### `POST /api/stories/:id/end` 🔒
 

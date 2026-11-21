@@ -53,6 +53,12 @@
 		ending = false;
 		if (!result.ok) {
 			endErrorCode = result.code;
+			// The story changed since the page loaded (e.g. it was ended in
+			// another tab): show its current state.
+			if (['story_finished', 'not_host', 'story_not_found'].includes(result.code)) {
+				confirmingEnd = false;
+				await refresh();
+			}
 			return;
 		}
 		confirmingEnd = false;

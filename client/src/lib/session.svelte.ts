@@ -10,6 +10,7 @@
 // reassigned.
 
 import { goto } from '$app/navigation';
+import { navigating } from '$app/state';
 import { api, onUnauthenticated, type User } from './api';
 import { loginUrl } from './redirect';
 
@@ -64,6 +65,8 @@ export async function logout(): Promise<void> {
 onUnauthenticated(() => {
 	session.user = null;
 	session.loaded = true;
-	const here = location.pathname + location.search;
-	if (location.pathname !== '/login') void goto(loginUrl(here));
+	// If this happened while loading the next page (a link was clicked),
+	// come back to that page, not the one still in the address bar.
+	const url = navigating.to?.url ?? new URL(location.href);
+	if (url.pathname !== '/login') void goto(loginUrl(url.pathname + url.search));
 });

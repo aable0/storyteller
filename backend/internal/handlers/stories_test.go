@@ -228,8 +228,10 @@ func TestTakingTurns(t *testing.T) {
 	story := createStory(t, app, host, `"limitType":"word"`)
 	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", friend.cookie)
 
-	// Out of turn: it's the host's turn first.
+	// Out of turn: it's the host's turn first. Being out of turn is
+	// reported before anything wrong with the text.
 	wantError(t, writeTurn(t, app, friend, story.ID, 1, "Once"), fiber.StatusForbidden, "not_your_turn")
+	wantError(t, writeTurn(t, app, friend, story.ID, 1, "Once upon"), fiber.StatusForbidden, "not_your_turn")
 	// Not a member.
 	wantError(t, writeTurn(t, app, stranger, story.ID, 1, "Once"), fiber.StatusNotFound, "story_not_found")
 	// Breaking the limit.
@@ -245,6 +247,7 @@ func TestTakingTurns(t *testing.T) {
 	}
 	// Sending turn 1 again is caught, even by the right person.
 	wantError(t, writeTurn(t, app, host, story.ID, 1, "Once"), fiber.StatusConflict, "turn_taken")
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "Once more"), fiber.StatusConflict, "turn_taken")
 	wantError(t, writeTurn(t, app, host, story.ID, 2, "upon"), fiber.StatusForbidden, "not_your_turn")
 
 	r = writeTurn(t, app, friend, story.ID, 2, "upon")
@@ -299,6 +302,8 @@ func TestEndStory(t *testing.T) {
 
 	wantError(t, send(t, app, "POST", endPath, "", host.cookie), fiber.StatusConflict, "story_finished")
 	wantError(t, writeTurn(t, app, host, story.ID, 1, "One more."), fiber.StatusConflict, "story_finished")
+	// Even with text that breaks the limit (a line break in a sentence).
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "One\nmore."), fiber.StatusConflict, "story_finished")
 	wantError(t, send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", late.cookie),
 		fiber.StatusConflict, "story_finished")
 }

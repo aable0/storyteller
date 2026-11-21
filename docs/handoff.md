@@ -46,6 +46,17 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 - **Load functions** for data pages `await parent()` first, so the login guard runs before the data request.
 - **New CSS class:** `.badge`.
 
+**`/code-review` fixes** (after the phase, one commit):
+- the Enter shortcut could send a turn twice;
+- after a lost login, the redirect now uses the page being navigated to;
+- a failed End story now refreshes the page;
+- the client's whitespace rules now match Go's exactly;
+- the join page now reacts to a new token;
+- stale `/tellStory` comments are gone;
+- the server now reports "finished / turn taken / not your turn" before text-limit errors.
+
+These are covered by tests and `npm run check`, but weren't clicked through in a browser.
+
 **Verified in Chrome** (Turkish and English):
 - Story creation, with a Turkish title and a 50-character limit. The counter counts an emoji as one character, and over-limit text blocks sending.
 - The live one-word error.
