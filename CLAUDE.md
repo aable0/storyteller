@@ -21,7 +21,7 @@ client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   src/routes/            pages (file-based routing)
   src/components/        shared components
   src/lib/               `$lib` alias
-docs/                    architecture.md, api.md, decisions.md
+docs/                    architecture.md, api.md, decisions.md, handoff.md (session-to-session notes)
 ```
 
 ## Commands
@@ -59,3 +59,25 @@ Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installe
 - Write tests within the phase that introduces the code, not later.
 - The user is learning Go/Svelte/Claude Code. After each task, give a short walkthrough of what changed and why.
 - Before declaring a phase done: build, vet, test, `npm run check`, and suggest the user run `/code-review`.
+
+### Starting a phase
+
+1. Read `docs/handoff.md` first. It contains the state left by the previous session, plus any open items and manual steps.
+2. Read the phase in `README.md`, then propose a plan (plan mode) before writing code.
+
+### Ending a phase (handoff)
+
+The user starts each phase in a fresh session (`/clear`), so nothing from the conversation carries over. When a phase is done:
+
+1. **Rewrite `docs/handoff.md`** (replace it, don't append) with:
+   - the phase that was just finished and a short summary of what was built,
+   - anything left undone, postponed, or that the user still has to do manually (e.g. change a password, install a tool),
+   - notes and pitfalls the next phase should know about,
+   - which phase comes next.
+
+   Commit it as the final commit of the phase.
+2. **Finish with a "How to start Phase N" message** to the user, containing:
+   - a 2–3 line recap of the finished phase,
+   - any manual steps they must do *before* starting the next session,
+   - the exact steps: `/clear`, then Shift+Tab to plan mode, then the prompt to paste, given in a code block (e.g. `Let's do Phase N of the roadmap.`),
+   - one or two sentences on what Phase N will involve, so they know what to expect.
