@@ -271,3 +271,8 @@ Chosen with the user:
 - **@testing-library/svelte**, because its queries go through roles and labels, like a screen reader does. A test that finds "the button named Cancel" also checks that it *is* a button named Cancel.
 
 It runs in **jsdom**, a simulated browser, which is enough for behaviour; layout is still checked in Chrome. `npm test` compiles the translations first, like `npm run check`.
+
+**2026-11-22: The reader is in Newsreader now, and the book PDF's font is decided in Phase 11.**
+Phase 10 replaced Tailwind's `font-serif` with Newsreader, so the library reader and the public page changed font. Before, they used the system serif (e.g. Georgia), which already wasn't the PDF's Noto Serif. The Phase 8 rule says the PDF matches the reader, so this has to be settled. It's left to Phase 11, which rebuilds the reader anyway. The two options:
+- **Embed Newsreader in the PDF.** It's OFL. gopdf needs static TTFs, so the Regular and SemiBold files would come from the Newsreader release. Newsreader has no Greek or Cyrillic, which Noto Serif covers today, so the PDF would drop those letters, or need a fallback font.
+- **Keep Noto Serif** and say here why.

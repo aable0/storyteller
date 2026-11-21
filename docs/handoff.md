@@ -60,7 +60,9 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
    - a wrong password clears the password field;
    - the form doesn't jump.
 7. `ee4b363` **Rules:** `docs/ui-guide.md` (tokens, type, which component when, behaviour rules, the checklist before a page is done). CLAUDE.md points to it.
-8. This handoff, plus the mockup copy and the audit ticks.
+8. `31993b3`: this handoff, the mockup copy and the audit ticks.
+9. `d9dd6e7` **Switcher fix**, found by clicking the rebuilt language switcher. A label-hidden select got a stray top margin (`Field` is now a flex column), and the share page's header gave it no width. Both switchers (the account menu and the share page) were used to switch to Turkish and back.
+10. A decisions.md entry: the reader is in Newsreader now, and the PDF font is decided in Phase 11 (see the notes below).
 
 **Tests:** `npm test` runs 27 tests:
 - `InlineConfirm.test.ts`: focus in and out, Cancel before Yes, Escape, busy, errors. Removing the focus return made 2 of them fail.
@@ -78,6 +80,13 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 - The stale notice: shown with the backend stopped, gone on its own after a restart.
 - The fonts' latin-ext files load for Turkish.
 - The old story page and reader stay readable inside the new shell.
+- The share page's header and `/nope`, in Turkish at 390 px.
+- The event stream opens through the new shell (`/api/events` answers 200 after `/api/me` and `/api/stories`).
+
+**Not clicked through:**
+- **A live update arriving through the new shell.** The stream opens, but no event was triggered, since that would mean writing a test turn. The client code (`liveUpdates`, `autoRefresh`) is unchanged.
+- **The language switcher on `/login`.** It's the same component as the two that were used, in the auth layout.
+- **Login at 390 px in English** (it was checked in Turkish at 390 px, and in English on desktop).
 
 ## Open items / manual steps
 
@@ -149,7 +158,7 @@ The roadmap asks for every page at 390 px and on desktop, in both languages, wit
 - **Contrast check:** remove the two "until Phase 11" author backgrounds (`gray-950` and `blue-950`) from `scripts/check-contrast.js` once the old story page is gone, and add any new background the author colours appear on.
 - **The newest-part marker** becomes the sage underline (decisions.md), replacing the `bg-blue-950` highlight in `StoryText`.
 
-**The reader and the PDF:**
+**The reader and the PDF** (decisions.md, "The reader is in Newsreader now…"):
 - The reader now renders in Newsreader (through `font-serif`), but the book PDF still uses Noto Serif. The Phase 8 rule says the PDF matches the reader.
 - Either embed Newsreader in the PDF (OFL; gopdf needs static TTFs, e.g. Regular and SemiBold from the Newsreader release, plus coverage checks for Greek/Cyrillic, which Newsreader lacks), or record in decisions.md why Noto Serif stays.
 
