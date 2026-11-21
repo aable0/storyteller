@@ -50,17 +50,17 @@ Each phase should end with something that works and can be tried out. Tests are 
 - [x] Frontend: read the API URL from env (`PUBLIC_API_URL`) instead of hard-coding it.
 - [x] Write the *Getting Started* section below.
 
-### Phase 1: Finish authentication 🔒
-- [ ] Add auth middleware that verifies the JWT cookie and puts the user in the request context.
-- [ ] Add a `POST /api/logout` endpoint (clears the cookie) and a `GET /api/me` endpoint (returns the current user).
-- [ ] Validate signup on the server: username format, email format, password length, and clear errors for "username/email already taken".
-- [ ] Frontend:
-  - [ ] Keep a session store (filled from `/api/me`).
-  - [ ] Show errors on the login and signup forms.
-  - [ ] Redirect after login and signup.
-  - [ ] Protect routes so logged-out users go to the login page.
-  - [ ] Add a logout button.
-- [ ] Tests: backend handler tests for register, login, logout, me and the middleware.
+### Phase 1: Finish authentication 🔒 ✅
+- [x] Add auth middleware that verifies the JWT cookie and puts the user in the request context.
+- [x] Add a `POST /api/logout` endpoint (clears the cookie) and a `GET /api/me` endpoint (returns the current user).
+- [x] Validate signup on the server: username format, email format, password length, and clear errors for "username/email already taken".
+- [x] Frontend:
+  - [x] Keep a session store (filled from `/api/me`).
+  - [x] Show errors on the login and signup forms.
+  - [x] Redirect after login and signup.
+  - [x] Protect routes so logged-out users go to the login page.
+  - [x] Add a logout button.
+- [x] Tests: backend handler tests for register, login, logout, me and the middleware.
 
 ### Phase 2: i18n and app shell 🌍
 - [ ] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
@@ -161,7 +161,7 @@ These decisions weren't discussed explicitly and were filled in with simple defa
    npm install
    npm run dev
    ```
-   Open http://localhost:5173.
+   Open http://localhost:5173. You'll be sent to the login page; use **Sign up** to create an account.
 
 ### Tests and checks
 
