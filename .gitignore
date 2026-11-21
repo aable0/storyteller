@@ -6,3 +6,6 @@
 
 # Personal editor/notes config
 docs/.obsidian/
+
+# The user's personal idea notes (not project docs)
+docs/idea-scratchpad.md

@@ -8,7 +8,7 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 **Next:** Phase 8: Author colours and book PDF.
 
-The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked and theirs, so leave it alone, and **stage files by explicit path** (`git add docs/handoff.md`, not `git add docs`): in Phase 7 a `git add docs` committed it by mistake and the commit had to be amended. Where the scratchpad disagrees with the README, the README wins.
+The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore` (after a `git add docs` committed it by mistake in Phase 7), so leave it alone. Where it disagrees with the README, the README wins.
 
 ## What Phase 7 built
 
