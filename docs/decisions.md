@@ -212,3 +212,27 @@ Decided with the user after Phase 9: the app works, but its look (default dark-g
 - **Two phases**, because a rewrite of every page doesn't fit one session's context: Phase 10 builds the design system (tokens, fonts, shared components), the app shell, and login/signup; Phase 11 rebuilds the remaining pages on it.
 
 Older entries above say "Phase 10" for Deploy and "Phase 11" for Web Push; they mean Phases 12 and 13 now.
+
+**2026-11-22: The redesign's direction is "Night": a dark, editorial reading app, dark only.**
+Phase 10. Three contrasting story-page mockups were made at phone width: "Notebook" (light paper with ruled lines), "Night" (dark, with the writing box pinned to the bottom) and "Table" (bright game-night cards with player tokens). The user picked Night, then revised it with their own notes, because the first version looked like a generic dark dashboard:
+- **Warm, not blue:** a warm charcoal page (`#141312`), off-white text (`#E6E1D6`) and a warm grey for secondary text.
+- **Sage accent** (`#9DB58A`) for "your turn", focus and active states. Terracotta (`#C86D51`, the user's first idea) was compared with sage and iris on the same screens. Terracotta was dropped for two reasons: it sits too close to the red of destructive actions, and warm charcoal with terracotta and a serif is one of the most common "AI-generated" looks.
+- **Destructive actions have their own red** (`#F08A80`), so "your turn" never looks like "can't be undone".
+- **Newsreader** (a serif) for the story, the titles and the writing box, so drafting looks like the text you're continuing. **Inter** for the interface.
+- **Flat controls,** with no pills or boxed lists. Structure comes from spacing and thin dividers.
+- **Dark only.** One theme to design and keep at WCAG AA. The library reader and the book PDF keep their light paper page.
+
+Story-page layout, for Phase 11:
+- **Uniform prose** while "Show who wrote what" is off: no colours and no numbers.
+- **The newest part gets a thin sage underline** (a shape, not only a colour).
+- **The toggle is a small icon button at the top right.**
+- **The writing box is pinned to the bottom of the screen,** with space under the story so it never covers text.
+- **A "Story info" sheet** holds the turn order, edit requests, "Edit my parts" and the host's tools.
+- **The host sees a one-line "N edit requests are waiting →" notice** under the header, instead of a badge.
+- **The turn limit moves into the writing box's label** ("Write turn 7 · one sentence"), because "one word" and "one sentence" stories have no counter.
+
+Two of the user's notes were adjusted for accessibility:
+- **Input borders are a lighter warm grey** (`#77706A`) rather than the divider colour (`#2E2B29`, 1.3:1). WCAG asks for 3:1 for form-control edges.
+- **13–14 px only for metadata.** Buttons, labels and inputs stay at 15–16 px or more: iPhone Safari zooms the page into any input under 16 px.
+
+The old pages already sit on a dark background, so the "legacy wrapper" planned for a light theme isn't needed. They keep their old classes until Phase 11 rebuilds them.
