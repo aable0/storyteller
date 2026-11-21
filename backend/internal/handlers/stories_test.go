@@ -173,3 +173,37 @@ func TestGetStoryNotFound(t *testing.T) {
 		t.Errorf("stranger's list: got %d %s, want an empty list", r.status, r.body)
 	}
 }
+
+func TestJoinStory(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend := newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+	joinPath := "/api/invites/" + story.InviteToken + "/join"
+
+	r := send(t, app, "POST", joinPath, "", "")
+	wantError(t, r, fiber.StatusUnauthorized, "unauthenticated")
+
+	r = send(t, app, "POST", joinPath, "", friend.cookie)
+	want := fmt.Sprintf(`"storyId":%d`, story.ID)
+	if r.status != fiber.StatusOK || !strings.Contains(r.body, want) || !strings.Contains(r.body, `"alreadyMember":false`) {
+		t.Fatalf("join: got %d %s", r.status, r.body)
+	}
+	r = send(t, app, "POST", joinPath, "", friend.cookie)
+	if r.status != fiber.StatusOK || !strings.Contains(r.body, `"alreadyMember":true`) {
+		t.Errorf("join again: got %d %s, want alreadyMember true", r.status, r.body)
+	}
+
+	// The friend is now a member, but only the host sees the invite token.
+	r = send(t, app, "GET", storyPath(story.ID, ""), "", friend.cookie)
+	got := decodeStory(t, r.body)
+	if len(got.Members) != 2 || got.Members[1].ID != friend.ID {
+		t.Errorf("members = %+v, want the friend second", got.Members)
+	}
+	if strings.Contains(r.body, "inviteToken") {
+		t.Errorf("a non-host member got the invite token: %s", r.body)
+	}
+
+	r = send(t, app, "POST", "/api/invites/no-such-token/join", "", friend.cookie)
+	wantError(t, r, fiber.StatusNotFound, "invite_not_found")
+}

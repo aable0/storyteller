@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { session } from '$lib/session.svelte';
@@ -14,6 +15,25 @@
 		turn ? story?.members.find((member) => member.id === turn.userId) : undefined
 	);
 	const myTurn = $derived(turn !== null && turn.userId === session.user?.id);
+
+	// Only the host gets the token, and joining is only possible while
+	// the story is active.
+	const inviteUrl = $derived(
+		story?.inviteToken && story.status === 'active'
+			? `${page.url.origin}/join/${story.inviteToken}`
+			: ''
+	);
+	let copied = $state(false);
+
+	async function copyInvite() {
+		try {
+			await navigator.clipboard.writeText(inviteUrl);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			// No clipboard access: the link is still there to select by hand.
+		}
+	}
 
 	let showAuthors = $state(false);
 	let refreshing = $state(false);
@@ -124,6 +144,24 @@
 					{/each}
 				</ol>
 			</section>
+
+			{#if inviteUrl}
+				<section>
+					<h2 class="text-lg font-semibold">{m.story_invite_title()}</h2>
+					<p class="mt-1 text-sm text-gray-400">{m.story_invite_hint()}</p>
+					<label for="invite-link" class="sr-only">{m.story_invite_link_label()}</label>
+					<input
+						id="invite-link"
+						readonly
+						value={inviteUrl}
+						onfocus={(event) => event.currentTarget.select()}
+						class="mt-2 block w-full rounded-md border-0 bg-gray-900 px-2 py-1.5 text-sm text-gray-200 ring-1 ring-inset ring-gray-700"
+					/>
+					<button class="btn btn-secondary mt-2 text-sm" onclick={copyInvite}>
+						{copied ? m.story_invite_copied() : m.story_invite_copy()}
+					</button>
+				</section>
+			{/if}
 
 			<button class="btn btn-secondary text-sm" onclick={refresh} disabled={refreshing}>
 				{m.story_refresh()}

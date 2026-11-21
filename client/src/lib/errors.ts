@@ -23,6 +23,8 @@ const messages: Record<string, () => string> = {
 	invalid_title: m.error_invalid_title,
 	invalid_limit: m.error_invalid_limit,
 	story_not_found: m.error_story_not_found,
+	invite_not_found: m.error_invite_not_found,
+	story_finished: m.error_story_finished,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match

@@ -105,7 +105,8 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | ------------ | -------------------------------------------------------------- |
 | `/`          | 🔒 Dashboard: "Start a story" and a plain list of your stories (Phase 4 adds "your turn" badges) |
 | `/stories/new` | 🔒 Create a story: title and contribution limit |
-| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button |
+| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The host also gets the invite link with a Copy button |
+| `/join/[token]` | 🔒 The invite link. Joins the story when it opens (`onMount`, not in `load`, because SvelteKit may run `load` early when a link is hovered), then replaces itself with the story page. Logged-out visitors go through login or signup and come back here via `redirectTo` |
 | `/library`   | 🔒 Library: empty state for now (Phase 4 lists finished stories) |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |

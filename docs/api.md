@@ -45,6 +45,8 @@ Error:
 | `invalid_title`       | 400    | Story title isn't 1–100 characters after trimming |
 | `invalid_limit`       | 400    | `limitType` isn't `word`/`sentence`/`chars`, `limitChars` is missing or outside 10–2000 for `chars`, or is given for another type |
 | `story_not_found`     | 404    | No such story, **or you're not a member of it** (deliberately the same answer). Also for a non-numeric story ID |
+| `invite_not_found`    | 404    | No story has this invite token |
+| `story_finished`      | 409    | The story has ended: it can't be joined or written in any more |
 
 ## Endpoints
 
@@ -177,3 +179,17 @@ The whole story, for members only.
 | ------ | ---- | ---- |
 | 200    | `{ "success": true, "story": { … } }` | You're a member |
 | 404    | `story_not_found` | No such story, not a member, or `:id` isn't a positive number |
+
+### `POST /api/invites/:token/join` 🔒
+
+Joins the story with this invite token: you're added **at the end of the turn order**. Whoever's turn it was keeps it. No body needed. The client's `/join/<token>` page calls this when it opens.
+
+Joining a story you're already in is not an error, so opening the link twice is harmless. That also works after the story has finished.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "storyId": 7, "alreadyMember": false }` | Joined, or `alreadyMember: true` if you were already in it |
+| 404    | `invite_not_found` | Unknown token |
+| 409    | `story_finished` | The story has ended and you're not a member |
+
+The token is 22 URL-safe characters (16 random bytes, base64url). It never expires, and any number of people can use it. Only the host gets it (the `inviteToken` field of the story).

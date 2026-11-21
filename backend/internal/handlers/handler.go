@@ -40,9 +40,11 @@ const (
 	codeInternal           = "internal_error"
 
 	// Stories (Phase 3)
-	codeInvalidTitle  = "invalid_title"
-	codeInvalidLimit  = "invalid_limit"
-	codeStoryNotFound = "story_not_found"
+	codeInvalidTitle   = "invalid_title"
+	codeInvalidLimit   = "invalid_limit"
+	codeStoryNotFound  = "story_not_found"
+	codeInviteNotFound = "invite_not_found"
+	codeStoryFinished  = "story_finished"
 )
 
 // errorResponse sends the standard error shape:

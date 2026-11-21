@@ -56,6 +56,12 @@
 	"story_refresh": "Yenile",
 	"story_back": "Ana sayfaya dön",
 
+	"story_invite_title": "Arkadaşlarını davet et",
+	"story_invite_hint": "Bu bağlantıyı açan, hesabı olan herkes hikâyeye katılır ve sıranın sonuna eklenir.",
+	"story_invite_link_label": "Davet bağlantısı",
+	"story_invite_copy": "Bağlantıyı kopyala",
+	"story_invite_copied": "Kopyalandı!",
+
 	"story_new_title": "Hikâye başlat",
 	"story_new_field_title": "Başlık",
 	"story_new_limit_legend": "Herkes her turda ne kadar yazabilsin?",
@@ -63,6 +69,8 @@
 	"story_new_chars_label": "Tur başına karakter ({min}–{max})",
 	"story_new_sentence_hint": "Esnek bir kural: uygulama yalnızca satır sonlarını ve çok uzun metinleri engeller.",
 	"story_new_submit": "Hikâyeyi oluştur",
+
+	"join_title": "Hikâyeye katılınıyor…",
 
 	"error_invalid_body": "İstekte bir sorun vardı. Lütfen tekrar dene.",
 	"error_invalid_credentials": "Kullanıcı adı ya da şifre yanlış.",
@@ -82,5 +90,7 @@
 	"error_invalid_title": "Başlık 1–100 karakter olmalı.",
 	"error_invalid_limit": "Geçerli bir tur sınırı seç.",
 	"error_story_not_found": "Bu hikâye yok ya da sen bu hikâyenin bir üyesi değilsin.",
+	"error_invite_not_found": "Bu davet bağlantısı çalışmıyor. Tamamını kopyaladığından emin ol.",
+	"error_story_finished": "Bu hikâye zaten bitti.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }
