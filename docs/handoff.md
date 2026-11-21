@@ -18,10 +18,11 @@ The note passed from one session to the next. It's **rewritten at the end of eve
   - wrong method → 405 `method_not_allowed`;
   - any other returned error or a panic → logged, then 500 `internal_error`.
 - **Removed:** the plain-text `GET /test` endpoint.
-- **Tests:** `errors_test.go` needs no DB. The full run with `TEST_DATABASE_URL` has 95 passing tests and subtests.
+- **More codes:** a body over 4 MB → 413 `body_too_large`, and any other 4xx Fiber raises itself → `bad_request` with the status kept. Note: `app.Test` can't send an over-limit body (it returns a Go error), so the test returns `fiber.ErrRequestEntityTooLarge` from a route instead; the real server was checked with curl.
+- **Tests:** `errors_test.go` needs no DB. The full run with `TEST_DATABASE_URL` passes.
 
 **Client: i18n with Paraglide JS v3**
-- **Translations:** `client/messages/en.json` and `tr.json`, 44 keys.
+- **Translations:** `client/messages/en.json` and `tr.json`, 46 keys.
   - Use them with `import { m } from '$lib/paraglide/messages'` → `m.key()`, or `m.key({ param })` for messages with parameters.
   - Keys are `snake_case` with an area prefix: `form_*`, `login_*`, `signup_*`, `nav_*`, `shell_*`, `dashboard_*`, `library_*`, `story_mock_*`, `error_*`.
 - **Settings:** `client/project.inlang/settings.json` holds the locales. `paraglide.config.js` holds the output folder, the strategy and `outputStructure: 'locale-modules'`. That file is shared by the Vite plugin and the CLI, so keep the settings there, not in `vite.config.ts`.
@@ -61,7 +62,8 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ## Open items / manual steps
 
-- **Password manager overlay:** after signing up in Chrome, an **invisible Bitwarden notification overlay** (`<bit-notification-bar-root>`) blocked clicks in a vertical strip around x≈800–1000 px. On desktop that included the Log out button, which therefore did nothing when clicked. Our code works; the click never reached the page. If Log out (or anything on the right side) ever seems dead right after signing up or logging in, dismiss the password manager's "save login?" prompt or reload. Nothing to fix in the app unless it starts happening to friends too.
+- **Password manager overlay:** right after **signing up** in Chrome, an **invisible Bitwarden notification overlay** (`<bit-notification-bar-root>`, its "save login?" prompt) blocked clicks in a vertical strip around x≈800–1000 px. The strip ran down most of the page and survived several full page loads in that tab. On a desktop-width window, Log out was inside it, so clicking it did nothing (`button.click()` from JS worked, so our code is fine). After a plain **login** in a fresh tab there was no overlay, and real clicks on Log out worked. If buttons on the right ever seem dead right after signing up, answer or dismiss the Bitwarden prompt, or open a new tab. Moving Log out would only help if this also happens to friends.
+- **Not re-tested:** a real click on Log out at phone width (390px). The window resize didn't apply on the second run; on the first run the button was visibly on its own second row.
 - **Test accounts in the dev DB:** `curl_25031`, `Browser_Tester` (Phase 1) and `Phase2_Tester` (Phase 2). Delete them if you like:
   `docker compose exec db psql -U storyteller -c "DELETE FROM users WHERE lower(username) IN ('curl_25031','browser_tester','phase2_tester');"`
 - **Still open, decide before Phase 3 or 4:** logins last **24 hours** with no renewal, while turns may be days apart, so friends will log in almost every visit. The options are a longer lifetime (e.g. 30 days) or sliding renewal in `RequireAuth`.
