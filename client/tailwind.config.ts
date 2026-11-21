@@ -27,6 +27,8 @@ export default {
 			fontSize: {
 				/** Metadata only (dates, "Started by…"), never buttons or labels. */
 				meta: ['0.8125rem', { lineHeight: '1.125rem' }],
+				/** Buttons and field labels. */
+				control: ['0.9375rem', { lineHeight: '1.25rem' }],
 				/** Story text and the boxes you write it in. */
 				story: ['1.125rem', { lineHeight: '1.7' }],
 				/** Page and story titles (with font-serif font-semibold). */

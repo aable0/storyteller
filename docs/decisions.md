@@ -258,3 +258,16 @@ It's a JS file rather than values inside the TypeScript Tailwind config so that 
 - until Phase 11 rebuilds the story page, they are also checked on its old text card (`gray-950`) and newest-part highlight (`blue-950`).
 
 The paper palette (the reader) is unchanged.
+
+**2026-11-22: Client tests use Vitest and Testing Library, starting with the ui/ components.**
+Phase 10. The client had no test runner. Until now, client logic was checked through the Go tests (the API) and by hand in Chrome. The shared components carry behaviour that every later page relies on, so they get tests:
+- the two-step confirmation's order and focus handling;
+- buttons vs links;
+- which notices are announced;
+- how fields wire their errors to screen readers.
+
+Chosen with the user:
+- **Vitest**, because it runs on the Vite config SvelteKit already has, so `$lib` and Paraglide work in tests without extra setup.
+- **@testing-library/svelte**, because its queries go through roles and labels, like a screen reader does. A test that finds "the button named Cancel" also checks that it *is* a button named Cancel.
+
+It runs in **jsdom**, a simulated browser, which is enough for behaviour; layout is still checked in Chrome. `npm test` compiles the translations first, like `npm run check`.

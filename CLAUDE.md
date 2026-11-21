@@ -19,7 +19,7 @@ backend/                 Go module `storyteller` (Fiber v2, pgx v5)
   routes/routes.go       NewApp (error handler, middleware) + route registration (`/api/...`)
 client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   src/routes/            pages (file-based routing)
-  src/components/        shared components
+  src/components/        shared components (`ui/`: the design system's building blocks)
   src/lib/               `$lib` alias (`src/lib/paraglide/` is generated, never edit it)
   messages/              UI translations: en.json, tr.json
   project.inlang/        Paraglide (i18n) settings
@@ -42,7 +42,8 @@ Client (run from `client/`):
 - Install: `npm install`
 - Dev server: `npm run dev` (http://localhost:5173)
 - Type check: `npm run check` (compiles the translations first)
-- Lint / format: `npm run lint` / `npm run format`
+- Lint / format: `npm run lint` / `npm run format` (lint also checks the translation keys and the colour contrast)
+- Tests: `npm test` (Vitest + Testing Library, `*.test.ts` next to the code)
 
 Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installed on the host. Use `docker compose exec db psql ...` instead.
 

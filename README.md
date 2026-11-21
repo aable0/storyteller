@@ -182,7 +182,7 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [x] **Design tokens** in the Tailwind config: colours, type scale, spacing, radius and shadows.
   - Fonts are self-hosted and cover Turkish.
   - Text contrast meets WCAG AA. The author colours are re-checked against the new backgrounds.
-- [ ] **Components** in `src/components/ui/`: button, text input and textarea, card/panel, badge, inline confirmation, notice (error, stale, info), empty state and loading state.
+- [x] **Components** in `src/components/ui/`: button, text input and textarea, card/panel, badge, inline confirmation, notice (error, stale, info), empty state and loading state.
 - [ ] **App shell** on the new system: header and navigation (with the "waiting" count), language switcher, page layout and the error page.
 - [ ] **Login and signup** rebuilt on it, as the first real pages.
 - [ ] **Rules written down:** which component to use when, so later UI stays consistent.
@@ -205,7 +205,7 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [ ] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
 - [ ] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
 - [ ] Automated database backups. The stories are the whole point of the app, so don't lose them.
-- [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check` and `npm run lint` on every push.
+- [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check`, `npm run lint` and `npm test` on every push.
 
 ### Phase 13: Web Push notifications (PWA) 🔔
 Comes after Deploy because phone push needs HTTPS, and iOS only delivers web push to an app added to the home screen. So it can only be tested properly on a deployed app.
@@ -294,7 +294,8 @@ TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller
 
 # Client (from client/)
 npm run check   # also compiles the translations
-npm run lint    # also checks that en.json and tr.json have the same keys
+npm run lint    # also checks that en.json and tr.json have the same keys, and colour contrast
+npm test        # component tests (Vitest)
 ```
 
 Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.

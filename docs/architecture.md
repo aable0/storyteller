@@ -144,6 +144,18 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 **Phones:** Most turns are expected to be written on a phone, so the pages are checked at about 390 px. The header wraps to two rows; the story page puts the turn order below the text; "It's your turn! ↓" links down to the writing box; the send button is full width; dashboard rows let the status wrap under a long title; the reader card uses smaller padding.
 
+**The design system's components** are in `src/components/ui/`. `docs/ui-guide.md` says which one to use when.
+
+| Component | What it is |
+| --- | --- |
+| `Button` | Variants `primary`, `secondary`, `danger` and `ghost`. A link when given `href`. At least 44 px tall. `busy` disables it and sets `aria-busy`. `element` is bindable, for moving focus back to it. |
+| `TextField`, `TextArea`, `Select` | Wrapped in `Field`: label, hint or error (`role="alert"`, plus `aria-invalid` and `aria-describedby` on the control) and an optional counter. Other attributes go on to the control. `TextArea serif` uses the story font. Their class lists are in `styles.ts`, each setting every property once. |
+| `InlineConfirm` | The two-step confirmation: a button that opens a question with Cancel, then "Yes". Focus moves to the question and back to the button. Escape cancels. `open` is bindable, and the page decides when it closes. |
+| `Notice` | Tones `error` (role alert), `warning`/`success` (role status) and `info`, with an optional `action`. |
+| `Badge`, `Panel`, `EmptyState`, `Loading` | Small building blocks. |
+
+**Component tests:** Vitest with Testing Library (`npm test`) runs in jsdom. The tests are `*.test.ts` files next to the components; `src/vitest-setup.ts` adds the DOM matchers, and `ui/test-helpers.ts` has `text()` for passing text as a snippet. The Vitest settings are in `vite.config.ts` (the `svelteTesting()` plugin makes Svelte build components for the browser).
+
 Shared components in `src/components/`:
 - `StoryText.svelte`: a story's text as prose (one `<p>` of spans, `whitespace-pre-wrap` on each span, hovering shows the author). With "Show who wrote what" on (`showAuthors`, off by default everywhere), each part is in its author's colour and starts with the author's number as a superscript; `AuthorLegend.svelte` above the text explains them (swatch, number, name). Numbers and colours come from `src/lib/authorColours.ts`: an author's number is their place in the story's `authors` (the byline, keyed by username since the public story has no IDs), and the colour is `palette[(n - 1) % 8]`, from one of two fixed palettes (light shades for the `dark` variant, dark shades for `paper`), written out as full Tailwind class names. A `dark` variant for the story page, which highlights the newest part, and a `paper` one for the reader. `showEdited` (story page only) marks edited parts: in the hover title, and with colours on also as a small visible "(edited)".
 - `StoryReader.svelte`: the book page. A cream card with a serif title, a byline built from the story's `authors` (members plus removed members who wrote a turn) with `Intl.ListFormat` ("alice, bob and cem" / "alice, bob ve cem"), the finished date (`Intl.DateTimeFormat`), the text with a drop cap (`first-letter:` on the paragraph, since `::first-letter` doesn't work on inline spans; left out while author colours are on, because the first character is then the first author's number) and "The End". Below the card is the "Show who wrote what" toggle. It takes a minimal story shape, so it can also show a public story, and a `pdfUrl` for its Download PDF link.

@@ -11,7 +11,9 @@
 		"check:watch": "npm run i18n && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint . && node scripts/check-messages.js && node scripts/check-contrast.js",
-		"i18n": "paraglide-js compile --project ./project.inlang --silent"
+		"i18n": "paraglide-js compile --project ./project.inlang --silent",
+		"test": "npm run i18n && vitest run",
+		"test:watch": "npm run i18n && vitest"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^1.2.5",
@@ -21,11 +23,15 @@
 		"@sveltejs/kit": "^2.0.0",
 		"@sveltejs/vite-plugin-svelte": "^4.0.0",
 		"@tailwindcss/forms": "^0.5.10",
+		"@testing-library/jest-dom": "^6.10.0",
+		"@testing-library/svelte": "^5.4.2",
+		"@testing-library/user-event": "^14.6.1",
 		"autoprefixer": "^10.4.20",
 		"eslint": "^9.18.0",
 		"eslint-config-prettier": "^10.0.1",
 		"eslint-plugin-svelte": "^2.46.1",
 		"globals": "^15.14.0",
+		"jsdom": "^26.1.0",
 		"prettier": "^3.4.2",
 		"prettier-plugin-svelte": "^3.3.3",
 		"prettier-plugin-tailwindcss": "^0.6.10",
@@ -34,7 +40,8 @@
 		"tailwindcss": "^3.4.17",
 		"typescript": "^5.0.0",
 		"typescript-eslint": "^8.20.0",
-		"vite": "^5.4.11"
+		"vite": "^5.4.11",
+		"vitest": "^3.2.7"
 	},
 	"dependencies": {
 		"@fontsource-variable/inter": "^5.3.0",
