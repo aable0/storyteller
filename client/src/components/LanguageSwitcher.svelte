@@ -1,10 +1,19 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale, isLocale, locales, setLocale, type Locale } from '$lib/paraglide/runtime';
+	import Select from './ui/Select.svelte';
+
+	interface Props {
+		/** Show "Language" above the menu (in the account menu), or keep it for screen readers. */
+		showLabel?: boolean;
+	}
+
+	let { showLabel = false }: Props = $props();
 
 	// Each language is written in its own language, so someone who can't
 	// read the current one still recognises theirs. Not translated on purpose.
 	const names: Record<Locale, string> = { en: 'English', tr: 'Türkçe' };
+	const options = locales.map((locale) => ({ value: locale, label: names[locale], lang: locale }));
 
 	function change(event: Event & { currentTarget: HTMLSelectElement }) {
 		const locale = event.currentTarget.value;
@@ -14,15 +23,11 @@
 	}
 </script>
 
-<label class="inline-flex shrink-0 items-center">
-	<span class="sr-only">{m.language_label()}</span>
-	<select
-		value={getLocale()}
-		onchange={change}
-		class="rounded-md border-0 bg-gray-800 py-1 pl-2 pr-8 text-sm text-white ring-1 ring-inset ring-gray-700"
-	>
-		{#each locales as locale (locale)}
-			<option value={locale} lang={locale}>{names[locale]}</option>
-		{/each}
-	</select>
-</label>
+<Select
+	id="language"
+	label={m.language_label()}
+	labelHidden={!showLabel}
+	value={getLocale()}
+	{options}
+	onchange={change}
+/>

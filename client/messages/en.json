@@ -245,5 +245,13 @@
 	"error_edit_unchanged": "The new text is the same as the old one.",
 	"error_edit_request_not_found": "This edit request was already answered, replaced or dropped. The page shows the latest version.",
 	"error_passwords_dont_match": "The passwords don't match.",
-	"ui_loading": "Loading…"
+	"ui_loading": "Loading…",
+	"shell_skip_to_content": "Skip to content",
+	"shell_account_menu": "Account menu",
+	"auth_tagline": "Write stories with your friends, one turn at a time.",
+	"auth_invite_note": "Log in or sign up to join the story you were invited to.",
+	"signup_password_hint": "At least 8 characters",
+	"error_page_title": "Something went wrong",
+	"error_page_not_found_title": "Page not found",
+	"error_page_not_found": "There's nothing at this address. Check the link, or go to the start page."
 }

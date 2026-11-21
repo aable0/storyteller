@@ -245,5 +245,13 @@
 	"error_edit_unchanged": "Yeni metin eskisiyle aynı.",
 	"error_edit_request_not_found": "Bu düzenleme isteği zaten yanıtlandı, değiştirildi ya da düştü. Sayfa son hâli gösteriyor.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor.",
-	"ui_loading": "Yükleniyor…"
+	"ui_loading": "Yükleniyor…",
+	"shell_skip_to_content": "İçeriğe geç",
+	"shell_account_menu": "Hesap menüsü",
+	"auth_tagline": "Arkadaşlarınla sırayla hikâye yaz.",
+	"auth_invite_note": "Davet edildiğin hikâyeye katılmak için giriş yap ya da kaydol.",
+	"signup_password_hint": "En az 8 karakter",
+	"error_page_title": "Bir şeyler ters gitti",
+	"error_page_not_found_title": "Sayfa bulunamadı",
+	"error_page_not_found": "Bu adreste bir şey yok. Bağlantıyı kontrol et ya da başlangıç sayfasına git."
 }
