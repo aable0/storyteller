@@ -65,7 +65,7 @@ Each phase should end with something that works and can be tried out. Tests are 
 ### Phase 2: i18n and app shell 🌍
 - [x] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
 - [x] Move all existing UI text into translation files.
-- [ ] Add a language switcher that remembers your choice.
+- [x] Add a language switcher that remembers your choice.
 - [ ] Build an app layout with navigation (Dashboard, Library, Profile/Logout) to replace the SvelteKit template home page.
 - [x] Make sure the API returns error *codes* the frontend can translate, not only English messages.
 

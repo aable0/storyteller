@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { m } from '$lib/paraglide/messages';
 	import { logout, session } from '$lib/session.svelte';
+	import LanguageSwitcher from '../../components/LanguageSwitcher.svelte';
 
 	let { children } = $props();
 	let loggingOut = $state(false);
@@ -21,6 +22,7 @@
 		<span class="text-sm text-gray-300">
 			{m.shell_signed_in_as({ username: session.user?.username ?? '' })}
 		</span>
+		<LanguageSwitcher />
 		<button class="btn btn-blue" onclick={handleLogout} disabled={loggingOut}
 			>{m.shell_log_out()}</button
 		>

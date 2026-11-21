@@ -105,6 +105,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 - UI text lives in `client/messages/en.json` and `tr.json` (same keys in both; `npm run lint` checks this). Paraglide compiles them into `src/lib/paraglide/` (generated, git-ignored), and components call them as functions: `import { m } from '$lib/paraglide/messages'` then `{m.login_title()}`, or `m.shell_signed_in_as({ username })` for messages with parameters.
 - Settings are in `client/project.inlang/` (`settings.json`: locales; `paraglide.config.js`: output folder and detection strategy).
 - The language is chosen in the browser: the saved choice (`localStorage` key `PARAGLIDE_LOCALE`), else the browser language, else English. `setLocale()` saves it and reloads the page. `getLocale()` returns the current one; the root `+layout.svelte` copies it into `<html lang>`.
+- `src/components/LanguageSwitcher.svelte` is a `<select>` of the languages, each named in its own language ("English", "Türkçe"). It's in the app header and, through `src/routes/(auth)/+layout.svelte`, on the login and signup pages, so the language can be changed before logging in.
 - The generated code is rebuilt by the Vite plugin (`npm run dev` / `build`) and by `npm run i18n`, which `npm run check` runs first.
 
 ### Talking to the API

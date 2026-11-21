@@ -19,6 +19,8 @@
 	"signup_have_account": "Already have an account?",
 	"signup_login_link": "Log in",
 
+	"language_label": "Language",
+
 	"shell_signed_in_as": "Signed in as {username}",
 	"shell_log_out": "Log out",
 

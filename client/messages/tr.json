@@ -19,6 +19,8 @@
 	"signup_have_account": "Zaten hesabın var mı?",
 	"signup_login_link": "Giriş yap",
 
+	"language_label": "Dil",
+
 	"shell_signed_in_as": "{username} olarak giriş yapıldı",
 	"shell_log_out": "Çıkış yap",
 
