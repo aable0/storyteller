@@ -16,8 +16,10 @@ import (
 // roughly a quarter of a second, which every login and signup pays.
 const bcryptCost = 12
 
-// tokenLifetime is how long a login stays valid.
-const tokenLifetime = 24 * time.Hour
+// tokenLifetime is how long a login stays valid. Turns can be days
+// apart, so a short lifetime would mean logging in on almost every
+// visit (see docs/decisions.md).
+const tokenLifetime = 30 * 24 * time.Hour
 
 // HashPassword returns a bcrypt hash of the password. It fails with
 // bcrypt.ErrPasswordTooLong for passwords over 72 bytes.

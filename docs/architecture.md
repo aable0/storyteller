@@ -52,7 +52,7 @@ Settings come from environment variables. In development they're read from `back
 
 1. `POST /api/register` or `POST /api/login` with JSON credentials.
 2. On register, the input is validated first (`validateRegister`), so bad requests never pay for bcrypt. Then the password is hashed with bcrypt (cost 12) and the user is inserted. On login, an unknown username and a wrong password get the same 401 `invalid_credentials`. For an unknown user a dummy bcrypt check still runs, so the response time doesn't give it away either.
-3. The backend signs a JWT (HS256, `SECRET_KEY`) whose only claims are `sub` (user ID), `iat` and `exp` (24h).
+3. The backend signs a JWT (HS256, `SECRET_KEY`) whose only claims are `sub` (user ID), `iat` and `exp` (30 days).
 4. The JWT is set as the `jwt` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` unless `PRODUCTION=false`, expiring with the token. `Handler.authCookie` builds it, so setting and clearing it use identical attributes.
 5. On protected routes, `RequireAuth` (`internal/handlers/middleware.go`) runs before the handler:
    - it reads the cookie, verifies it with `ParseToken` (HS256 only, `exp` required, numeric `sub`), and loads the user with `db.GetUserByID`;

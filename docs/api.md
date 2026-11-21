@@ -104,7 +104,7 @@ Returns the logged-in user. Clients call it on page load to find out whether som
 
 ### The `jwt` cookie
 
-An HS256 JWT signed with `SECRET_KEY`. Its only claims are `sub` (the user ID, as a string), `iat` and `exp` (24 hours). The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` unless `PRODUCTION=false`, and expires together with the token.
+An HS256 JWT signed with `SECRET_KEY`. Its only claims are `sub` (the user ID, as a string), `iat` and `exp` (30 days). The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` unless `PRODUCTION=false`, and expires together with the token.
 
 Protected endpoints answer `401 unauthenticated` if the cookie is missing, invalid, expired, from before Phase 1 (no `sub`), or belongs to a deleted user.
 
