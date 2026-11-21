@@ -26,9 +26,14 @@ docs/                    architecture.md, api.md, decisions.md, handoff.md (sess
 
 ## Commands
 
+Database (run from the repo root):
+- Start / stop: `docker compose up -d` / `docker compose down` (`down -v` wipes all data)
+- SQL shell: `docker compose exec db psql -U storyteller` (add `-d storyteller_test` for the test DB)
+
 Backend (run from `backend/`):
-- Run: `go run ./cmd/main.go` (needs `backend/.env` and a reachable Postgres)
+- Run: `go run ./cmd/main.go` (needs `backend/.env` and the Docker DB; migrations apply on startup)
 - Build / vet / test: `go build ./... && go vet ./... && go test ./...`
+- DB tests are **skipped** unless `TEST_DATABASE_URL` is set. Run them with `TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller_test?sslmode=disable' go test ./...`
 - Format: `gofmt -w .`
 
 Client (run from `client/`):
@@ -37,11 +42,11 @@ Client (run from `client/`):
 - Type check: `npm run check`
 - Lint / format: `npm run lint` / `npm run format`
 
-Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installed. Use `docker exec` into the Postgres container instead.
+Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installed on the host. Use `docker compose exec db psql ...` instead.
 
 ## Conventions
 
-- **Go:** gofmt formatting. Never ignore returned errors. Handlers return JSON. Keep SQL in `internal/db`. Use pgx v5 only (never the v3 `github.com/jackc/pgx` import).
+- **Go:** gofmt formatting. Never ignore returned errors. Handlers return JSON. Keep SQL in `internal/db`. Schema changes go in a new numbered file in `internal/db/migrations/` (never edit an applied one). Use pgx v5 only (never the v3 `github.com/jackc/pgx` import).
 - **Svelte:** Svelte 5 runes (`$props`, `$state`, `$derived`) and the new event syntax (`onsubmit`, not `on:submit`). Use Prettier settings from `client/.prettierrc` (tabs, single quotes, width 100).
 - **UI text:** once i18n exists (Phase 2), never hard-code user-facing strings. Add them to both `en` and `tr`.
 - **API errors:** return a stable machine-readable error code alongside the message, so the frontend can translate it.
