@@ -157,6 +157,15 @@ func TestCreateAndGetStory(t *testing.T) {
 	if !strings.Contains(r.body, holder) {
 		t.Errorf("list: want %s in %s", holder, r.body)
 	}
+	// And its members and size, for the dashboard's rows. An active
+	// story has no byline or opening in the list.
+	members := fmt.Sprintf(`"members":[{"id":%d,"username":%q}],"partCount":0,"lastActivityAt":`, host.ID, host.Username)
+	if !strings.Contains(r.body, members) {
+		t.Errorf("list: want %s in %s", members, r.body)
+	}
+	if strings.Contains(r.body, `"opening"`) || strings.Contains(r.body, `"authors"`) {
+		t.Errorf("list: an active story has no opening or authors: %s", r.body)
+	}
 }
 
 func TestCreateStoryValidation(t *testing.T) {

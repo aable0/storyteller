@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -83,7 +84,25 @@ type StorySummary struct {
 	// TurnHolder is the member who writes next, or nil once the story
 	// is finished. The dashboard uses it for its "your turn" badges.
 	TurnHolder *UserRef `json:"turnHolder"`
+	// Members are the current members, in turn order.
+	Members []UserRef `json:"members"`
+	// PartCount is how many turns were written (skips don't count).
+	PartCount int `json:"partCount"`
+	// LastActivityAt is when anything last happened: the story was
+	// made, a turn was written or skipped, a part was edited, or the
+	// story ended.
+	LastActivityAt time.Time `json:"lastActivityAt"`
+	// Authors (the byline) and Opening (the start of the first part)
+	// are only set for finished stories, for the library's cards. An
+	// active story's list entry never carries any of its text, so
+	// blind mode can't leak through it.
+	Authors []UserRef `json:"authors,omitempty"`
+	Opening *string   `json:"opening,omitempty"`
 }
+
+// openingLength is how many characters of the first part a finished
+// story's list entry carries.
+const openingLength = 140
 
 // Member is a story member, in turn order.
 type Member struct {
@@ -206,13 +225,23 @@ func CreateStory(ctx context.Context, s NewStory) (int64, error) {
 }
 
 // ListStoriesForUser returns the stories the user is a member of,
-// newest first, each with whose turn it is.
+// newest first, each with whose turn it is, its members, how many parts
+// it has and when it last changed. Finished stories also get their
+// byline and the start of their text.
 func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, error) {
 	// The turn holder is the member at the story's turn_position. The
 	// LEFT JOINs leave tu.id and tu.username NULL for a finished story,
-	// where nobody has the turn.
+	// where nobody has the turn. GREATEST skips NULLs (no parts yet, no
+	// edits, not finished).
 	rows, err := DB.Query(ctx,
-		`SELECT s.id, s.title, s.status, s.created_at, s.finished_at, tu.id, tu.username
+		`SELECT s.id, s.title, s.status, s.created_at, s.finished_at, tu.id, tu.username,
+		        (SELECT count(*) FROM contributions c WHERE c.story_id = s.id AND NOT c.skipped),
+		        GREATEST(s.created_at, s.finished_at,
+		                 (SELECT max(GREATEST(c.created_at, c.edited_at)) FROM contributions c WHERE c.story_id = s.id)),
+		        CASE WHEN s.status = 'finished' THEN
+		            (SELECT c.text FROM contributions c WHERE c.story_id = s.id AND NOT c.skipped
+		             ORDER BY c.turn_number LIMIT 1)
+		        END
 		 FROM stories s
 		 JOIN story_members m ON m.story_id = s.id
 		 LEFT JOIN story_members tm
@@ -224,19 +253,124 @@ func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, erro
 		return nil, fmt.Errorf("list stories: %w", err)
 	}
 	stories, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (StorySummary, error) {
-		var s StorySummary
+		s := StorySummary{Members: []UserRef{}}
 		var holderID *int64
 		var holderName *string
-		err := row.Scan(&s.ID, &s.Title, &s.Status, &s.CreatedAt, &s.FinishedAt, &holderID, &holderName)
+		err := row.Scan(&s.ID, &s.Title, &s.Status, &s.CreatedAt, &s.FinishedAt, &holderID, &holderName,
+			&s.PartCount, &s.LastActivityAt, &s.Opening)
 		if holderID != nil && holderName != nil {
 			s.TurnHolder = &UserRef{ID: *holderID, Username: *holderName}
+		}
+		if s.Opening != nil {
+			opening := shorten(*s.Opening, openingLength)
+			s.Opening = &opening
 		}
 		return s, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list stories: %w", err)
 	}
+	if len(stories) == 0 {
+		return stories, nil
+	}
+
+	byID := make(map[int64]*StorySummary, len(stories))
+	ids := make([]int64, 0, len(stories))
+	for i := range stories {
+		byID[stories[i].ID] = &stories[i]
+		ids = append(ids, stories[i].ID)
+	}
+	if err := addSummaryMembers(ctx, ids, byID); err != nil {
+		return nil, err
+	}
+	if err := addSummaryAuthors(ctx, ids, byID); err != nil {
+		return nil, err
+	}
 	return stories, nil
+}
+
+// addSummaryMembers fills in every listed story's members, in turn
+// order, with one query for the whole list.
+func addSummaryMembers(ctx context.Context, ids []int64, byID map[int64]*StorySummary) error {
+	rows, err := DB.Query(ctx,
+		`SELECT m.story_id, u.id, u.username
+		 FROM story_members m JOIN users u ON u.id = m.user_id
+		 WHERE m.story_id = ANY($1)
+		 ORDER BY m.story_id, m.position`, ids)
+	if err != nil {
+		return fmt.Errorf("list story members: %w", err)
+	}
+	var storyID int64
+	var u UserRef
+	_, err = pgx.ForEachRow(rows, []any{&storyID, &u.ID, &u.Username}, func() error {
+		s := byID[storyID]
+		s.Members = append(s.Members, u)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("list story members: %w", err)
+	}
+	return nil
+}
+
+// addSummaryAuthors fills in the byline of every finished story in the
+// list (see bylineAuthors): its members, then removed members who
+// wrote, in the order they first wrote. Only each author's first part
+// is read, not the whole text.
+func addSummaryAuthors(ctx context.Context, ids []int64, byID map[int64]*StorySummary) error {
+	rows, err := DB.Query(ctx,
+		`SELECT story_id, author_id, username FROM (
+		     SELECT DISTINCT ON (c.story_id, c.author_id) c.story_id, c.author_id, u.username, c.turn_number
+		     FROM contributions c
+		     JOIN stories s ON s.id = c.story_id
+		     JOIN users u ON u.id = c.author_id
+		     WHERE c.story_id = ANY($1) AND s.status = 'finished' AND NOT c.skipped
+		     ORDER BY c.story_id, c.author_id, c.turn_number
+		 ) first_parts
+		 ORDER BY story_id, turn_number`, ids)
+	if err != nil {
+		return fmt.Errorf("list story authors: %w", err)
+	}
+	writers := make(map[int64][]Contribution)
+	var storyID int64
+	var author UserRef
+	_, err = pgx.ForEachRow(rows, []any{&storyID, &author.ID, &author.Username}, func() error {
+		writers[storyID] = append(writers[storyID], Contribution{Author: author})
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("list story authors: %w", err)
+	}
+	for _, s := range byID {
+		if s.Status != StatusFinished {
+			continue
+		}
+		members := make([]Member, len(s.Members))
+		for i, m := range s.Members {
+			members[i] = Member{ID: m.ID, Username: m.Username}
+		}
+		s.Authors = bylineAuthors(members, writers[s.ID])
+	}
+	return nil
+}
+
+// shorten cuts text to at most max characters (runes, not bytes), at a
+// word break if there's one in the second half, and adds "…". Line
+// breaks become spaces: it's shown as one line.
+func shorten(text string, max int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	runes := []rune(text)
+	if len(runes) <= max {
+		return text
+	}
+	cut := max
+	for i := max; i > max/2; i-- {
+		if runes[i] == ' ' {
+			cut = i
+			break
+		}
+	}
+	return strings.TrimRight(string(runes[:cut]), " ,;:") + "…"
 }
 
 // storyColumns is the SELECT list (and FROM) that loadStory scans.

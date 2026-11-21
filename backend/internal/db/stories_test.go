@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"storyteller/internal/db"
 	"storyteller/internal/testdb"
@@ -389,6 +391,107 @@ func TestListShowsTurnHolder(t *testing.T) {
 	}
 	if s := findSummary(t, friend, id); s.TurnHolder != nil || s.FinishedAt == nil || s.Status != db.StatusFinished {
 		t.Errorf("finished: turnHolder %+v, finishedAt %v, status %q", s.TurnHolder, s.FinishedAt, s.Status)
+	}
+}
+
+func TestListShowsMembersPartsAndActivity(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+
+	s := findSummary(t, b, id)
+	if s.PartCount != 0 || !s.LastActivityAt.Equal(s.CreatedAt) {
+		t.Errorf("new story: partCount %d, lastActivityAt %v, want 0 and the creation time %v",
+			s.PartCount, s.LastActivityAt, s.CreatedAt)
+	}
+	var names []string
+	for _, m := range s.Members {
+		names = append(names, m.Username)
+	}
+	if want := fmt.Sprint([]string{a.Username, b.Username, c.Username}); fmt.Sprint(names) != want {
+		t.Errorf("members = %v, want %v (turn order)", names, want)
+	}
+
+	write(t, id, a)
+	write(t, id, b)
+	skip(t, id, a, c) // a skip isn't a part, but it is activity
+	s = findSummary(t, a, id)
+	if s.PartCount != 2 {
+		t.Errorf("partCount = %d, want 2 (the skip doesn't count)", s.PartCount)
+	}
+	if !s.LastActivityAt.After(s.CreatedAt) {
+		t.Errorf("lastActivityAt %v isn't after the creation %v", s.LastActivityAt, s.CreatedAt)
+	}
+	if s.Opening != nil || s.Authors != nil {
+		t.Errorf("active story: opening %v, authors %v, want neither (no text in the list)", s.Opening, s.Authors)
+	}
+
+	if err := db.EndStory(ctx, id, a.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	s = findSummary(t, c, id)
+	if s.Opening == nil || *s.Opening != "turn 1" {
+		t.Errorf("finished: opening = %v, want the first part", s.Opening)
+	}
+	if s.FinishedAt == nil || s.LastActivityAt.Before(*s.FinishedAt) {
+		t.Errorf("finished: lastActivityAt %v, want at least finishedAt %v", s.LastActivityAt, s.FinishedAt)
+	}
+}
+
+func TestListNeverSendsBlindText(t *testing.T) {
+	testdb.Setup(t)
+	a, b := newUser(t, "a"), newUser(t, "b")
+	id, token := newBlindStory(t, a, 1)
+	join(t, token, b)
+	write(t, id, a)
+	write(t, id, b)
+	if s := findSummary(t, b, id); s.Opening != nil || s.PartCount != 2 {
+		t.Errorf("blind story: opening %v, partCount %d, want no text and 2", s.Opening, s.PartCount)
+	}
+}
+
+func TestListAuthorsOfFinishedStory(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c, d := newUser(t, "a"), newUser(t, "b"), newUser(t, "c"), newUser(t, "d")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	join(t, token, d)
+	write(t, id, a)
+	write(t, id, b)
+	skip(t, id, a, c)
+	write(t, id, d)
+	remove(t, id, a, b, false) // wrote: stays in the byline
+	remove(t, id, a, c, true)  // only skipped: leaves it
+	if err := db.EndStory(ctx, id, a.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+
+	// The same byline as the story itself (TestAuthorsIncludeRemovedWriters).
+	full, err := db.GetStoryForMember(ctx, id, a.ID)
+	if err != nil {
+		t.Fatalf("GetStoryForMember: %v", err)
+	}
+	if got, want := fmt.Sprint(findSummary(t, a, id).Authors), fmt.Sprint(full.Authors); got != want {
+		t.Errorf("list authors = %v, want the story's byline %v", got, want)
+	}
+}
+
+func TestShorten(t *testing.T) {
+	long := strings.Repeat("çay ", 50) // 200 characters, 2 bytes for each ç
+	got := db.Shorten(long, 140)
+	if n := utf8.RuneCountInString(got); n > 141 || !strings.HasSuffix(got, "…") {
+		t.Errorf("Shorten: %d characters (%q), want at most 140 plus …", n, got)
+	}
+	if strings.HasSuffix(got, " …") || strings.Contains(got, "  ") {
+		t.Errorf("Shorten: %q should cut at a word break, without a trailing space", got)
+	}
+	if got := db.Shorten("short\nline", 140); got != "short line" {
+		t.Errorf("Shorten(short text) = %q, want it whole, on one line", got)
 	}
 }
 

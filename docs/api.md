@@ -199,14 +199,22 @@ Request:
 
 ### `GET /api/stories` 🔒
 
-The stories you're a member of, newest first, each with whose turn it is.
+The stories you're a member of, newest first, each with whose turn it is, who is in it and how far along it is.
 
 | Status | Body |
 | ------ | ---- |
-| 200    | `{ "success": true, "stories": [{ "id": 7, "title": "…", "status": "active", "createdAt": "…", "finishedAt": null, "turnHolder": { "id": 2, "username": "bob" } }] }` (an empty list is `[]`) |
+| 200    | `{ "success": true, "stories": [{ "id": 7, "title": "…", "status": "active", "createdAt": "…", "finishedAt": null, "turnHolder": { "id": 2, "username": "bob" }, "members": [{ "id": 1, "username": "alice" }, { "id": 2, "username": "bob" }], "partCount": 16, "lastActivityAt": "…" }] }` (an empty list is `[]`) |
 
 - `turnHolder`: the member who writes the next turn, or `null` once the story is finished. The dashboard compares it with the logged-in user for its "Your turn" badges and the count in the navigation.
 - `finishedAt`: set once the story is finished (the library sorts by it).
+- `members`: the current members, in turn order.
+- `partCount`: how many turns were written (skipped turns don't count).
+- `lastActivityAt`: the latest of: the story was created, a turn was written or skipped, a part was edited, the story ended.
+- **Finished stories only** also have:
+  - `authors`: the byline, as in `GET /api/stories/:id`;
+  - `opening`: the start of the first part, on one line, at most 140 characters plus "…", cut at a word break (absent if nothing was written).
+
+  An active story's entry never carries any of its text, so blind mode can't leak through the list.
 
 ### `GET /api/stories/:id` 🔒
 

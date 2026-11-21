@@ -19,6 +19,16 @@ export interface StorySummary {
 	finishedAt: string | null;
 	/** Who writes next; null once the story is finished. */
 	turnHolder: UserRef | null;
+	/** The current members, in turn order. */
+	members: UserRef[];
+	/** How many turns were written (skips don't count). */
+	partCount: number;
+	/** When anything last happened in the story. */
+	lastActivityAt: string;
+	/** Finished stories only: the byline. */
+	authors?: UserRef[];
+	/** Finished stories only: the start of the first part, on one line. */
+	opening?: string;
 }
 
 /** The active stories where it's this user's turn. */
