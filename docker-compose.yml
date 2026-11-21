@@ -1,0 +1,27 @@
+# Local development database. Start with: docker compose up -d
+# These credentials are for local development only (see docs/decisions.md).
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: storyteller
+      POSTGRES_PASSWORD: storyteller
+      POSTGRES_DB: storyteller
+    ports:
+      # Bound to 127.0.0.1 so only this machine can connect.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Since Postgres 18 the image keeps its data under /var/lib/postgresql/<major>/,
+      # so the volume is mounted one level up from the old .../data path.
+      - pgdata:/var/lib/postgresql
+      # Scripts here run once, when the volume is first created.
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storyteller -d storyteller"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

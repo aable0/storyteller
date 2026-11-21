@@ -39,3 +39,6 @@ Adding i18n later would mean rewriting every page's strings.
 
 **2026-11-21: Don't rewrite git history to remove the committed `.env`.**
 The repo is private, so it's enough to untrack the file and change the secrets it contained.
+
+**2026-11-21: Local PostgreSQL runs in Docker Compose, with dev-only credentials committed in `docker-compose.yml`.**
+`psql` and a system Postgres aren't installed, and Docker makes the database reproducible (`docker compose down -v` resets it). The credentials (`storyteller`/`storyteller`) are only for this local container. The port is bound to `127.0.0.1`, so nothing outside the machine can reach it. Production (Phase 5) will use real secrets that aren't in the repo. A second database, `storyteller_test`, is created by `docker/postgres/init.sql` so tests never touch development data. Postgres 19 is used because the project is new and has no data to migrate.
