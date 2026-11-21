@@ -4,7 +4,7 @@ StoryTeller is a small web app for writing stories together with friends, one tu
 
 The person who creates a story (the **host**) invites friends with a link. Members take turns in a fixed order (strict round-robin), each adding the next piece of the story. It is **asynchronous and long-running**: there's no live session to stay in. You open the app, see it's your turn, read what the others wrote, and write your part whenever you get to it, whether that's in five minutes or two days. When the host decides the story is finished, they end it and it moves into the **library**, where members can reread it and share a read-only link.
 
-It's built for a private group of friends, not as a public platform. Problems that only matter at public scale (moderation, abuse protection, stalled players, scaling) are deliberately postponed. See [Later / if we go public](#later--if-we-go-public).
+It's built for a private group of friends, not as a public platform. Problems that only matter at public scale (moderation, abuse protection, scaling) are deliberately postponed. See [Later / if we go public](#later--if-we-go-public).
 
 ---
 
@@ -98,19 +98,107 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] Auto-refresh without real-time: the story page and dashboard refetch when you come back to the tab, and poll lightly (about every 20 s) while the tab is visible. No polling in hidden tabs, no refresh while a turn is being sent, and text being typed is kept. The tab title shows when it's your turn.
 - [x] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
 
-### Phase 5: Deploy 🌐
+> **Phases 5–9 were added before deploying** (see `docs/decisions.md`), and Web Push comes after Deploy. In every one of these phases, all new UI text is in English and Turkish, and the phase has its own tests.
+>
+> **Blind mode is enforced by the server, and every later phase must respect it.** While a blind story is active, its hidden text never leaves the API. That covers story pages, edit requests, live-update events and notifications. Events and notifications never carry story text.
+
+### Phase 5: Host turn controls 🎛️
+- [ ] **Skip:** the host can skip the current turn, anyone's, their own included. The turn passes to the next member. The skip is recorded, so turn numbers stay in order and blind mode can leave skips out. For now it isn't shown in the story view.
+- [ ] **Remove:** the host can remove any member except themselves.
+  - [ ] Their past contributions stay, still under their name (byline, "who wrote what", public page).
+  - [ ] If it was their turn, the turn passes to the next member.
+  - [ ] When removing someone, the host chooses between two options:
+    - **allow rejoining:** the invite link works for them again and adds them at the end of the turn order;
+    - **block:** the invite link refuses them.
+  - [ ] A removed member loses access. The story leaves their dashboard and library, and its pages answer as if they had never been a member.
+- [ ] **Turn order with gaps:** today the next turn is "position mod member count, plus 1", which assumes positions 1…N with no gaps. Removing someone breaks that, so the next turn becomes "the next remaining position".
+- [ ] **Tests:**
+  - skipping (including the host's own turn);
+  - removing the turn holder;
+  - rejoining versus being blocked;
+  - a removed member getting 404s;
+  - turn order after removals and rejoins.
+
+### Phase 6: Blind mode 🙈
+- [ ] **Visibility mode:** chosen when the story is created and locked afterwards. It is either `full` (everyone sees everything, as now) or `blind` with a number *N* from 1 to 10.
+- [ ] **Blind stories:** while active, every member, the host included, sees only the last *N* written contributions (skips don't count). The full story unlocks once it's finished (library and share link).
+- [ ] **Server-side:** the API never sends hidden text (see the note above).
+- [ ] **UI:**
+  - the mode on the create form;
+  - the story page shows the mode and says that earlier text is hidden until the end.
+- [ ] **Tests:** the window of visible contributions (including skips), and that hidden text never leaves the API.
+
+### Phase 7: Contribution edits ✏️
+- [ ] **No deleting.** Every edit locks once the story is finished.
+- [ ] **Edit requests:** members other than the host send an edit request (the proposed text) for any of their own contributions. The host approves or rejects it.
+- [ ] **Host edits:** the host's edits to their **own** contributions apply at once. The host can't edit other members' text.
+- [ ] **Rules for every edit:**
+  - it must pass the story's contribution limit;
+  - it never blocks the current turn: turns go on while a request is pending.
+- [ ] **Blind mode:** only contributions that are currently visible can be edited.
+  - Open question for the phase plan: what happens to a pending request whose contribution drops out of view before the host answers? The host must not see hidden text.
+- [ ] **Seeing requests:**
+  - the host sees pending requests;
+  - the requester sees whether theirs was approved or rejected.
+- [ ] **Clean-up:** pending requests are dropped when the story is finished or the requester is removed.
+- [ ] **Tests:**
+  - the request, approve and reject flow;
+  - host edits;
+  - limit checks;
+  - edits locked after finishing;
+  - the blind-mode rules.
+
+### Phase 8: Author colours and book PDF 🎨
+- [ ] **Author colours:** "Show who wrote what" becomes colour coding.
+  - Each member gets a colour, with a legend.
+  - It appears on active stories, the library reader and public share pages.
+  - It's off by default everywhere.
+  - Colours must be readable on both the dark page and the paper page, and colour must not be the only way to tell authors apart.
+- [ ] **Book PDF:** finished stories get a direct `.pdf` download, from the library and from the public share page.
+  - It matches the library's book layout.
+  - It never has author colours.
+  - Turkish and other Unicode text render correctly (embedded font).
+- [ ] **Tests.**
+
+### Phase 9: Live updates (SSE) ⚡
+- [ ] **Server-Sent Events:** one-way pushes to open tabs (dashboard and story page) for:
+  - a turn written or skipped;
+  - a member joining or being removed;
+  - an edit requested or applied;
+  - a story finished.
+- [ ] **What's left out:** no typing indicators, no online presence.
+- [ ] **Event content:** an event says only *what* changed. The page then refetches through the normal API, so blind-mode filtering stays in one place.
+- [ ] **Typed text is kept** when an update arrives.
+- [ ] **Fallback:** polling and the refetch on returning to the tab stay.
+- [ ] **Tests.**
+
+### Phase 10: Deploy 🌐
 - [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).
 - [ ] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
-- [ ] HTTPS, secure cookies, and production CORS settings.
+- [ ] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
 - [ ] Automated database backups. The stories are the whole point of the app, so don't lose them.
 - [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check` and `npm run lint` on every push.
 
+### Phase 11: Web Push notifications (PWA) 🔔
+Comes after Deploy because phone push needs HTTPS, and iOS only delivers web push to an app added to the home screen. So it can only be tested properly on a deployed app.
+- [ ] **PWA basics:** a web app manifest, icons and a service worker, plus a note for iOS users about "Add to Home Screen".
+- [ ] **Settings:**
+  - a per-user on/off toggle, on a new settings page;
+  - clicking a notification opens the story.
+- [ ] **When to notify:**
+  - **your turn;**
+  - **turn completed:** sent to the other current members. The next player gets only "your turn", not both.
+  - **edit requests:** submitted (to the host), approved or rejected (to the requester);
+  - **story finished.**
+- [ ] **Content:** notifications are in the user's language and contain no story text.
+- [ ] **Keys:** VAPID keys are config. The private key is a secret and goes in `.env`.
+- [ ] **Tests.**
+
 ### Later / if we go public
 These were left out on purpose. Reconsider them if the app grows beyond our friend group.
-- Email, browser push or Telegram/Discord "your turn" notifications.
-- Live updates (SSE or WebSockets) instead of polling. **Planned** once the app has proven fun with friends; Phase 4's polling is the stopgap (see `docs/decisions.md`).
-- Turn timers, letting the host skip or kick a member, and leaving a story.
-- Editing or undoing your last contribution.
+- Email or Telegram/Discord "your turn" notifications.
+- Turn timers, and members leaving a story by themselves.
+- Deleting contributions.
 - Profiles and avatars.
 - Moderation, rate limiting, abuse protection and password reset.
 - Tags, search and public discovery of stories.
@@ -121,9 +209,9 @@ These were left out on purpose. Reconsider them if the app grows beyond our frie
 
 These decisions weren't discussed explicitly and were filled in with simple defaults:
 
-- A contribution **can't be edited or deleted** once it's submitted.
+- A contribution **can't be deleted** once it's submitted. It can't be edited yet either; edits come in Phase 7.
 - A **"one sentence"** limit is a soft rule (UI hint plus a basic check). Only the character limit is strictly enforced.
-- Members **can't leave** a story yet, and the turn order can't be rearranged.
+- Members **can't leave** a story by themselves (from Phase 5 the host can remove them), and the turn order can't be rearranged.
 - The **host is also a normal player** and takes the first turn.
 - Invite links **never expire** and can be used by any number of people.
 - Only story **members** can see an active story. Public share links exist only for finished stories.

@@ -6,7 +6,9 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 **Last finished:** Phase 4: Dashboard and library (2026-11-21).
 
-**Next:** Phase 5: Deploy.
+**Next:** Phase 5: Host turn controls (skip and remove).
+
+**Roadmap re-planned after Phase 4** (README, and `docs/decisions.md` dated 2026-11-21): new Phases 5–9 come before deploying. They are host controls, blind mode, edits, author colours with a PDF, and SSE. Deploy is now **Phase 10**, and Web Push is **Phase 11**. The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked and theirs, so leave it alone. Where it disagrees with the README (edit rules, "websocket"), the README wins.
 
 ## What Phase 4 built
 
@@ -100,7 +102,17 @@ The note passed from one session to the next. It's **rewritten at the end of eve
   ```
 - **Browser:** Chrome is logged in as `P3_Alice`, with the interface set to English.
 
-## Notes and pitfalls for Phase 5
+## Notes for Phase 5 (host turn controls)
+
+- **The turn engine assumes positions 1…N with no gaps.** Removing a member breaks that. The places that assume it:
+  - `db.AddContribution` advances the turn with `turn_position % <member count> + 1`;
+  - `Story.CurrentTurn()` (its "can't happen" comment);
+  - the `story_members.position` comment in migration `00003` (don't edit that migration; add a new one).
+- **The next turn number is `MAX(turn_number) + 1`** over `contributions`. However skips are recorded, they must keep this sequence intact. Blind mode (Phase 6) has to tell skips apart from written turns.
+- **Membership checks are everywhere** (`memberPosition`, the `story_members` join in `ListStoriesForUser`, `GetStoryForMember`). A removed member must fail all of them, while their contributions still resolve to their username.
+- **Joining:** `JoinStory` today is "insert at the end, or `alreadyMember`". It must now also handle "removed, may rejoin" and "blocked".
+
+## Notes for Phase 10 (Deploy)
 
 - **Static adapter (SPA fallback):** with `adapter-static`, every route (`/stories/7`, `/library/5`, and especially the **public** `/read/<token>`, which people open cold from a chat message) must fall back to the SPA's `index.html` (`fallback` option), or they 404 on a fresh load.
 - **Links are built from the client's origin:** invite and share links use `page.url.origin`. They'll be right automatically once deployed, but a link copied in development points at `localhost`.

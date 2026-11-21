@@ -19,7 +19,7 @@ Public-scale concerns (moderation, rate limiting, stalled players, scaling) are 
 Little code existed, so a rewrite would have been cheap, but the stack works and fits the project. Dependencies will be updated along the way.
 
 **2026-11-21: Strict round-robin turns, no timers or skipping.**
-In a small friend group an absent player isn't a real problem. Skip, kick and timer features are postponed.
+In a small friend group an absent player isn't a real problem. Skip, kick and timer features are postponed. *Partly superseded on 2026-11-21:* the host will be able to skip and remove members (Phase 5). There are still no timers.
 
 **2026-11-21: Accounts required to join a story.**
 This reuses the existing auth. Guest joining (invite link plus a nickname) was considered and rejected for now.
@@ -32,7 +32,7 @@ There's no fixed story length. Only the character limit is strictly enforced. "O
 **2026-11-21: Finished stories are kept in a library, with a public read-only share link.**
 
 **2026-11-21: "Your turn" notifications are in-app only (dashboard badges).**
-Email, push and chat-bot notifications are postponed.
+Email, push and chat-bot notifications are postponed. *Superseded on 2026-11-21:* browser Web Push is planned for Phase 11. Email and chat bots are still postponed.
 
 **2026-11-21: The interface is bilingual (English and Turkish) through i18n, set up in Phase 2, before the main feature work.**
 Adding i18n later would mean rewriting every page's strings.
@@ -41,16 +41,16 @@ Adding i18n later would mean rewriting every page's strings.
 The repo is private, so it's enough to untrack the file and change the secrets it contained.
 
 **2026-11-21: Local PostgreSQL runs in Docker Compose, with dev-only credentials committed in `docker-compose.yml`.**
-`psql` and a system Postgres aren't installed, and Docker makes the database reproducible (`docker compose down -v` resets it). The credentials (`storyteller`/`storyteller`) are only for this local container. The port is bound to `127.0.0.1`, so nothing outside the machine can reach it. Production (Phase 5) will use real secrets that aren't in the repo. A second database, `storyteller_test`, is created by `docker/postgres/init.sql` so tests never touch development data. Postgres 19 is used because the project is new and has no data to migrate.
+`psql` and a system Postgres aren't installed, and Docker makes the database reproducible (`docker compose down -v` resets it). The credentials (`storyteller`/`storyteller`) are only for this local container. The port is bound to `127.0.0.1`, so nothing outside the machine can reach it. Production (Phase 10, Deploy) will use real secrets that aren't in the repo. A second database, `storyteller_test`, is created by `docker/postgres/init.sql` so tests never touch development data. Postgres 19 is used because the project is new and has no data to migrate.
 
 **2026-11-21: Migrations with goose, embedded in the binary and applied on backend startup.**
 goose takes plain `.sql` files and can be used as a Go library, so migrations ship inside the binary (`embed`) and run automatically when the backend starts. There's no extra tool to install and no step to forget. The newer `goose.NewProvider` API is used instead of goose's package-level globals. Alternatives: golang-migrate (more ceremony: separate up/down files), or a manual migrate command (easy to forget). A Postgres advisory lock (`goose.WithSessionLocker`) makes concurrent runs wait for each other. That covers parallel test packages, and several instances starting at once if that ever happens.
 
 **2026-11-21: Stay on Fiber v2 even though upstream now marks it deprecated in favour of v3.**
-The "keep the stack" decision still holds. v2 still gets patch releases (updated to v2.52.16 in Phase 0), and v3 changes handler signatures and middleware, so moving would mean rewriting every handler now, while there are only two of them but also no need. Revisit before deploying (Phase 5) or if v2 stops getting security fixes.
+The "keep the stack" decision still holds. v2 still gets patch releases (updated to v2.52.16 in Phase 0), and v3 changes handler signatures and middleware, so moving would mean rewriting every handler now, while there are only two of them but also no need. Revisit before deploying (Phase 10) or if v2 stops getting security fixes.
 
 **2026-11-21: The client reads `PUBLIC_API_URL` through `$env/static/public`.**
-Static env vars are type-checked (`npm run check` fails if the variable is missing) and inlined at build time. The trade-off is that a built client is tied to one API URL. For Phase 5 Docker builds the URL must be passed at **build** time, or this switches to `$env/dynamic/public` if one image needs to serve several environments.
+Static env vars are type-checked (`npm run check` fails if the variable is missing) and inlined at build time. The trade-off is that a built client is tied to one API URL. For the Phase 10 (Deploy) Docker builds the URL must be passed at **build** time, or this switches to `$env/dynamic/public` if one image needs to serve several environments.
 
 **2026-11-21: The JWT carries only the user ID (`sub`), and the middleware loads the user from the database on every request.**
 Phase 0 tokens held the username and email, which would go stale if either ever changed, and had no ID to look the user up by. With only `sub`, the database stays the single source of truth, and a deleted user is locked out at once. The cost is one primary-key query per authenticated request, which is nothing at friend-group scale. Tokens without a numeric `sub` (all Phase 0 tokens) are rejected, so everyone logs in once after the upgrade.
@@ -65,8 +65,8 @@ There's no server-side session or token blocklist, so a token copied before logo
 Chosen with the user. ASCII names are easy to type on any keyboard and avoid Unicode case-folding traps (PostgreSQL turns both `İ` and `I` into `i`, but `ı` stays separate). Stories themselves can be in any language. Keeping the typed case lets people write "Ayse" rather than "ayse", while "ayse" can't register as a second account. Implemented with unique indexes on `lower(username)` and `lower(email)` (migration `00002`), not by lowercasing in Go, so the database is the single place the rule lives. Emails are also lowercased on input, since their case never matters. Alternative: forcing usernames to lowercase (simpler, but people can't choose capitalisation).
 
 **2026-11-21: The client renders in the browser only (`ssr = false`) and keeps the session in a module-level `$state`.**
-The login cookie belongs to the backend's origin and is httpOnly, so in production the SvelteKit server would never see it, and couldn't know who is logged in while rendering. Server rendering would also make module-level state dangerous: one copy of `session.svelte.ts` would be shared by every visitor's request. With SSR off, the session is a simple shared `$state` object filled from `GET /api/me`, and protected pages are guarded in a route-group `+layout.ts`. Trade-offs: the first page load shows nothing until the JavaScript runs, and there's no SEO, which doesn't matter for a private app. Bonus: the client can be built with `adapter-static` and served as plain files in Phase 5. Alternative: SSR with a `hooks.server.ts` that forwards the cookie to the API (more code, no real gain here).
-**Hosting constraint for Phase 5:** the cookie is `SameSite=Strict`, so the browser only sends it when the client and the API are on the *same site*, meaning the same registrable domain. Different ports or subdomains are fine (`localhost:5173` → `localhost:3000`, or `app.example.com` → `api.example.com`). Two unrelated domains are not (e.g. `something.vercel.app` → `something.fly.dev`): login would succeed, but every later request would arrive without the cookie.
+The login cookie belongs to the backend's origin and is httpOnly, so in production the SvelteKit server would never see it, and couldn't know who is logged in while rendering. Server rendering would also make module-level state dangerous: one copy of `session.svelte.ts` would be shared by every visitor's request. With SSR off, the session is a simple shared `$state` object filled from `GET /api/me`, and protected pages are guarded in a route-group `+layout.ts`. Trade-offs: the first page load shows nothing until the JavaScript runs, and there's no SEO, which doesn't matter for a private app. Bonus: the client can be built with `adapter-static` and served as plain files in Phase 10 (Deploy). Alternative: SSR with a `hooks.server.ts` that forwards the cookie to the API (more code, no real gain here).
+**Hosting constraint for Phase 10 (Deploy):** the cookie is `SameSite=Strict`, so the browser only sends it when the client and the API are on the *same site*, meaning the same registrable domain. Different ports or subdomains are fine (`localhost:5173` → `localhost:3000`, or `app.example.com` → `api.example.com`). Two unrelated domains are not (e.g. `something.vercel.app` → `something.fly.dev`): login would succeed, but every later request would arrive without the cookie.
 
 **2026-11-21: i18n with Paraglide JS v3, language picked in the browser, no locale in the URL.**
 Paraglide compiles `client/messages/{en,tr}.json` into typed functions (`m.login_title()`), so a misspelled key or a missing parameter fails `npm run check`. It's SvelteKit's official i18n integration and actively maintained. `svelte-i18n` (string keys, no releases since 2024) and a hand-rolled dictionary (plurals and formatting would be ours to write) were considered.
@@ -95,7 +95,7 @@ Story IDs are sequential, so a distinct "403 not a member" would let anyone with
 This follows the README ("anyone with an account who opens it joins"), with no extra confirm screen. The join is a `POST` sent from the page's `onMount`, not done by a `GET` or in a SvelteKit `load` (which may run early when a link is hovered), so merely fetching the URL changes nothing. Joining twice is harmless (`alreadyMember: true`). Only the host gets the token, because the README makes the host the one who invites. Once the story is finished, nobody gets it, because it can no longer be used. Phase 4's public read link must use a separate token.
 
 **2026-11-21: Auto-refresh by polling in Phase 4; real-time updates come later.**
-Decided with the user. Turns are usually hours apart, so the real need is "the page is current when I come back", not instant delivery. Phase 4 refetches on returning to the tab and polls about every 20 s while the tab is visible. That's client code only, with no backend change. Each poll reruns the page's loads, so it costs two small requests per open tab (the story and the layout's story list, which feeds the "waiting" count). Real-time updates (SSE, or WebSockets if two-way messaging is ever needed) are **planned** once the app has proven fun with friends. SSE fits better than WebSockets for this app: only the server pushes ("story X changed"), it works over plain HTTP with the existing cookie, and turns are still written with normal POSTs. When it comes, it can replace the polling timer without changing the rest of the page.
+Decided with the user. Turns are usually hours apart, so the real need is "the page is current when I come back", not instant delivery. Phase 4 refetches on returning to the tab and polls about every 20 s while the tab is visible. That's client code only, with no backend change. Each poll reruns the page's loads, so it costs two small requests per open tab (the story and the layout's story list, which feeds the "waiting" count). Real-time updates (SSE, or WebSockets if two-way messaging is ever needed) are **planned** once the app has proven fun with friends. SSE fits better than WebSockets for this app: only the server pushes ("story X changed"), it works over plain HTTP with the existing cookie, and turns are still written with normal POSTs. When it comes, it can replace the polling timer without changing the rest of the page. *Update 2026-11-21:* SSE is now Phase 9, and polling stays as its fallback.
 
 **2026-11-21: The library has its own reading page (`/library/[id]`), styled as a "paper" book page.**
 Chosen with the user, over a dark page matching the rest of the app. The story page is a workspace (turn order, writing box, invite link); a finished story is something to reread and share, so it gets a calmer layout of its own. The text rendering is one shared component (`StoryText.svelte`), so the two pages can't drift apart. An active story's `/library/[id]` redirects to its story page.
@@ -106,3 +106,21 @@ Chosen with the user. The README says members can share a finished story, so any
 **2026-11-21: A failed refresh keeps the last good data (in the load functions), and polling is started per page.**
 Polling means a Wi-Fi blip or a server restart will eventually hit a refresh. Without care, `invalidateAll()` would replace the story with an error and unmount the writing box, losing a half-written turn. So the story page's `+page.ts` and the `(app)` layout's `+layout.ts` remember the last data that loaded, in a module variable keyed by user (and by story ID). After a `network_error` / `internal_error` they return that data with a `stale` flag, and the layout shows a "may be out of date" note. Real answers (`story_not_found`, `unauthenticated`) still replace the page. Doing it in the loads rather than the components keeps the pages simple, and covers the nav count and the library too. Module state is safe only because the app renders in the browser (`ssr = false`). Polling is switched on by the dashboard and the story page themselves (`autoRefresh(paused)`), not by the layout, because only they need it, and only the story page knows when to hold off (while a turn or "End story" is being sent).
 
+**2026-11-21: More features before deploying (new Phases 5–9). Deploy becomes Phase 10, and Web Push is Phase 11.**
+Decided with the user after Phase 4, from their feature notes. The phases are ordered by what each one builds on:
+- **Phase 5, host skip/remove,** changes the turn engine. It records skips, and positions can now have gaps.
+- **Phase 6, blind mode,** counts contributions "excluding skips".
+- **Phase 7, edits,** must respect blind mode.
+- **Phase 8, author colours and PDF,** builds on the existing show-authors toggle and the library's book layout.
+- **Phase 9, SSE,** comes last of these because it needs every kind of event to exist.
+
+The phases are kept small, because Phase 4 didn't fit into one session's context. Web Push goes **after** Deploy: phones only allow push over HTTPS, and iOS only for an app added to the home screen, so it can't be tested properly on localhost.
+
+**2026-11-21: Live updates use SSE, not WebSockets.**
+The earliest notes said "websocket", but the user's feature notes ask for one-way updates. Only the server pushes ("story X changed"), and turns are still sent as normal POSTs. SSE runs over plain HTTP, sends the existing cookie, and the browser reconnects it automatically. An event names *what* changed, and the page refetches through the normal API. So events never carry story text, and blind-mode filtering lives in one place.
+
+**2026-11-21: Rules settled while planning Phases 5–11.**
+Chosen with the user:
+- A **removed member** loses access to the story, including in the library once it's finished. Their past text stays and keeps their name.
+- The **host's immediate edits** apply only to their own contributions. Everyone else's edits go through a request the host approves.
+- **Blind mode** is enforced by the server. While a blind story is active, its hidden text never leaves the API, including in edit requests, events and notifications.

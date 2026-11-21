@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 StoryTeller is a private web app where a group of friends write stories together, one turn at a time (async, strict round-robin, accounts required, EN/TR interface). The product description and the **roadmap (source of truth for what to build next)** are in `README.md`. Read it before starting a phase.
 
-Scope rule: this is for a private friend group. Don't add public-scale features (moderation, rate limiting, timers, real-time sync, notification channels…) unless the user asks. They are listed under "Later / if we go public" in the README on purpose.
+Scope rule: this is for a private friend group. Don't add public-scale features (moderation, rate limiting, turn timers, email/chat notifications…) unless the user asks. They are listed under "Later / if we go public" in the README on purpose. Some features that were once postponed are now on the roadmap at the user's request: host skip/remove, edits, live updates (SSE) and Web Push. Build those as the roadmap describes.
 
 ## Layout
 
