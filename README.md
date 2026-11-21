@@ -185,7 +185,7 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [x] **Components** in `src/components/ui/`: button, text input and textarea, card/panel, badge, inline confirmation, notice (error, stale, info), empty state and loading state.
 - [x] **App shell** on the new system: header and navigation (with the "waiting" count), language switcher, page layout and the error page.
 - [x] **Login and signup** rebuilt on it, as the first real pages.
-- [ ] **Rules written down:** which component to use when, so later UI stays consistent.
+- [x] **Rules written down:** which component to use when, so later UI stays consistent (`docs/ui-guide.md`).
 
 ### Phase 11: UI/UX: the pages 📱
 - [ ] **Rebuild every page** on the Phase 10 system, fixing the UX problems from the audit:

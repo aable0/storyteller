@@ -23,7 +23,7 @@ client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   src/lib/               `$lib` alias (`src/lib/paraglide/` is generated, never edit it)
   messages/              UI translations: en.json, tr.json
   project.inlang/        Paraglide (i18n) settings
-docs/                    architecture.md, api.md, decisions.md, handoff.md (session-to-session notes)
+docs/                    architecture.md, api.md, decisions.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
 ```
 
 ## Commands
@@ -51,6 +51,7 @@ Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installe
 
 - **Go:** gofmt formatting. Never ignore returned errors. Handlers return JSON. Keep SQL in `internal/db`. Schema changes go in a new numbered file in `internal/db/migrations/` (never edit an applied one). Use pgx v5 only (never the v3 `github.com/jackc/pgx` import).
 - **Svelte:** Svelte 5 runes (`$props`, `$state`, `$derived`) and the new event syntax (`onsubmit`, not `on:submit`). Use Prettier settings from `client/.prettierrc` (tabs, single quotes, width 100).
+- **UI design:** follow `docs/ui-guide.md`: build with the `src/components/ui/` components and the token classes from `client/tokens.js` (not Tailwind's own grays/blues), dark only. A new colour combination goes into `scripts/check-contrast.js`.
 - **UI text:** never hard-code user-facing strings. Add each one to both `client/messages/en.json` and `client/messages/tr.json` (`npm run lint` fails if the keys differ), then use it with `import { m } from '$lib/paraglide/messages'` and `m.some_key()`. Keys are `snake_case`, prefixed by page or area (`login_*`, `nav_*`, `error_*`).
 - **API errors:** return a stable machine-readable error code alongside the message, so the frontend can translate it.
 - **Security:** never commit `.env` files or secrets. Never log passwords or tokens.
