@@ -50,6 +50,46 @@ export interface Story {
 export const LIMIT_CHARS_MIN = 10;
 export const LIMIT_CHARS_MAX = 2000;
 export const TITLE_MAX = 100;
+const WORD_MAX = 50;
+const SENTENCE_MAX = 300;
+
+/** The most characters a turn may have under this story's limit. */
+export function maxTurnLength(story: Pick<Story, 'limitType' | 'limitChars'>): number {
+	switch (story.limitType) {
+		case 'word':
+			return WORD_MAX;
+		case 'sentence':
+			return SENTENCE_MAX;
+		case 'chars':
+			return story.limitChars ?? 0;
+	}
+}
+
+/**
+ * Checks a turn's text with the same rules as the server
+ * (validateContribution in backend/internal/handlers/story_validate.go)
+ * and returns the error code, or '' if it's fine. The server checks
+ * again; this is only for instant feedback while typing.
+ */
+export function checkTurn(story: Pick<Story, 'limitType' | 'limitChars'>, text: string): string {
+	const trimmed = text.trim();
+	if (trimmed === '') return 'contribution_empty';
+	if (story.limitType === 'word' && /\s/.test(trimmed)) return 'contribution_not_one_word';
+	if (story.limitType === 'sentence' && /[\r\n]/.test(trimmed)) {
+		return 'contribution_not_one_sentence';
+	}
+	if (charCount(trimmed) > maxTurnLength(story)) return 'contribution_too_long';
+	return '';
+}
+
+/**
+ * A rough guess that the text has more than one sentence: sentence-ending
+ * punctuation followed by more text. "Dr. Who" also matches, which is
+ * why this only shows a hint and never blocks (the rule is soft).
+ */
+export function looksLikeManySentences(text: string): boolean {
+	return /[.!?…]+["'”’)]*\s+\S/.test(text.trim());
+}
 
 /** "One word", "One sentence" or "Up to 280 characters", translated. */
 export function limitLabel(story: Pick<Story, 'limitType' | 'limitChars'>): string {

@@ -56,6 +56,13 @@
 	"story_refresh": "Refresh",
 	"story_back": "Back to the dashboard",
 
+	"story_write_label": "Write turn {number}",
+	"story_write_placeholder_word": "One word…",
+	"story_write_placeholder": "Continue the story…",
+	"story_write_counter": "{count} / {max}",
+	"story_write_many_sentences": "This looks like more than one sentence. That's allowed, but the rule for this story is one sentence per turn.",
+	"story_write_submit": "Add to the story",
+
 	"story_invite_title": "Invite friends",
 	"story_invite_hint": "Anyone with an account who opens this link joins the story, at the end of the turn order.",
 	"story_invite_link_label": "Invite link",
@@ -92,5 +99,11 @@
 	"error_story_not_found": "This story doesn't exist, or you're not a member of it.",
 	"error_invite_not_found": "This invite link doesn't work. Check that you copied all of it.",
 	"error_story_finished": "This story is already finished.",
+	"error_contribution_empty": "Write something first.",
+	"error_contribution_too_long": "That's longer than this story allows per turn.",
+	"error_contribution_not_one_word": "Only one word, without spaces.",
+	"error_contribution_not_one_sentence": "One sentence per turn, without line breaks.",
+	"error_not_your_turn": "It's not your turn.",
+	"error_turn_taken": "This turn has already been written. The page now shows the latest version.",
 	"error_passwords_dont_match": "The passwords don't match."
 }

@@ -47,6 +47,12 @@ Error:
 | `story_not_found`     | 404    | No such story, **or you're not a member of it** (deliberately the same answer). Also for a non-numeric story ID |
 | `invite_not_found`    | 404    | No story has this invite token |
 | `story_finished`      | 409    | The story has ended: it can't be joined or written in any more |
+| `contribution_empty`  | 400    | The turn's text is empty after trimming |
+| `contribution_too_long` | 400  | The text is over the story's limit (50 characters for a word, 300 for a sentence, or `limitChars`) |
+| `contribution_not_one_word` | 400 | A "one word" story got text with whitespace inside |
+| `contribution_not_one_sentence` | 400 | A "one sentence" story got text with a line break |
+| `not_your_turn`       | 403    | It's another member's turn |
+| `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written (a double submit) or the page is out of date. Reload the story |
 
 ## Endpoints
 
@@ -179,6 +185,32 @@ The whole story, for members only.
 | ------ | ---- | ---- |
 | 200    | `{ "success": true, "story": { … } }` | You're a member |
 | 404    | `story_not_found` | No such story, not a member, or `:id` isn't a positive number |
+
+### `POST /api/stories/:id/contributions` 🔒
+
+Writes your turn. Only the member whose turn it is can write, and each turn number is written once.
+
+Request:
+```json
+{ "turn": 2, "text": "upon a time" }
+```
+
+`turn` is the turn number you're writing for (`currentTurn.number` from the story). It's required (≥ 1). If it isn't the current turn any more, the write fails with `turn_taken`: this is what stops a double submit, even for a host who is alone in a story and so always has the turn.
+
+The text is trimmed (and `\r\n` becomes `\n`), then checked against the story's limit:
+- `word`: no whitespace inside (punctuation is fine: `dragon,`), at most 50 characters.
+- `sentence`: a **soft** rule. No line breaks and at most 300 characters; several sentences ("Dr. Who came. He left.") are accepted.
+- `chars`: at most `limitChars` characters. Line breaks are allowed.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 201    | `{ "success": true, "contribution": { "turn": 2, "author": { "id": 2, "username": "bob" }, "text": "upon a time", "createdAt": "…" } }` | Saved; the turn passes to the next member |
+| 400    | `invalid_body` / `contribution_empty` / `contribution_too_long` / `contribution_not_one_word` / `contribution_not_one_sentence` | Bad body (or missing `turn`), or the text breaks the limit |
+| 403    | `not_your_turn` | Another member's turn |
+| 404    | `story_not_found` | No such story, or not a member |
+| 409    | `turn_taken` / `story_finished` | Stale turn number, or the story has ended |
+
+The checks run in this order: membership, then the text, then (under the story's row lock) finished, the turn number, and whose turn it is.
 
 ### `POST /api/invites/:token/join` 🔒
 

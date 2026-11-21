@@ -6,6 +6,7 @@
 	import { session } from '$lib/session.svelte';
 	import { limitLabel } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
+	import WriteTurn from './WriteTurn.svelte';
 
 	let { data } = $props();
 
@@ -107,6 +108,10 @@
 					</p>
 				{/if}
 			</section>
+
+			{#if myTurn && turn}
+				<WriteTurn {story} turn={turn.number} onchange={refresh} />
+			{/if}
 
 			{#if story.contributions.length > 0}
 				<label class="flex items-center gap-2 text-sm text-gray-300">

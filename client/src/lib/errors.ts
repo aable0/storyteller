@@ -25,6 +25,12 @@ const messages: Record<string, () => string> = {
 	story_not_found: m.error_story_not_found,
 	invite_not_found: m.error_invite_not_found,
 	story_finished: m.error_story_finished,
+	contribution_empty: m.error_contribution_empty,
+	contribution_too_long: m.error_contribution_too_long,
+	contribution_not_one_word: m.error_contribution_not_one_word,
+	contribution_not_one_sentence: m.error_contribution_not_one_sentence,
+	not_your_turn: m.error_not_your_turn,
+	turn_taken: m.error_turn_taken,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match

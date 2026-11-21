@@ -124,3 +124,62 @@ func storyNotFound(c *fiber.Ctx) error {
 	return errorResponse(c, fiber.StatusNotFound, codeStoryNotFound,
 		"No such story, or you're not a member of it")
 }
+
+type contributionRequest struct {
+	// The turn number the client is writing for. If it's no longer the
+	// current turn (a double submit, or a stale page), the write fails
+	// with turn_taken instead of landing on a later turn.
+	Turn int    `json:"turn"`
+	Text string `json:"text"`
+}
+
+// AddContribution writes the current user's turn.
+func (h *Handler) AddContribution(c *fiber.Ctx) error {
+	id, ok := storyID(c)
+	if !ok {
+		return storyNotFound(c)
+	}
+	var req contributionRequest
+	if err := c.BodyParser(&req); err != nil || req.Turn < 1 {
+		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
+	}
+	user := currentUser(c)
+
+	// Load the story for its contribution limit (and to answer 404 to
+	// non-members before looking at the text). Loading the whole story
+	// is more than needed, but cheap for a friend group's stories.
+	story, err := db.GetStoryForMember(c.UserContext(), id, user.ID)
+	if errors.Is(err, db.ErrStoryNotFound) {
+		return storyNotFound(c)
+	}
+	if err != nil {
+		log.Printf("add contribution: load story: %v", err)
+		return internalError(c)
+	}
+	text, verr := validateContribution(story.LimitType, story.LimitChars, req.Text)
+	if verr != nil {
+		return errorResponse(c, fiber.StatusBadRequest, verr.code, verr.message)
+	}
+
+	// AddContribution checks the status and whose turn it is again,
+	// under the story's row lock, so this is safe even if the story
+	// changed since it was loaded above.
+	contribution, err := db.AddContribution(c.UserContext(), id, user.ID, req.Turn, text)
+	switch {
+	case errors.Is(err, db.ErrStoryNotFound):
+		return storyNotFound(c)
+	case errors.Is(err, db.ErrStoryFinished):
+		return storyFinished(c)
+	case errors.Is(err, db.ErrTurnTaken):
+		return errorResponse(c, fiber.StatusConflict, codeTurnTaken, "That turn has already been written")
+	case errors.Is(err, db.ErrNotYourTurn):
+		return errorResponse(c, fiber.StatusForbidden, codeNotYourTurn, "It's not your turn")
+	case err != nil:
+		log.Printf("add contribution: %v", err)
+		return internalError(c)
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"success":      true,
+		"contribution": contribution,
+	})
+}

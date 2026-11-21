@@ -40,11 +40,17 @@ const (
 	codeInternal           = "internal_error"
 
 	// Stories (Phase 3)
-	codeInvalidTitle   = "invalid_title"
-	codeInvalidLimit   = "invalid_limit"
-	codeStoryNotFound  = "story_not_found"
-	codeInviteNotFound = "invite_not_found"
-	codeStoryFinished  = "story_finished"
+	codeInvalidTitle               = "invalid_title"
+	codeInvalidLimit               = "invalid_limit"
+	codeStoryNotFound              = "story_not_found"
+	codeInviteNotFound             = "invite_not_found"
+	codeStoryFinished              = "story_finished"
+	codeContributionEmpty          = "contribution_empty"
+	codeContributionTooLong        = "contribution_too_long"
+	codeContributionNotOneWord     = "contribution_not_one_word"
+	codeContributionNotOneSentence = "contribution_not_one_sentence"
+	codeNotYourTurn                = "not_your_turn"
+	codeTurnTaken                  = "turn_taken"
 )
 
 // errorResponse sends the standard error shape:

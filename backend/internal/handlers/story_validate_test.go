@@ -66,3 +66,62 @@ func TestNewInviteToken(t *testing.T) {
 		t.Errorf("token %q isn't URL-safe", a)
 	}
 }
+
+func TestValidateContribution(t *testing.T) {
+	n := func(v int) *int { return &v }
+	tests := []struct {
+		name       string
+		limitType  string
+		limitChars *int
+		text       string
+		code       string // "" means valid
+	}{
+		{"word", "word", nil, "dragon", ""},
+		{"word with punctuation", "word", nil, "dragon,", ""},
+		{"Turkish word", "word", nil, "çığlık", ""},
+		{"emoji word", "word", nil, "🐉", ""},
+		{"word with surrounding spaces", "word", nil, "  dragon \n", ""},
+		{"two words", "word", nil, "red dragon", codeContributionNotOneWord},
+		{"word with a tab", "word", nil, "red\tdragon", codeContributionNotOneWord},
+		{"word with a no-break space", "word", nil, "red dragon", codeContributionNotOneWord},
+		{"50-letter word", "word", nil, strings.Repeat("ş", 50), ""},
+		{"51-letter word", "word", nil, strings.Repeat("ş", 51), codeContributionTooLong},
+
+		{"sentence", "sentence", nil, "The dragon sneezed.", ""},
+		{"abbreviation is fine (soft rule)", "sentence", nil, "Dr. Who met the dragon. It was rude.", ""},
+		{"sentence with a line break", "sentence", nil, "The dragon\nsneezed.", codeContributionNotOneSentence},
+		{"sentence with a Windows line break", "sentence", nil, "The dragon\r\nsneezed.", codeContributionNotOneSentence},
+		{"300-character sentence", "sentence", nil, strings.Repeat("a", 300), ""},
+		{"301-character sentence", "sentence", nil, strings.Repeat("a", 301), codeContributionTooLong},
+
+		// 10 Turkish letters are 20 bytes: the limit counts characters.
+		{"chars at the limit", "chars", n(10), strings.Repeat("ğ", 10), ""},
+		{"chars over the limit", "chars", n(10), strings.Repeat("ğ", 11), codeContributionTooLong},
+		{"emoji count as one", "chars", n(10), strings.Repeat("🐉", 10), ""},
+		{"chars may have line breaks", "chars", n(50), "Line one.\n\nLine two.", ""},
+		{"surrounding spaces don't count", "chars", n(10), "   0123456789   ", ""},
+
+		{"empty", "chars", n(10), "", codeContributionEmpty},
+		{"only whitespace", "sentence", nil, " \n\t ", codeContributionEmpty},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, verr := validateContribution(tt.limitType, tt.limitChars, tt.text)
+			got := ""
+			if verr != nil {
+				got = verr.code
+			}
+			if got != tt.code {
+				t.Errorf("got %q, want %q", got, tt.code)
+			}
+		})
+	}
+}
+
+func TestValidateContributionCleansText(t *testing.T) {
+	n := 50
+	got, verr := validateContribution("chars", &n, "  one\r\ntwo \n")
+	if verr != nil || got != "one\ntwo" {
+		t.Errorf("got %q, %v; want \"one\\ntwo\", nil", got, verr)
+	}
+}

@@ -207,3 +207,65 @@ func TestJoinStory(t *testing.T) {
 	r = send(t, app, "POST", "/api/invites/no-such-token/join", "", friend.cookie)
 	wantError(t, r, fiber.StatusNotFound, "invite_not_found")
 }
+
+// writeTurn sends a contribution and returns the response.
+func writeTurn(t *testing.T, app *fiber.App, p player, storyID int64, turn int, text string) result {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"turn": turn, "text": text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return send(t, app, "POST", storyPath(storyID, "/contributions"), string(body), p.cookie)
+}
+
+func TestTakingTurns(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend, stranger := newPlayer(t), newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"word"`)
+	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", friend.cookie)
+
+	// Out of turn: it's the host's turn first.
+	wantError(t, writeTurn(t, app, friend, story.ID, 1, "Once"), fiber.StatusForbidden, "not_your_turn")
+	// Not a member.
+	wantError(t, writeTurn(t, app, stranger, story.ID, 1, "Once"), fiber.StatusNotFound, "story_not_found")
+	// Breaking the limit.
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "Once upon"), fiber.StatusBadRequest, "contribution_not_one_word")
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "   "), fiber.StatusBadRequest, "contribution_empty")
+	// No turn number.
+	wantError(t, send(t, app, "POST", storyPath(story.ID, "/contributions"), `{"text":"Once"}`, host.cookie),
+		fiber.StatusBadRequest, "invalid_body")
+
+	r := writeTurn(t, app, host, story.ID, 1, " Once ")
+	if r.status != fiber.StatusCreated || !strings.Contains(r.body, `"text":"Once"`) {
+		t.Fatalf("host's turn: got %d %s", r.status, r.body)
+	}
+	// Sending turn 1 again is caught, even by the right person.
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "Once"), fiber.StatusConflict, "turn_taken")
+	wantError(t, writeTurn(t, app, host, story.ID, 2, "upon"), fiber.StatusForbidden, "not_your_turn")
+
+	r = writeTurn(t, app, friend, story.ID, 2, "upon")
+	if r.status != fiber.StatusCreated {
+		t.Fatalf("friend's turn: got %d %s", r.status, r.body)
+	}
+
+	got := decodeStory(t, send(t, app, "GET", storyPath(story.ID, ""), "", host.cookie).body)
+	if len(got.Contributions) != 2 || got.Contributions[0].Text != "Once" || got.Contributions[1].Author.ID != friend.ID {
+		t.Errorf("contributions = %+v", got.Contributions)
+	}
+	if got.CurrentTurn == nil || got.CurrentTurn.Number != 3 || got.CurrentTurn.UserID != host.ID {
+		t.Errorf("currentTurn = %+v, want turn 3 for the host", got.CurrentTurn)
+	}
+}
+
+func TestCharacterLimitIsEnforced(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host := newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"chars","limitChars":10`)
+
+	wantError(t, writeTurn(t, app, host, story.ID, 1, strings.Repeat("ş", 11)), fiber.StatusBadRequest, "contribution_too_long")
+	if r := writeTurn(t, app, host, story.ID, 1, strings.Repeat("ş", 10)); r.status != fiber.StatusCreated {
+		t.Errorf("10 characters: got %d %s, want 201", r.status, r.body)
+	}
+}

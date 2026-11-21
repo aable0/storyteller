@@ -56,6 +56,13 @@
 	"story_refresh": "Yenile",
 	"story_back": "Ana sayfaya dön",
 
+	"story_write_label": "{number}. turu yaz",
+	"story_write_placeholder_word": "Tek kelime…",
+	"story_write_placeholder": "Hikâyeyi sürdür…",
+	"story_write_counter": "{count} / {max}",
+	"story_write_many_sentences": "Bu birden fazla cümle gibi görünüyor. Gönderebilirsin, ama bu hikâyenin kuralı her turda tek cümle.",
+	"story_write_submit": "Hikâyeye ekle",
+
 	"story_invite_title": "Arkadaşlarını davet et",
 	"story_invite_hint": "Bu bağlantıyı açan, hesabı olan herkes hikâyeye katılır ve sıranın sonuna eklenir.",
 	"story_invite_link_label": "Davet bağlantısı",
@@ -92,5 +99,11 @@
 	"error_story_not_found": "Bu hikâye yok ya da sen bu hikâyenin bir üyesi değilsin.",
 	"error_invite_not_found": "Bu davet bağlantısı çalışmıyor. Tamamını kopyaladığından emin ol.",
 	"error_story_finished": "Bu hikâye zaten bitti.",
+	"error_contribution_empty": "Önce bir şey yaz.",
+	"error_contribution_too_long": "Bu, hikâyenin bir turda izin verdiğinden daha uzun.",
+	"error_contribution_not_one_word": "Yalnızca tek kelime, boşluksuz.",
+	"error_contribution_not_one_sentence": "Her turda tek cümle, satır sonu olmadan.",
+	"error_not_your_turn": "Sıra sende değil.",
+	"error_turn_taken": "Bu tur zaten yazılmış. Sayfa artık hikâyenin son hâlini gösteriyor.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

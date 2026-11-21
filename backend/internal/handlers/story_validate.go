@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"storyteller/internal/db"
@@ -16,6 +17,9 @@ const (
 	maxTitleLength = 100
 	minLimitChars  = 10 // the same range is a CHECK rule in migration 00003
 	maxLimitChars  = 2000
+
+	maxWordLength     = 50  // characters in a "one word" turn
+	maxSentenceLength = 300 // characters in a "one sentence" turn
 )
 
 // validateStoryInput cleans up a new story's fields (trims the title)
@@ -41,6 +45,49 @@ func validateStoryInput(req createStoryRequest) (createStoryRequest, *validation
 		return req, &validationError{codeInvalidLimit, `limitType must be "word", "sentence" or "chars"`}
 	}
 	return req, nil
+}
+
+// validateContribution cleans up a turn's text (trims it, and turns
+// Windows line breaks into plain \n) and checks it against the story's
+// contribution limit. It returns the cleaned text, or the first rule that
+// was broken.
+//
+// "One word" means no whitespace inside (punctuation is fine: "dragon,").
+// "One sentence" is a soft rule (README): only line breaks and very long
+// texts are rejected, so "Dr. Who came." is allowed. "N characters" is
+// strict.
+func validateContribution(limitType string, limitChars *int, text string) (string, *validationError) {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	if text == "" {
+		return text, &validationError{codeContributionEmpty, "The text is empty"}
+	}
+	length := utf8.RuneCountInString(text)
+	tooLong := &validationError{codeContributionTooLong, "The text is longer than this story allows"}
+
+	switch limitType {
+	case db.LimitWord:
+		if strings.IndexFunc(text, unicode.IsSpace) >= 0 {
+			return text, &validationError{codeContributionNotOneWord, "Only one word (no spaces) is allowed"}
+		}
+		if length > maxWordLength {
+			return text, tooLong
+		}
+	case db.LimitSentence:
+		if strings.ContainsAny(text, "\n\r") {
+			return text, &validationError{codeContributionNotOneSentence, "A sentence can't contain line breaks"}
+		}
+		if length > maxSentenceLength {
+			return text, tooLong
+		}
+	case db.LimitChars:
+		if limitChars == nil || length > *limitChars {
+			return text, tooLong
+		}
+	default:
+		// The database only allows the three types above.
+		return text, tooLong
+	}
+	return text, nil
 }
 
 // newInviteToken returns a random, URL-safe invite token. 16 random

@@ -105,7 +105,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | ------------ | -------------------------------------------------------------- |
 | `/`          | 🔒 Dashboard: "Start a story" and a plain list of your stories (Phase 4 adds "your turn" badges) |
 | `/stories/new` | 🔒 Create a story: title and contribution limit |
-| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The host also gets the invite link with a Copy button |
+| `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The member whose turn it is gets a writing box (`WriteTurn.svelte`): the limit is checked live with the server's rules, a counter shows characters used, and in a sentence story Enter sends (Ctrl/Cmd+Enter elsewhere). The host also gets the invite link with a Copy button |
 | `/join/[token]` | 🔒 The invite link. Joins the story when it opens (`onMount`, not in `load`, because SvelteKit may run `load` early when a link is hovered), then replaces itself with the story page. Logged-out visitors go through login or signup and come back here via `redirectTo` |
 | `/library`   | 🔒 Library: empty state for now (Phase 4 lists finished stories) |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
@@ -138,6 +138,6 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 `pageTitle(name)` in `src/lib/title.ts` builds the translated browser tab title (`<svelte:head>`) for a page.
 
-`src/lib/stories.ts` has the story types matching the API, the limits the server enforces, `limitLabel()` / `statusLabel()` (translated), and `charCount()`, which counts characters like the server does (code points: `[...text].length`, not `text.length`).
+`src/lib/stories.ts` has the story types matching the API, the limits the server enforces, `limitLabel()` / `statusLabel()` (translated), `charCount()`, which counts characters like the server does (code points: `[...text].length`, not `text.length`), and `checkTurn()` / `maxTurnLength()`, a copy of the server's contribution rules for instant feedback. If the rules change, change both (`validateContribution` in `story_validate.go`). `looksLikeManySentences()` only drives a non-blocking hint, because the sentence rule is soft.
 
 Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`).
