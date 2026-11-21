@@ -50,6 +50,9 @@ for (const name of ['ink', 'accent', 'danger', 'warning']) {
 for (const [bg, hex] of Object.entries(surfaces)) {
 	pairs.push([`field edge on ${bg}`, colors.field, hex, NON_TEXT]);
 	pairs.push([`focus ring on ${bg}`, colors.accent, hex, NON_TEXT]);
+	// The danger-outline button's edge, and the newest part's underline.
+	pairs.push([`danger edge on ${bg}`, colors.danger, hex, NON_TEXT]);
+	pairs.push([`accent underline on ${bg}`, colors.accent, hex, NON_TEXT]);
 }
 
 // Author colours ("dark" palette) on the new surfaces, and on the old

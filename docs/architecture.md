@@ -148,9 +148,13 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 
 | Component | What it is |
 | --- | --- |
-| `Button` | Variants `primary`, `secondary`, `danger` and `ghost`. A link when given `href`. At least 44 px tall. `busy` disables it and sets `aria-busy`. `element` is bindable, for moving focus back to it. |
-| `TextField`, `TextArea`, `Select` | Wrapped in `Field`: label, hint or error (`role="alert"`, plus `aria-invalid` and `aria-describedby` on the control) and an optional counter. Other attributes go on to the control. `TextArea serif` uses the story font. Their class lists are in `styles.ts`, each setting every property once. |
+| `Button` | Variants `primary`, `secondary`, `danger`, `danger-outline` (opens a question about something that can't be undone) and `ghost`. A link when given `href`. At least 44 px tall. `busy` disables it and sets `aria-busy`. `element` is bindable, for moving focus back to it. |
+| `TextField`, `TextArea`, `Select` | Wrapped in `Field`: label, hint or error (`role="alert"`, plus `aria-invalid` and `aria-describedby` on the control) and an optional counter. Other attributes go on to the control. `TextArea serif` and `TextField serif` use the story font. Their class lists are in `styles.ts`, each setting every property once. |
 | `InlineConfirm` | The two-step confirmation: a button that opens a question with Cancel, then "Yes". Focus moves to the question and back to the button. Escape cancels. `open` is bindable, and the page decides when it closes. |
+| `Sheet` | Extra content beside a page ("Story info"). Below `lg` a modal bottom sheet (focus moves in, Tab stays inside, Escape/Close/the dimmed page close it and focus goes back to the opener, the page doesn't scroll); from `lg` a sticky side panel. One copy in the page, hidden with CSS when closed, never unmounted, so the controls inside keep in-flight requests. An Escape already handled inside (an open `InlineConfirm`) doesn't close it. The breakpoint comes from Svelte's `MediaQuery`; `vitest-setup.ts` stubs `matchMedia`, so tests run as a phone. |
+| `RadioGroup` | A fieldset of 44 px radio rows, each named by its label and described by its own description; `extra` renders a field under an option (always, so nothing moves). Generic over the value (`string` or `boolean`). |
+| `ToggleButton` | An on/off button with `aria-pressed` (the ¹² toggle). |
+| `PageError` | A page whose data couldn't load: heading, the error, "Try again" when the server couldn't be reached, and a way back. |
 | `Notice` | Tones `error` (role alert), `warning`/`success` (role status) and `info`, with an optional `action`. |
 | `Badge`, `Panel`, `EmptyState`, `Loading` | Small building blocks. |
 

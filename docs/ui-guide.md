@@ -65,17 +65,24 @@ Text on a filled `accent`, `danger`, `warning` or `ink` background is `text-canv
 | --- | --- |
 | The one main action of a screen or form | `Button variant="primary"` (one per form; `wide` on phone forms) |
 | Other actions | `Button` (secondary); `ghost` inside lists and menus |
+| The button that opens an `InlineConfirm` for something that can't be undone (End story) | `Button variant="danger-outline"` (through `triggerVariant`) |
 | A link that looks like a button | `Button href=…` |
-| A text input | `TextField` (label always; `labelHidden` only when the context names it, e.g. the language menu) |
+| A text input | `TextField` (label always; `labelHidden` only when the context names it, e.g. the language menu). `serif` for story text (a one-word turn) |
+| A number | `TextField inputmode="numeric"`, checked by the form like any other field (no `type="number"`: its native checks and spinner don't follow these rules) |
+| One choice out of a few | `RadioGroup`: each option's description sits under it; `extra` for a field that belongs to one option, always shown so nothing moves |
+| Something that turns on and off in place (the ¹² "who wrote what") | `ToggleButton` (`aria-pressed`) |
+| A link to copy (invite, share) | `CopyLink`: says "Copied", or asks to copy by hand when the browser refuses |
 | Multi-line text | `TextArea`, with `serif` for story text and `counter` for limits |
 | A drop-down | `Select` |
 | Anything that changes a story for everyone or can't be undone (end, skip, remove) | `InlineConfirm`, never `confirm()` or a modal |
+| Extra content next to a page: details, tools (Story info) | `Sheet`: a bottom sheet on phones, a sticky side panel from `lg`. One copy, hidden rather than removed, so the controls inside keep their state |
 | A problem with one field | that field's `error` prop |
 | A message about the page or the whole form | `Notice` (`error`, `warning`, `success`, `info`) |
 | A count or a short tag | `Badge` (filled tones only for what needs the user) |
 | Something that must stand apart from the page | `Panel`, sparingly |
 | An empty list | `EmptyState`: what will appear, and how to add the first one |
 | Waiting for data | `Loading` |
+| A page whose data couldn't load (not found, server down) | `PageError`, with a way back (and "Try again" when the server couldn't be reached) |
 
 Plain links in running text: `text-ink underline decoration-accent decoration-2 underline-offset-4`, with `min-h-11 inline-flex items-center` when they stand alone.
 

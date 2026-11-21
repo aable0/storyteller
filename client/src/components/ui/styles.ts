@@ -10,7 +10,7 @@ const fieldFrame =
 /** Text inputs and text areas: a dark box with a visible edge (3:1), sage when focused. */
 export const fieldClass = `${fieldFrame} px-3 py-2.5 text-base`;
 
-/** Text areas for story text: the serif story font at the story size. */
+/** Story text boxes (TextArea and TextField `serif`): the serif story font at the story size. */
 export const storyFieldClass = `${fieldFrame} px-3 py-2.5 font-serif text-story`;
 
 /** Selects: room for the arrow on the right. */

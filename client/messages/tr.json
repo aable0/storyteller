@@ -24,7 +24,7 @@
 	"language_label": "Dil",
 
 	"copy_link_copy": "Bağlantıyı kopyala",
-	"copy_link_copied": "Kopyalandı!",
+	"copy_link_copied": "Kopyalandı.",
 
 	"nav_label": "Ana menü",
 	"nav_dashboard": "Ana sayfa",
@@ -254,5 +254,7 @@
 	"error_page_title": "Bir şeyler ters gitti",
 	"error_page_not_found_title": "Sayfa bulunamadı",
 	"error_page_not_found": "Bu adreste bir şey yok. Bağlantıyı kontrol et ya da başlangıç sayfasına git.",
-	"error_field_required": "Bu alanı doldur."
+	"error_field_required": "Bu alanı doldur.",
+	"copy_link_failed": "Kopyalanamadı. Bağlantı seçili: elle kopyala.",
+	"ui_close": "Kapat"
 }

@@ -20,6 +20,12 @@ export default ts.config(
 				...globals.browser,
 				...globals.node
 			}
+		},
+		// TypeScript already reports undefined names, and better: ESLint's
+		// own rule doesn't know type-only names like a component's
+		// `generics="T"` (typescript-eslint recommends turning it off).
+		rules: {
+			'no-undef': 'off'
 		}
 	},
 	{

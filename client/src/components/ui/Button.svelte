@@ -3,9 +3,11 @@
 	 * - `primary`: the one main action of a screen or form (off-white fill).
 	 * - `secondary`: other actions (outlined).
 	 * - `danger`: the final "Yes" of something that can't be undone.
+	 * - `danger-outline`: the button that opens such a question (e.g. "End
+	 *   story"), so it never looks as harmless as "Copy link".
 	 * - `ghost`: quiet actions in lists and menus (text only).
 	 */
-	export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+	export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost';
 </script>
 
 <script lang="ts">
@@ -44,6 +46,7 @@
 		primary: 'bg-ink text-canvas hover:bg-ink/90',
 		secondary: 'border border-field text-ink hover:bg-hover',
 		danger: 'bg-danger text-canvas hover:bg-danger/90',
+		'danger-outline': 'border border-danger text-danger hover:bg-hover',
 		ghost: 'text-muted hover:bg-hover hover:text-ink'
 	};
 

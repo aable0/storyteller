@@ -24,7 +24,7 @@
 	"language_label": "Language",
 
 	"copy_link_copy": "Copy link",
-	"copy_link_copied": "Copied!",
+	"copy_link_copied": "Copied.",
 
 	"nav_label": "Main navigation",
 	"nav_dashboard": "Dashboard",
@@ -254,5 +254,7 @@
 	"error_page_title": "Something went wrong",
 	"error_page_not_found_title": "Page not found",
 	"error_page_not_found": "There's nothing at this address. Check the link, or go to the start page.",
-	"error_field_required": "Fill in this field."
+	"error_field_required": "Fill in this field.",
+	"copy_link_failed": "Couldn't copy it. The link is selected: copy it by hand.",
+	"ui_close": "Close"
 }
