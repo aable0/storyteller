@@ -172,11 +172,14 @@ Request:
 
 ### `GET /api/stories` 🔒
 
-The stories you're a member of, newest first.
+The stories you're a member of, newest first, each with whose turn it is.
 
 | Status | Body |
 | ------ | ---- |
-| 200    | `{ "success": true, "stories": [{ "id": 7, "title": "…", "status": "active", "createdAt": "…" }] }` (an empty list is `[]`) |
+| 200    | `{ "success": true, "stories": [{ "id": 7, "title": "…", "status": "active", "createdAt": "…", "finishedAt": null, "turnHolder": { "id": 2, "username": "bob" } }] }` (an empty list is `[]`) |
+
+- `turnHolder`: the member who writes the next turn, or `null` once the story is finished. The dashboard compares it with the logged-in user for its "Your turn" badges and the count in the navigation.
+- `finishedAt`: set once the story is finished (the library sorts by it).
 
 ### `GET /api/stories/:id` 🔒
 

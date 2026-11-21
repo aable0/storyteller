@@ -318,3 +318,42 @@ func TestLimitCharsConstraint(t *testing.T) {
 		}
 	}
 }
+
+// findSummary returns the story with this ID from the user's list.
+func findSummary(t *testing.T, u db.User, storyID int64) db.StorySummary {
+	t.Helper()
+	list, err := db.ListStoriesForUser(context.Background(), u.ID)
+	if err != nil {
+		t.Fatalf("ListStoriesForUser: %v", err)
+	}
+	for _, s := range list {
+		if s.ID == storyID {
+			return s
+		}
+	}
+	t.Fatalf("story %d not in %s's list", storyID, u.Username)
+	return db.StorySummary{}
+}
+
+func TestListShowsTurnHolder(t *testing.T) {
+	testdb.Setup(t)
+	host, friend := newUser(t, "host"), newUser(t, "friend")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+
+	if s := findSummary(t, friend, id); s.TurnHolder == nil || s.TurnHolder.ID != host.ID ||
+		s.TurnHolder.Username != host.Username || s.FinishedAt != nil {
+		t.Errorf("new story: turnHolder %+v, finishedAt %v, want the host and nil", s.TurnHolder, s.FinishedAt)
+	}
+	write(t, id, host)
+	if s := findSummary(t, host, id); s.TurnHolder == nil || s.TurnHolder.ID != friend.ID {
+		t.Errorf("after the host's turn: turnHolder %+v, want the friend", s.TurnHolder)
+	}
+
+	if err := db.EndStory(context.Background(), id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if s := findSummary(t, friend, id); s.TurnHolder != nil || s.FinishedAt == nil || s.Status != db.StatusFinished {
+		t.Errorf("finished: turnHolder %+v, finishedAt %v, status %q", s.TurnHolder, s.FinishedAt, s.Status)
+	}
+}

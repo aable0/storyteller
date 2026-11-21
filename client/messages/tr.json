@@ -24,21 +24,43 @@
 	"nav_label": "Ana menü",
 	"nav_dashboard": "Ana sayfa",
 	"nav_library": "Kütüphane",
+	"nav_waiting_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Sıranın sende olduğu {count} hikâye var",
+				"countPlural=*": "Sıranın sende olduğu {count} hikâye var"
+			}
+		}
+	],
 
 	"shell_signed_in_as": "{username} olarak giriş yapıldı",
 	"shell_log_out": "Çıkış yap",
 
 	"dashboard_welcome": "Hoş geldin, {username}!",
 	"dashboard_new_story": "Hikâye başlat",
-	"dashboard_my_stories": "Hikâyelerim",
+	"dashboard_my_stories": "Devam eden hikâyeler",
 	"dashboard_empty_title": "Henüz hiçbir hikâyede yer almıyorsun.",
 	"dashboard_empty_hint": "Bir hikâye başlat ya da bir arkadaşından hikâyesinin davet bağlantısını iste.",
+	"dashboard_your_turn": "Sıra sende",
+	"dashboard_waiting_for": "Sıradaki: {username}",
+	"dashboard_library_link": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Kütüphanede {count} bitmiş hikâye",
+				"countPlural=*": "Kütüphanede {count} bitmiş hikâye"
+			}
+		}
+	],
+	"dashboard_no_active_title": "Devam eden hikâye yok.",
+	"dashboard_no_active_hint": "Yeni bir hikâye başlat ya da kütüphanede bitmiş bir hikâyeyi yeniden oku.",
 
 	"library_empty_title": "Henüz bitmiş bir hikâye yok.",
 	"library_empty_hint": "Yer aldığın bir hikâye bittiğinde onu burada yeniden okuyabilirsin.",
 
-	"story_status_active": "Devam ediyor",
-	"story_status_finished": "Bitti",
 	"story_limit_word": "Tek kelime",
 	"story_limit_sentence": "Tek cümle",
 	"story_limit_chars": "En fazla {count} karakter",

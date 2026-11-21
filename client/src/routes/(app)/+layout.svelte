@@ -3,10 +3,15 @@
 	import { page } from '$app/state';
 	import { m } from '$lib/paraglide/messages';
 	import { logout, session } from '$lib/session.svelte';
+	import { waitingFor } from '$lib/stories';
 	import LanguageSwitcher from '../../components/LanguageSwitcher.svelte';
 
-	let { children } = $props();
+	let { children, data } = $props();
 	let loggingOut = $state(false);
+
+	// How many stories are waiting for this user's turn, shown on the
+	// Dashboard link. The list comes from this group's +layout.ts.
+	const waiting = $derived(waitingFor(data.stories, session.user?.id).length);
 
 	// The main sections. `label` is a message function, so it's called
 	// when rendering (in the current language).
@@ -47,6 +52,15 @@
 						: 'text-gray-300 hover:bg-gray-900 hover:text-white'}"
 				>
 					{link.label()}
+					{#if link.href === '/' && waiting > 0}
+						<!-- The number is for the eye; screen readers get the sentence. -->
+						<span
+							aria-hidden="true"
+							class="ml-1 inline-block min-w-5 rounded-full bg-blue-600 px-1.5 text-center text-xs font-bold leading-5 text-white"
+							>{waiting}</span
+						>
+						<span class="sr-only">({m.nav_waiting_count({ count: waiting })})</span>
+					{/if}
 				</a>
 			{/each}
 		</nav>

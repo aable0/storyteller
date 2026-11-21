@@ -47,10 +47,14 @@ type UserRef struct {
 
 // StorySummary is one entry of a user's story list.
 type StorySummary struct {
-	ID        int64     `json:"id"`
-	Title     string    `json:"title"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         int64      `json:"id"`
+	Title      string     `json:"title"`
+	Status     string     `json:"status"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	FinishedAt *time.Time `json:"finishedAt"`
+	// TurnHolder is the member who writes next, or nil once the story
+	// is finished. The dashboard uses it for its "your turn" badges.
+	TurnHolder *UserRef `json:"turnHolder"`
 }
 
 // Member is a story member, in turn order.
@@ -143,11 +147,18 @@ func CreateStory(ctx context.Context, s NewStory) (int64, error) {
 }
 
 // ListStoriesForUser returns the stories the user is a member of,
-// newest first.
+// newest first, each with whose turn it is.
 func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, error) {
+	// The turn holder is the member at the story's turn_position. The
+	// LEFT JOINs leave tu.id and tu.username NULL for a finished story,
+	// where nobody has the turn.
 	rows, err := DB.Query(ctx,
-		`SELECT s.id, s.title, s.status, s.created_at
-		 FROM stories s JOIN story_members m ON m.story_id = s.id
+		`SELECT s.id, s.title, s.status, s.created_at, s.finished_at, tu.id, tu.username
+		 FROM stories s
+		 JOIN story_members m ON m.story_id = s.id
+		 LEFT JOIN story_members tm
+		        ON tm.story_id = s.id AND tm.position = s.turn_position AND s.status = 'active'
+		 LEFT JOIN users tu ON tu.id = tm.user_id
 		 WHERE m.user_id = $1
 		 ORDER BY s.created_at DESC, s.id DESC`, userID)
 	if err != nil {
@@ -155,7 +166,12 @@ func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, erro
 	}
 	stories, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (StorySummary, error) {
 		var s StorySummary
-		err := row.Scan(&s.ID, &s.Title, &s.Status, &s.CreatedAt)
+		var holderID *int64
+		var holderName *string
+		err := row.Scan(&s.ID, &s.Title, &s.Status, &s.CreatedAt, &s.FinishedAt, &holderID, &holderName)
+		if holderID != nil && holderName != nil {
+			s.TurnHolder = &UserRef{ID: *holderID, Username: *holderName}
+		}
 		return s, err
 	})
 	if err != nil {

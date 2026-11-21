@@ -15,6 +15,16 @@ export interface StorySummary {
 	title: string;
 	status: StoryStatus;
 	createdAt: string;
+	finishedAt: string | null;
+	/** Who writes next; null once the story is finished. */
+	turnHolder: UserRef | null;
+}
+
+/** The active stories where it's this user's turn. */
+export function waitingFor(stories: StorySummary[] | null, userId: number | undefined) {
+	return (stories ?? []).filter(
+		(story) => story.status === 'active' && story.turnHolder?.id === userId
+	);
 }
 
 export interface Member extends UserRef {
@@ -117,10 +127,6 @@ export function limitLabel(story: Pick<Story, 'limitType' | 'limitChars'>): stri
 		case 'chars':
 			return m.story_limit_chars({ count: story.limitChars ?? 0 });
 	}
-}
-
-export function statusLabel(status: StoryStatus): string {
-	return status === 'active' ? m.story_status_active() : m.story_status_finished();
 }
 
 /**

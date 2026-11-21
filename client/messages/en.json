@@ -24,21 +24,43 @@
 	"nav_label": "Main navigation",
 	"nav_dashboard": "Dashboard",
 	"nav_library": "Library",
+	"nav_waiting_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} story is waiting for you",
+				"countPlural=*": "{count} stories are waiting for you"
+			}
+		}
+	],
 
 	"shell_signed_in_as": "Signed in as {username}",
 	"shell_log_out": "Log out",
 
 	"dashboard_welcome": "Welcome, {username}!",
 	"dashboard_new_story": "Start a story",
-	"dashboard_my_stories": "My stories",
+	"dashboard_my_stories": "Stories in progress",
 	"dashboard_empty_title": "You're not in any stories yet.",
 	"dashboard_empty_hint": "Start one, or ask a friend for their story's invite link.",
+	"dashboard_your_turn": "Your turn",
+	"dashboard_waiting_for": "Waiting for {username}",
+	"dashboard_library_link": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} finished story in the library",
+				"countPlural=*": "{count} finished stories in the library"
+			}
+		}
+	],
+	"dashboard_no_active_title": "No stories in progress.",
+	"dashboard_no_active_hint": "Start a new one, or reread a finished one in the library.",
 
 	"library_empty_title": "No finished stories yet.",
 	"library_empty_hint": "When a story you're in is finished, you can reread it here.",
 
-	"story_status_active": "Active",
-	"story_status_finished": "Finished",
 	"story_limit_word": "One word",
 	"story_limit_sentence": "One sentence",
 	"story_limit_chars": "Up to {count} characters",

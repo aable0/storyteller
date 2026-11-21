@@ -92,7 +92,7 @@ The heart of the app, built as one complete slice from database to UI.
 - [x] Tests: turn order (including members who join mid-story), limit enforcement, rejected out-of-turn writes, and the end-story permission.
 
 ### Phase 4: Dashboard and library 📚
-- [ ] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.
+- [x] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.
 - [ ] Library: finished stories you were a member of, shown in a book-like reading view.
 - [ ] Public read-only share link for finished stories, which works without logging in.
 - [ ] Auto-refresh without real-time: the story page and dashboard refetch when you come back to the tab, and poll lightly (about every 20 s) while the tab is visible. No polling in hidden tabs, no refresh while a turn is being sent, and text being typed is kept. The tab title shows when it's your turn.

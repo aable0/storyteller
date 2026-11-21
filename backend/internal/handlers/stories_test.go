@@ -141,6 +141,11 @@ func TestCreateAndGetStory(t *testing.T) {
 	if r.status != fiber.StatusOK || !strings.Contains(r.body, fmt.Sprintf(`"id":%d`, created.ID)) {
 		t.Errorf("list: got %d %s, want the new story in it", r.status, r.body)
 	}
+	// The list says whose turn it is, for the dashboard's badges.
+	holder := fmt.Sprintf(`"turnHolder":{"id":%d,"username":%q}`, host.ID, host.Username)
+	if !strings.Contains(r.body, holder) {
+		t.Errorf("list: want %s in %s", holder, r.body)
+	}
 }
 
 func TestCreateStoryValidation(t *testing.T) {
