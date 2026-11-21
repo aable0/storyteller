@@ -4,20 +4,24 @@ import (
 	"time"
 
 	"storyteller/config"
+	"storyteller/internal/live"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 // Handler holds what the HTTP handlers need from the outside world.
 // Passing config in (instead of reading env vars inside each handler)
-// keeps the handlers easy to test with a known configuration.
+// keeps the handlers easy to test with a known configuration. The hub
+// sends live updates to open tabs; tests pass their own to listen in.
 type Handler struct {
 	cfg config.Config
+	hub *live.Hub
 }
 
-// New creates the handlers for the given configuration.
-func New(cfg config.Config) *Handler {
-	return &Handler{cfg: cfg}
+// New creates the handlers for the given configuration and live-update
+// hub.
+func New(cfg config.Config, hub *live.Hub) *Handler {
+	return &Handler{cfg: cfg, hub: hub}
 }
 
 // Error codes returned in the "code" field of error responses. They are

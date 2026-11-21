@@ -402,3 +402,45 @@ Errors are JSON, as everywhere:
 | 404    | `story_not_found` | Member endpoint: no such story, or not a member (removed members included) |
 | 404    | `share_not_found` | Shared endpoint: unknown token |
 | 409    | `story_not_finished` | Member endpoint: the story is still active. This covers blind stories, whose text stays hidden until the end |
+
+## Live updates
+
+### `GET /api/events` 🔒
+
+A [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) stream of the logged-in user's live updates. The client opens it with `new EventSource(url, { withCredentials: true })`. It stays open until the client closes it, and the browser reconnects by itself after a dropped connection.
+
+Without a valid login the answer is the usual `401 unauthenticated` JSON, and no stream starts.
+
+**Headers:** `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no` (tells an nginx-style proxy not to hold the events back).
+
+**The stream:**
+
+```
+retry: 5000
+: connected
+
+data: {"storyId":11,"kind":"turn_written"}
+
+: ping
+
+```
+
+- The first block sets the browser's reconnect delay (5 s) and confirms the connection.
+- Each event is a `data:` line with JSON, followed by an empty line. It has **only** `storyId` and `kind`, never any text, names or turn numbers. The page refetches the story through `GET /api/stories/:id` (or the list through `GET /api/stories`), so blind mode and the edit-request rules are applied there, as always.
+- `: ping` is a comment line, sent after 25 s without events, to keep the connection open through proxies and to notice closed tabs. Clients ignore it.
+- An event may be missed (a dropped connection, or a client too slow to read 16 waiting events). Since every event only means "refetch", clients should also refetch when they (re)connect.
+
+**Kinds, and who gets them** (every open stream of each listed user; a user who did the action gets it too, for their other tabs):
+
+| `kind` | After | Sent to |
+| ------ | ----- | ------- |
+| `turn_written` | `POST /api/stories/:id/contributions` | all members |
+| `turn_skipped` | `POST /api/stories/:id/skip` | all members |
+| `member_joined` | `POST /api/invites/:token/join` (not when already a member) | all members, the newcomer included |
+| `member_removed` | `POST /api/stories/:id/members/:userId/remove` | the remaining members **and the removed user** |
+| `story_finished` | `POST /api/stories/:id/end` | all members |
+| `edit_applied` | the host's own edit, or an approved request | all members |
+| `edit_requested` | a member's edit (a new request) | the host and the requester |
+| `edit_rejected` | a rejected request | the host and the requester |
+
+Failed actions send nothing. A request dropped by blind mode or by the end of the story has no event of its own: the requester learns it from the `turn_written` or `story_finished` event's refetch.

@@ -220,11 +220,14 @@ func EditContribution(ctx context.Context, storyID, userID int64, turn int, text
 // copies the proposed text into the contribution, reject leaves the
 // contribution as it is.
 //
+// It returns the ID of the member who sent the request, so they can be
+// told about the answer.
+//
 // Errors: ErrStoryNotFound (no such story, or not a member), ErrNotHost,
 // ErrStoryFinished, ErrEditRequestNotFound (no pending request with that
 // ID in this story, or blind mode hides its contribution).
-func DecideEditRequest(ctx context.Context, storyID, userID, requestID int64, approve bool) error {
-	return pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+func DecideEditRequest(ctx context.Context, storyID, userID, requestID int64, approve bool) (requesterID int64, err error) {
+	err = pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
 		story, err := lockStory(ctx, tx, storyID)
 		if err != nil {
 			return err
@@ -242,10 +245,10 @@ func DecideEditRequest(ctx context.Context, storyID, userID, requestID int64, ap
 		var turn int
 		var text string
 		err = tx.QueryRow(ctx,
-			`SELECT c.id, c.turn_number, r.proposed_text
+			`SELECT c.id, c.turn_number, r.proposed_text, r.requester_id
 			 FROM edit_requests r JOIN contributions c ON c.id = r.contribution_id
 			 WHERE r.id = $1 AND c.story_id = $2 AND r.status = 'pending'`,
-			requestID, storyID).Scan(&contributionID, &turn, &text)
+			requestID, storyID).Scan(&contributionID, &turn, &text, &requesterID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrEditRequestNotFound
 		}
@@ -280,4 +283,8 @@ func DecideEditRequest(ctx context.Context, storyID, userID, requestID int64, ap
 		}
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	return requesterID, nil
 }

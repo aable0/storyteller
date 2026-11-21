@@ -14,20 +14,21 @@ How StoryTeller fits together. This document describes the **current** state of 
 ```
 
 - The **client** is a SvelteKit app. In development it runs on `http://localhost:5173` and calls the backend directly with `fetch(..., { credentials: 'include' })` so the browser sends the auth cookie.
-- The **backend** is a JSON API built with Go Fiber. CORS allows the dev client origin with credentials.
+- The **backend** is a JSON API built with Go Fiber. CORS allows the dev client origin with credentials. It also streams live updates (Server-Sent Events, `GET /api/events`) to open tabs, which then refetch through the JSON API.
 - The **database** is PostgreSQL, accessed with a `pgxpool` connection pool held in the global `db.DB`.
 
 ## Backend
 
 | Package              | Responsibility                                                       |
 | -------------------- | -------------------------------------------------------------------- |
-| `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp`, listen |
+| `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp` and one `live.NewHub()`, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries: users (`db.go`: `CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) and stories (`stories.go`: `CreateStory`, `ListStoriesForUser`, `GetStoryForMember`, `JoinByInvite`, `AddContribution`, `EndStory`, each returning sentinel errors such as `ErrStoryNotFound` or `ErrNotYourTurn`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`; stories in `stories.go`, with their input rules and the invite-token generator in `story_validate.go`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`; stories in `stories.go`, with their input rules and the invite-token generator in `story_validate.go`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg, hub)` returns a `*Handler` holding the config and the live-update hub. `events.go` has the `Events` stream handler and the `notifyMembers` / `notifyUsers` helpers |
+| `internal/live`      | Live updates (Server-Sent Events). A `Hub` keeps, per user ID, the channels of that user's open streams (one per browser tab): `Subscribe(userID)` opens one, `Publish(event, userIDs...)` passes an `Event{StoryID, Kind}` to every open stream of those users without ever blocking (a full 16-event buffer drops the event), and `Serve(w, userID)` writes one stream in the SSE format until the client goes away. It knows nothing about stories or HTTP; the handlers decide who hears what (see "Live updates" below) |
 | `internal/pdf`       | The book PDF (`pdf.Write(w, pdf.Book)`, with [gopdf](https://github.com/signintech/gopdf)). `layout.go` places every line on A5 pages without drawing anything (title, byline, date, ornaments, word wrap, the drop cap and the lines it indents, page breaks, page numbers), measuring through a function so the tests can pass a fake one; `book.go` loads the fonts, drops characters they can't draw (`keepDrawable`) and draws the result. The fonts, Noto Serif Regular and Bold, are embedded from `fonts/` (`//go:embed`, OFL licence in `fonts/OFL.txt`), so the server needs no installed fonts. Used by `handlers/pdf.go` (`StoryPDF`, `SharedStoryPDF`) |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
-| `routes`             | `NewApp(cfg)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
+| `routes`             | `NewApp(cfg, hub)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg, hub)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
 
 ### Errors
 
@@ -36,6 +37,17 @@ Handlers send their own errors with `errorResponse` (`{"success": false, "code",
 - any other returned error, or a panic (turned into an error by the `recover` middleware) → logged with method and path, answered with 500 `internal_error`.
 
 So the client always receives JSON with a code, and a bug in one handler can't take the server down.
+
+### Live updates
+
+An open dashboard or story page keeps a Server-Sent Events stream open (`GET /api/events`, see `docs/api.md`):
+
+1. `RequireAuth` checks the login as for any request. The `Events` handler reads the user ID, sets the SSE headers and hands the connection to `hub.Serve` through fasthttp's `SetBodyStreamWriter`. That writer runs in its own goroutine **after** the handler has returned, so it can't use the `fiber.Ctx`, and Fiber's `recover` middleware doesn't cover it: `Serve` recovers (and logs) its own panics.
+2. `Serve` subscribes, writes `retry: 5000` and `: connected` at once (so the headers go out and the browser fires `open`), then writes each event as `data: {"storyId":…,"kind":…}` and a `: ping` comment every 25 s. Every write is flushed; a failed write means the client left, and `Serve` unsubscribes and returns. So a closed tab is noticed at the next write, within 25 s.
+3. After an action has been **committed**, its handler publishes: `notifyMembers(ctx, storyID, kind, extra...)` sends to every current member (`db.MemberIDs`) plus any extra user (the member just removed); `notifyUsers` sends to the given users only (edit requests and rejections: the host and the requester). A failure to load the member list is only logged, because the action has already happened and the tabs still catch up on their next poll.
+4. The client refetches through the normal endpoints, so an event never needs to carry text and blind mode is still decided only in `loadStory`.
+
+The hub is in memory, so events only reach streams connected to the same server process (see `docs/decisions.md`). `fiber.New` sets no read, write or idle timeout, which the long-lived streams rely on.
 
 ### Configuration
 

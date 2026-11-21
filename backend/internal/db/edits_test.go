@@ -86,8 +86,12 @@ func TestEditRequestApproved(t *testing.T) {
 		t.Fatalf("request = %+v, want pending from b with the new text", r)
 	}
 
-	if err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true); err != nil {
+	requester, err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true)
+	if err != nil {
 		t.Fatalf("approve: %v", err)
+	}
+	if requester != b.ID {
+		t.Errorf("approve returned requester %d, want b (%d)", requester, b.ID)
 	}
 	if got := part(t, id, b, 2); got.Text != "better turn 2" || got.EditedAt == nil {
 		t.Fatalf("after approval: %q, editedAt %v; want the new text, edited", got.Text, got.EditedAt)
@@ -96,7 +100,7 @@ func TestEditRequestApproved(t *testing.T) {
 		t.Fatalf("request = %+v, want approved", r)
 	}
 	// Answered once: a second answer finds nothing pending.
-	if err := db.DecideEditRequest(ctx, id, a.ID, r.ID, false); !errors.Is(err, db.ErrEditRequestNotFound) {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, r.ID, false); !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Fatalf("second answer: %v, want ErrEditRequestNotFound", err)
 	}
 }
@@ -111,8 +115,12 @@ func TestEditRequestRejected(t *testing.T) {
 
 	edit(t, id, b, 2, "nope")
 	r := request(t, id, a, 2)
-	if err := db.DecideEditRequest(context.Background(), id, a.ID, r.ID, false); err != nil {
+	requester, err := db.DecideEditRequest(context.Background(), id, a.ID, r.ID, false)
+	if err != nil {
 		t.Fatalf("reject: %v", err)
+	}
+	if requester != b.ID {
+		t.Errorf("reject returned requester %d, want b (%d)", requester, b.ID)
 	}
 	if got := part(t, id, b, 2); got.Text != "turn 2" || got.EditedAt != nil {
 		t.Fatalf("after rejection: %q, editedAt %v; want unchanged", got.Text, got.EditedAt)
@@ -146,7 +154,7 @@ func TestEditRequestReplaced(t *testing.T) {
 	if r.ID == old.ID || *r.ProposedText != "second idea" || r.Status != db.EditPending {
 		t.Fatalf("after replacing: %+v (old ID %d), want a new pending request", r, old.ID)
 	}
-	err := db.DecideEditRequest(context.Background(), id, a.ID, old.ID, true)
+	_, err := db.DecideEditRequest(context.Background(), id, a.ID, old.ID, true)
 	if !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Fatalf("approve the replaced request: %v, want ErrEditRequestNotFound", err)
 	}
@@ -206,17 +214,17 @@ func TestEditRules(t *testing.T) {
 	// Answering: only the host, and only a pending request of this story.
 	edit(t, id, b, 2, "fixed")
 	r := request(t, id, a, 2)
-	if err := db.DecideEditRequest(ctx, id, b.ID, r.ID, true); !errors.Is(err, db.ErrNotHost) {
+	if _, err := db.DecideEditRequest(ctx, id, b.ID, r.ID, true); !errors.Is(err, db.ErrNotHost) {
 		t.Errorf("member approves: %v, want ErrNotHost", err)
 	}
-	if err := db.DecideEditRequest(ctx, id, c.ID, r.ID, true); !errors.Is(err, db.ErrStoryNotFound) {
+	if _, err := db.DecideEditRequest(ctx, id, c.ID, r.ID, true); !errors.Is(err, db.ErrStoryNotFound) {
 		t.Errorf("non-member approves: %v, want ErrStoryNotFound", err)
 	}
 	other, _ := newStory(t, a)
-	if err := db.DecideEditRequest(ctx, other, a.ID, r.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
+	if _, err := db.DecideEditRequest(ctx, other, a.ID, r.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Errorf("approve through another story: %v, want ErrEditRequestNotFound", err)
 	}
-	if err := db.DecideEditRequest(ctx, id, a.ID, r.ID+1000000, true); !errors.Is(err, db.ErrEditRequestNotFound) {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, r.ID+1000000, true); !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Errorf("unknown request: %v, want ErrEditRequestNotFound", err)
 	}
 }
@@ -237,7 +245,7 @@ func TestTurnsGoOnWhileRequestPending(t *testing.T) {
 	if r == nil || r.Status != db.EditPending {
 		t.Fatalf("request = %+v, want still pending", r)
 	}
-	if err := db.DecideEditRequest(context.Background(), id, a.ID, r.ID, true); err != nil {
+	if _, err := db.DecideEditRequest(context.Background(), id, a.ID, r.ID, true); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if got := part(t, id, a, 2); got.Text != "fixed" {
@@ -271,7 +279,7 @@ func TestEditsLockWhenFinished(t *testing.T) {
 	if _, err := db.EditContribution(ctx, id, b.ID, 2, "late"); !errors.Is(err, db.ErrStoryFinished) {
 		t.Errorf("request after the end: %v, want ErrStoryFinished", err)
 	}
-	if err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true); !errors.Is(err, db.ErrStoryFinished) {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true); !errors.Is(err, db.ErrStoryFinished) {
 		t.Errorf("approve after the end: %v, want ErrStoryFinished", err)
 	}
 	if got := part(t, id, a, 2); got.Text != "turn 2" {
@@ -328,7 +336,7 @@ func TestBlindEdits(t *testing.T) {
 	// b's turn 4 gets an answered request too: approved while visible.
 	edit(t, id, b, 4, "b fixes 4")
 	approved := request(t, id, a, 4)
-	if err := db.DecideEditRequest(ctx, id, a.ID, approved.ID, true); err != nil {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, approved.ID, true); err != nil {
 		t.Fatalf("approve 4: %v", err)
 	}
 
@@ -340,7 +348,7 @@ func TestBlindEdits(t *testing.T) {
 	if r == nil || r.Status != db.EditDropped || r.ProposedText != nil {
 		t.Fatalf("requester sees %+v, want dropped with no text", r)
 	}
-	if err := db.DecideEditRequest(ctx, id, a.ID, pending.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, pending.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Errorf("approve the dropped request: %v, want ErrEditRequestNotFound", err)
 	}
 	if _, err := db.EditContribution(ctx, id, b.ID, 2, "again"); !errors.Is(err, db.ErrContributionNotFound) {
@@ -378,7 +386,7 @@ func TestHiddenRequestTextIsCleared(t *testing.T) {
 	}
 	// And the host can't answer it.
 	r := request(t, id, a, 1)
-	if err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, r.ID, true); !errors.Is(err, db.ErrEditRequestNotFound) {
 		t.Errorf("approve a hidden request: %v, want ErrEditRequestNotFound", err)
 	}
 }

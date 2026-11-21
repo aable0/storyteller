@@ -11,6 +11,7 @@ import (
 
 	"storyteller/config"
 	"storyteller/internal/db"
+	"storyteller/internal/live"
 	"storyteller/routes"
 
 	"github.com/gofiber/fiber/v2"
@@ -23,11 +24,19 @@ const testSecret = "test-secret-that-is-long-enough!!"
 // so the tests also cover the wiring (which routes are protected by
 // RequireAuth) and the JSON error handler.
 func newTestApp() *fiber.App {
+	app, _ := newLiveApp()
+	return app
+}
+
+// newLiveApp is newTestApp that also returns the app's live-update hub,
+// so a test can listen to the events it sends.
+func newLiveApp() (*fiber.App, *live.Hub) {
+	hub := live.NewHub()
 	return routes.NewApp(config.Config{
 		SecretKey:   testSecret,
 		Production:  false,
 		CORSOrigins: []string{"http://localhost:5173"},
-	})
+	}, hub), hub
 }
 
 type result struct {

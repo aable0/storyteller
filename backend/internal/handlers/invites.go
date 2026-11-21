@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"storyteller/internal/db"
+	"storyteller/internal/live"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -26,6 +27,9 @@ func (h *Handler) JoinStory(c *fiber.Ctx) error {
 	case err != nil:
 		log.Printf("join story: %v", err)
 		return internalError(c)
+	}
+	if !already {
+		h.notifyMembers(c.UserContext(), storyID, live.MemberJoined)
 	}
 	return c.JSON(fiber.Map{
 		"success":       true,

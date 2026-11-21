@@ -454,6 +454,21 @@ func memberPosition(ctx context.Context, tx pgx.Tx, storyID, userID int64) (int,
 	return position, nil
 }
 
+// MemberIDs returns the user IDs of the story's current members, in
+// turn order. Removed members aren't in it. An unknown story has none.
+func MemberIDs(ctx context.Context, storyID int64) ([]int64, error) {
+	rows, err := DB.Query(ctx,
+		`SELECT user_id FROM story_members WHERE story_id = $1 ORDER BY position`, storyID)
+	if err != nil {
+		return nil, fmt.Errorf("select member IDs: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("read member IDs: %w", err)
+	}
+	return ids, nil
+}
+
 // nextTurn returns the number the story's next turn gets.
 func nextTurn(ctx context.Context, tx pgx.Tx, storyID int64) (int, error) {
 	var n int

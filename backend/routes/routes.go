@@ -5,6 +5,7 @@ import (
 
 	"storyteller/config"
 	"storyteller/internal/handlers"
+	"storyteller/internal/live"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -13,11 +14,14 @@ import (
 
 // NewApp builds the complete app: error handling, middleware and routes.
 // main.go and the handler tests both use it, so the tests run against
-// exactly what the server runs.
-func NewApp(cfg config.Config) *fiber.App {
+// exactly what the server runs. hub carries the live updates.
+func NewApp(cfg config.Config, hub *live.Hub) *fiber.App {
 	app := fiber.New(fiber.Config{
 		// Every error becomes JSON with a code (see handlers.ErrorHandler).
 		ErrorHandler: handlers.ErrorHandler,
+		// No ReadTimeout, WriteTimeout or IdleTimeout on purpose: the live
+		// update stream (GET /api/events) stays open for as long as the
+		// tab does, and a timeout would cut it (see docs/decisions.md).
 	})
 
 	// Turn a panic in a handler into a 500 response (through
@@ -33,13 +37,13 @@ func NewApp(cfg config.Config) *fiber.App {
 		AllowCredentials: true,
 	}))
 
-	Setup(app, cfg)
+	Setup(app, cfg, hub)
 	return app
 }
 
 // Setup maps URLs to handlers and decides which ones need a login.
-func Setup(app *fiber.App, cfg config.Config) {
-	h := handlers.New(cfg)
+func Setup(app *fiber.App, cfg config.Config, hub *live.Hub) {
+	h := handlers.New(cfg, hub)
 
 	api := app.Group("/api")
 
@@ -51,6 +55,10 @@ func Setup(app *fiber.App, cfg config.Config) {
 	// Protected: RequireAuth runs first and answers 401 if there's no
 	// valid login.
 	api.Get("/me", h.RequireAuth, h.Me)
+
+	// Live updates: a Server-Sent Events stream that stays open and says
+	// which story changed, so the page can refetch it.
+	api.Get("/events", h.RequireAuth, h.Events)
 
 	// Every story route needs a login: the group runs RequireAuth before
 	// each of them.

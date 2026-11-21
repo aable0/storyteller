@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"storyteller/internal/db"
+	"storyteller/internal/live"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -204,6 +205,7 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 		log.Printf("add contribution: %v", err)
 		return internalError(c)
 	}
+	h.notifyMembers(c.UserContext(), id, live.TurnWritten)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"success":      true,
 		"contribution": contribution,
@@ -230,6 +232,7 @@ func (h *Handler) EndStory(c *fiber.Ctx) error {
 		log.Printf("end story: %v", err)
 		return internalError(c)
 	}
+	h.notifyMembers(c.UserContext(), id, live.StoryFinished)
 	return storyAfterChange(c, id, user, "end story")
 }
 
@@ -266,6 +269,7 @@ func (h *Handler) SkipTurn(c *fiber.Ctx) error {
 		log.Printf("skip turn: %v", err)
 		return internalError(c)
 	}
+	h.notifyMembers(c.UserContext(), id, live.TurnSkipped)
 	return storyAfterChange(c, id, user, "skip turn")
 }
 
@@ -312,6 +316,9 @@ func (h *Handler) RemoveMember(c *fiber.Ctx) error {
 		log.Printf("remove member: %v", err)
 		return internalError(c)
 	}
+	// The removed member hears it too, so their open page finds out it
+	// lost access.
+	h.notifyMembers(c.UserContext(), id, live.MemberRemoved, int64(targetID))
 	return storyAfterChange(c, id, user, "remove member")
 }
 

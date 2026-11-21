@@ -6,6 +6,7 @@ import (
 
 	"storyteller/config"
 	"storyteller/internal/db"
+	"storyteller/internal/live"
 	"storyteller/routes"
 )
 
@@ -28,7 +29,9 @@ func main() {
 		log.Fatal("Failed to apply database migrations: ", err)
 	}
 
-	app := routes.NewApp(cfg)
+	// One hub for the whole server: it passes live updates from the
+	// request that changed a story to every open tab that should hear.
+	app := routes.NewApp(cfg, live.NewHub())
 
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

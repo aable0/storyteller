@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"storyteller/internal/db"
+	"storyteller/internal/live"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -88,7 +89,7 @@ func (h *Handler) EditContribution(c *fiber.Ctx) error {
 	}
 
 	// The same checks run again under the story's row lock.
-	_, err = db.EditContribution(c.UserContext(), id, user.ID, turn, text)
+	applied, err := db.EditContribution(c.UserContext(), id, user.ID, turn, text)
 	switch {
 	case errors.Is(err, db.ErrStoryNotFound):
 		return storyNotFound(c)
@@ -104,22 +105,29 @@ func (h *Handler) EditContribution(c *fiber.Ctx) error {
 		log.Printf("edit contribution: %v", err)
 		return internalError(c)
 	}
+	if applied {
+		h.notifyMembers(c.UserContext(), id, live.EditApplied)
+	} else {
+		// Only the host (to answer it) and the requester's other tabs see
+		// a request; nobody else's page changes.
+		h.notifyUsers(id, live.EditRequested, story.Host.ID, user.ID)
+	}
 	return storyAfterChange(c, id, user, "edit contribution")
 }
 
 // ApproveEditRequest lets the host accept a member's edit: the proposed
 // text replaces the contribution's text. It answers with the story.
 func (h *Handler) ApproveEditRequest(c *fiber.Ctx) error {
-	return decideEditRequest(c, true)
+	return h.decideEditRequest(c, true)
 }
 
 // RejectEditRequest lets the host turn down a member's edit. It answers
 // with the story.
 func (h *Handler) RejectEditRequest(c *fiber.Ctx) error {
-	return decideEditRequest(c, false)
+	return h.decideEditRequest(c, false)
 }
 
-func decideEditRequest(c *fiber.Ctx, approve bool) error {
+func (h *Handler) decideEditRequest(c *fiber.Ctx, approve bool) error {
 	id, ok := storyID(c)
 	if !ok {
 		return storyNotFound(c)
@@ -131,7 +139,7 @@ func decideEditRequest(c *fiber.Ctx, approve bool) error {
 		requestID = 0
 	}
 	user := currentUser(c)
-	err = db.DecideEditRequest(c.UserContext(), id, user.ID, int64(requestID), approve)
+	requesterID, err := db.DecideEditRequest(c.UserContext(), id, user.ID, int64(requestID), approve)
 	switch {
 	case errors.Is(err, db.ErrStoryNotFound):
 		return storyNotFound(c)
@@ -145,6 +153,12 @@ func decideEditRequest(c *fiber.Ctx, approve bool) error {
 	case err != nil:
 		log.Printf("decide edit request: %v", err)
 		return internalError(c)
+	}
+	if approve {
+		// The text changed, so everyone's page shows something new.
+		h.notifyMembers(c.UserContext(), id, live.EditApplied)
+	} else {
+		h.notifyUsers(id, live.EditRejected, user.ID, requesterID)
 	}
 	return storyAfterChange(c, id, user, "decide edit request")
 }

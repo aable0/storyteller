@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"storyteller/internal/db"
@@ -1006,5 +1007,28 @@ func TestFullStoryShowsEverything(t *testing.T) {
 	}
 	if turns, hidden := visible(t, id, a); len(turns) != 12 || hidden != 0 {
 		t.Errorf("turns %v, %d hidden; want all 12, 0 hidden", turns, hidden)
+	}
+}
+
+func TestMemberIDs(t *testing.T) {
+	testdb.Setup(t)
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	remove(t, id, a, b, false)
+
+	got, err := db.MemberIDs(context.Background(), id)
+	if err != nil {
+		t.Fatalf("MemberIDs: %v", err)
+	}
+	// In turn order, without the removed member.
+	if want := []int64{a.ID, c.ID}; !slices.Equal(got, want) {
+		t.Errorf("MemberIDs = %v, want %v", got, want)
+	}
+
+	got, err = db.MemberIDs(context.Background(), id+1000000)
+	if err != nil || len(got) != 0 {
+		t.Errorf("unknown story: %v, %v; want none", got, err)
 	}
 }
