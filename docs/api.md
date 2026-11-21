@@ -427,7 +427,7 @@ data: {"storyId":11,"kind":"turn_written"}
 
 - The first block sets the browser's reconnect delay (5 s) and confirms the connection.
 - Each event is a `data:` line with JSON, followed by an empty line. It has **only** `storyId` and `kind`, never any text, names or turn numbers. The page refetches the story through `GET /api/stories/:id` (or the list through `GET /api/stories`), so blind mode and the edit-request rules are applied there, as always.
-- `: ping` is a comment line, sent after 25 s without events, to keep the connection open through proxies and to notice closed tabs. Clients ignore it.
+- `: ping` is a comment line, sent every 25 s, to keep the connection open through proxies and to notice closed tabs. Clients ignore it.
 - An event may be missed (a dropped connection, or a client too slow to read 16 waiting events). Since every event only means "refetch", clients should also refetch when they (re)connect.
 
 **Kinds, and who gets them** (every open stream of each listed user; a user who did the action gets it too, for their other tabs):

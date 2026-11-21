@@ -108,8 +108,9 @@ func (h *Hub) Publish(ev Event, userIDs ...int64) {
 	}
 }
 
-// streams returns how many streams the user has open (for tests).
-func (h *Hub) streams(userID int64) int {
+// Streams returns how many streams the user has open (for tests and
+// debugging).
+func (h *Hub) Streams(userID int64) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return len(h.subs[userID])

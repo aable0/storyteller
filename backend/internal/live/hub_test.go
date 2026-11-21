@@ -65,7 +65,7 @@ func TestUnsubscribeStopsEvents(t *testing.T) {
 	unsubscribe() // a second call is harmless
 	h.Publish(Event{StoryID: 1, Kind: TurnSkipped}, 1)
 	nothing(t, ch)
-	if n := h.streams(1); n != 0 {
+	if n := h.Streams(1); n != 0 {
 		t.Errorf("streams = %d, want 0", n)
 	}
 }
@@ -159,7 +159,7 @@ func TestServeWritesEvents(t *testing.T) {
 	}
 
 	stop()
-	if n := h.streams(5); n != 0 {
+	if n := h.Streams(5); n != 0 {
 		t.Errorf("streams = %d after the client left, want 0", n)
 	}
 }
@@ -181,7 +181,7 @@ func TestServeNoticesAClosedClientWithoutEvents(t *testing.T) {
 	readBlock(t, r)
 	// No events: the heartbeat's failed write is what ends Serve.
 	stop()
-	if n := h.streams(5); n != 0 {
+	if n := h.Streams(5); n != 0 {
 		t.Errorf("streams = %d after the client left, want 0", n)
 	}
 }

@@ -41,6 +41,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 
 **Tests:**
 - `internal/live/hub_test.go` (no DB): routing per user, dedup, unsubscribe, a full buffer never blocks, the exact SSE lines, heartbeats, and a closed client noticed with and without events.
+- **A closed tab is unsubscribed through fasthttp too:** `TestEventStream` closes its connection and waits (up to 2 s) for `hub.Streams(user)` to drop to 0. A mutation check (removing the unsubscribe) made it fail, so it really guards this. This matters because every tab hide closes a stream.
 - `internal/handlers/events_test.go`:
   - every action's recipients, and that failed actions send nothing;
   - `TestEventStream`: a **real listener** (`app.Listener` on `127.0.0.1:0`) checking the headers, CORS, and the exact `data:` line in a blind story.
@@ -77,6 +78,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
   ```
 - **Browser:** Chrome is logged in as `P3_Alice`, interface in English. Acting as another user is easiest with `curl` and a cookie jar: `curl -c bob.jar -H 'Content-Type: application/json' -d '{"username":"P3_Bob","password":"password123"}' localhost:3000/api/login`, then `-b bob.jar` on each call. Keep the jars in the scratchpad, not the repo.
 - **`/code-review` for Phase 9** hasn't been run yet. The user should run it.
+- **From Phase 8, still open:** an actual PDF download hasn't been clicked through in Chrome (it saves a file to Downloads). Click "Download PDF" on `/library/5` once to see the file in a real viewer.
 
 ## Code review findings in older code (not fixed, waiting for the user)
 

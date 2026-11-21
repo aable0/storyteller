@@ -197,7 +197,11 @@ func TestEventStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	closed := false
 	defer func() {
+		if closed {
+			return
+		}
 		if err := resp.Body.Close(); err != nil {
 			t.Errorf("close stream: %v", err)
 		}
@@ -251,5 +255,23 @@ func TestEventStream(t *testing.T) {
 	want := fmt.Sprintf(`data: {"storyId":%d,"kind":"turn_written"}`+"\n", story.ID)
 	if got := readBlock(); got != want {
 		t.Errorf("event = %q, want %q", got, want)
+	}
+
+	// The tab goes away (hidden, closed): the server notices at its next
+	// write (a heartbeat here) and drops the subscription, so streams
+	// don't pile up as tabs come and go.
+	if n := hub.Streams(friend.ID); n != 1 {
+		t.Fatalf("open streams before closing = %d, want 1", n)
+	}
+	closed = true
+	if err := resp.Body.Close(); err != nil {
+		t.Fatalf("close stream: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for hub.Streams(friend.ID) != 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the server kept the stream after the client closed it")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
