@@ -38,17 +38,17 @@ It's built for a private group of friends, not as a public platform. Problems th
 
 Each phase should end with something that works and can be tried out. Tests are written within each phase, not saved for the end.
 
-### Phase 0: Clean up what exists 🧹
-- [ ] Stop tracking `backend/.env`. Add it to `.gitignore`, add a `backend/.env.example`, and change the secrets currently in it.
-- [ ] Add a `docker-compose.yml` that runs a local PostgreSQL for development.
-- [ ] Add database migrations (e.g. [goose](https://github.com/pressly/goose) or [golang-migrate](https://github.com/golang-migrate/migrate)). There's currently no schema in the repo, not even for `users`.
-- [ ] Fix the backend issues found during review:
-  - [ ] Use only pgx v5. `pgx` v3 and v5 are both imported, so "user not found" is never detected.
-  - [ ] Handle the errors from password hashing and token creation instead of ignoring them.
-  - [ ] Don't reveal whether a username exists on login. Return the same error for "no such user" and "wrong password".
-  - [ ] Make missing config fail safely: read `PRODUCTION`, CORS origins and the port from the environment.
-- [ ] Frontend: read the API URL from env (`PUBLIC_API_URL`) instead of hard-coding it.
-- [ ] Write the *Getting Started* section below.
+### Phase 0: Clean up what exists 🧹 ✅
+- [x] Stop tracking `backend/.env`. Add it to `.gitignore`, add a `backend/.env.example`, and change the secrets currently in it.
+- [x] Add a `docker-compose.yml` that runs a local PostgreSQL for development.
+- [x] Add database migrations (e.g. [goose](https://github.com/pressly/goose) or [golang-migrate](https://github.com/golang-migrate/migrate)). There's currently no schema in the repo, not even for `users`.
+- [x] Fix the backend issues found during review:
+  - [x] Use only pgx v5. `pgx` v3 and v5 are both imported, so "user not found" is never detected.
+  - [x] Handle the errors from password hashing and token creation instead of ignoring them.
+  - [x] Don't reveal whether a username exists on login. Return the same error for "no such user" and "wrong password".
+  - [x] Make missing config fail safely: read `PRODUCTION`, CORS origins and the port from the environment.
+- [x] Frontend: read the API URL from env (`PUBLIC_API_URL`) instead of hard-coding it.
+- [x] Write the *Getting Started* section below.
 
 ### Phase 1: Finish authentication 🔒
 - [ ] Add auth middleware that verifies the JWT cookie and puts the user in the request context.
@@ -132,10 +132,58 @@ These decisions weren't discussed explicitly and were filled in with simple defa
 ## Getting Started
 
 ### Prerequisites
-[TODO: written in Phase 0. Go 1.23+, Node 20+, Docker.]
+- [Go](https://go.dev/dl/) 1.26 or newer
+- [Node.js](https://nodejs.org/) 20 or newer
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose (runs the database)
 
 ### Installation
-[TODO: written in Phase 0]
+
+1. **Start the database** (from the repo root):
+   ```sh
+   docker compose up -d
+   ```
+   This runs PostgreSQL on `localhost:5432` with dev-only credentials and creates two databases: `storyteller` and `storyteller_test`.
+
+2. **Configure and run the backend:**
+   ```sh
+   cd backend
+   cp .env.example .env
+   # Put a real secret in .env:
+   #   SECRET_KEY=<output of: openssl rand -base64 48>
+   go run ./cmd/main.go
+   ```
+   The API listens on http://localhost:3000. Database migrations are applied automatically on startup. If a setting is missing or invalid, the backend lists the problem and exits.
+
+3. **Configure and run the client** (in another terminal):
+   ```sh
+   cd client
+   cp .env.example .env
+   npm install
+   npm run dev
+   ```
+   Open http://localhost:5173.
+
+### Tests and checks
+
+```sh
+# Backend (from backend/)
+go build ./... && go vet ./... && go test ./...
+
+# Include the tests that need the database (Docker must be running):
+TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller_test?sslmode=disable' go test ./...
+
+# Client (from client/)
+npm run check
+npm run lint
+```
+
+Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
+
+### Useful commands
+
+- Open a SQL shell: `docker compose exec db psql -U storyteller`
+- Stop the database: `docker compose down` (data is kept)
+- Reset the database completely: `docker compose down -v` (deletes all data; migrations recreate the tables on the next backend start)
 
 ---
 
