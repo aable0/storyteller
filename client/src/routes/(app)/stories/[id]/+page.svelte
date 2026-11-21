@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { api } from '$lib/api';
 	import { page } from '$app/state';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
@@ -34,6 +35,28 @@
 		} catch {
 			// No clipboard access: the link is still there to select by hand.
 		}
+	}
+
+	const canEnd = $derived(story?.status === 'active' && story.host.id === session.user?.id);
+	// Ending is permanent, so it takes two clicks: "End story", then
+	// "Yes, end it". An inline step instead of confirm(), which looks out
+	// of place and blocks the whole page.
+	let confirmingEnd = $state(false);
+	let ending = $state(false);
+	let endErrorCode = $state('');
+
+	async function endStory() {
+		if (!story) return;
+		ending = true;
+		endErrorCode = '';
+		const result = await api(`/api/stories/${story.id}/end`, { method: 'POST' });
+		ending = false;
+		if (!result.ok) {
+			endErrorCode = result.code;
+			return;
+		}
+		confirmingEnd = false;
+		await refresh();
 	}
 
 	let showAuthors = $state(false);
@@ -165,6 +188,33 @@
 					<button class="btn btn-secondary mt-2 text-sm" onclick={copyInvite}>
 						{copied ? m.story_invite_copied() : m.story_invite_copy()}
 					</button>
+				</section>
+			{/if}
+
+			{#if canEnd}
+				<section>
+					{#if confirmingEnd}
+						<p class="text-sm text-gray-300">{m.story_end_confirm()}</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							<button
+								class="btn bg-red-700 text-sm text-white hover:bg-red-800"
+								onclick={endStory}
+								disabled={ending}
+							>
+								{m.story_end_yes()}
+							</button>
+							<button class="btn btn-secondary text-sm" onclick={() => (confirmingEnd = false)}>
+								{m.story_end_cancel()}
+							</button>
+						</div>
+					{:else}
+						<button class="btn btn-secondary text-sm" onclick={() => (confirmingEnd = true)}>
+							{m.story_end_button()}
+						</button>
+					{/if}
+					{#if endErrorCode}
+						<p role="alert" class="mt-2 text-sm text-red-400">{errorMessage(endErrorCode)}</p>
+					{/if}
 				</section>
 			{/if}
 

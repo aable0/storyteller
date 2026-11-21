@@ -69,6 +69,11 @@
 	"story_invite_copy": "Bağlantıyı kopyala",
 	"story_invite_copied": "Kopyalandı!",
 
+	"story_end_button": "Hikâyeyi bitir",
+	"story_end_confirm": "Hikâye herkes için bitirilsin mi? Bundan sonra kimse yazamaz ve bu geri alınamaz.",
+	"story_end_yes": "Evet, bitir",
+	"story_end_cancel": "Vazgeç",
+
 	"story_new_title": "Hikâye başlat",
 	"story_new_field_title": "Başlık",
 	"story_new_limit_legend": "Herkes her turda ne kadar yazabilsin?",
@@ -105,5 +110,6 @@
 	"error_contribution_not_one_sentence": "Her turda tek cümle, satır sonu olmadan.",
 	"error_not_your_turn": "Sıra sende değil.",
 	"error_turn_taken": "Bu tur zaten yazılmış. Sayfa artık hikâyenin son hâlini gösteriyor.",
+	"error_not_host": "Bunu yalnızca hikâyeyi başlatan kişi yapabilir.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

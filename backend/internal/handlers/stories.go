@@ -26,8 +26,9 @@ type storyJSON struct {
 // storyResponse prepares a story for the user who asked for it.
 func storyResponse(s db.Story, viewer db.User) storyJSON {
 	out := storyJSON{Story: s, CurrentTurn: s.CurrentTurn()}
-	// Only the host shares the invite link (README).
-	if s.Host.ID == viewer.ID {
+	// Only the host shares the invite link (README), and only while
+	// the story can still be joined.
+	if s.Host.ID == viewer.ID && s.Status == db.StatusActive {
 		out.InviteToken = s.InviteToken
 	}
 	return out
@@ -181,5 +182,37 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"success":      true,
 		"contribution": contribution,
+	})
+}
+
+// EndStory finishes a story. Only its host can do this, and afterwards
+// nobody can write in it or join it. It answers with the updated story.
+func (h *Handler) EndStory(c *fiber.Ctx) error {
+	id, ok := storyID(c)
+	if !ok {
+		return storyNotFound(c)
+	}
+	user := currentUser(c)
+	err := db.EndStory(c.UserContext(), id, user.ID)
+	switch {
+	case errors.Is(err, db.ErrStoryNotFound):
+		return storyNotFound(c)
+	case errors.Is(err, db.ErrNotHost):
+		return errorResponse(c, fiber.StatusForbidden, codeNotHost, "Only the host can end the story")
+	case errors.Is(err, db.ErrStoryFinished):
+		return storyFinished(c)
+	case err != nil:
+		log.Printf("end story: %v", err)
+		return internalError(c)
+	}
+
+	story, err := db.GetStoryForMember(c.UserContext(), id, user.ID)
+	if err != nil {
+		log.Printf("end story: load it back: %v", err)
+		return internalError(c)
+	}
+	return c.JSON(fiber.Map{
+		"success": true,
+		"story":   storyResponse(story, user),
 	})
 }

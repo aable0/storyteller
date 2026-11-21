@@ -31,6 +31,7 @@ const messages: Record<string, () => string> = {
 	contribution_not_one_sentence: m.error_contribution_not_one_sentence,
 	not_your_turn: m.error_not_your_turn,
 	turn_taken: m.error_turn_taken,
+	not_host: m.error_not_host,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match

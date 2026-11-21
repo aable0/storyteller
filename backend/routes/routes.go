@@ -59,6 +59,7 @@ func Setup(app *fiber.App, cfg config.Config) {
 	stories.Get("/", h.ListStories)
 	stories.Get("/:id", h.GetStory)
 	stories.Post("/:id/contributions", h.AddContribution)
+	stories.Post("/:id/end", h.EndStory)
 
 	// Opening an invite link joins the story. It's a POST (sent by the
 	// join page) so that merely fetching the URL changes nothing.

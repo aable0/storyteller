@@ -52,6 +52,7 @@ Error:
 | `contribution_not_one_word` | 400 | A "one word" story got text with whitespace inside |
 | `contribution_not_one_sentence` | 400 | A "one sentence" story got text with a line break |
 | `not_your_turn`       | 403    | It's another member's turn |
+| `not_host`            | 403    | Only the story's host can do this (end it) |
 | `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written (a double submit) or the page is out of date. Reload the story |
 
 ## Endpoints
@@ -150,7 +151,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `status`: `active` or `finished`. `finishedAt` is set once finished.
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
-- `inviteToken` is **only sent to the host**; other members don't get the field.
+- `inviteToken` is **only sent to the host, and only while the story is active**; otherwise the field is missing.
 - `currentTurn` is the turn to be written next and who writes it, or `null` once the story is finished.
 
 ### `POST /api/stories` 🔒
@@ -211,6 +212,17 @@ The text is trimmed (and `\r\n` becomes `\n`), then checked against the story's 
 | 409    | `turn_taken` / `story_finished` | Stale turn number, or the story has ended |
 
 The checks run in this order: membership, then the text, then (under the story's row lock) finished, the turn number, and whose turn it is.
+
+### `POST /api/stories/:id/end` 🔒
+
+Ends the story: `status` becomes `finished` and `finishedAt` is set. Afterwards nobody can write in it or join it, and it can't be reopened. Only the host can do this. No body needed.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story, `currentTurn: null`) | Ended |
+| 403    | `not_host` | You're a member but not the host |
+| 404    | `story_not_found` | No such story, or not a member |
+| 409    | `story_finished` | Already ended |
 
 ### `POST /api/invites/:token/join` 🔒
 

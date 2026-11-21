@@ -51,6 +51,7 @@ const (
 	codeContributionNotOneSentence = "contribution_not_one_sentence"
 	codeNotYourTurn                = "not_your_turn"
 	codeTurnTaken                  = "turn_taken"
+	codeNotHost                    = "not_host"
 )
 
 // errorResponse sends the standard error shape:

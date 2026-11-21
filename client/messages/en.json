@@ -69,6 +69,11 @@
 	"story_invite_copy": "Copy link",
 	"story_invite_copied": "Copied!",
 
+	"story_end_button": "End story",
+	"story_end_confirm": "End the story for everyone? Nobody can write in it after this, and it can't be undone.",
+	"story_end_yes": "Yes, end it",
+	"story_end_cancel": "Cancel",
+
 	"story_new_title": "Start a story",
 	"story_new_field_title": "Title",
 	"story_new_limit_legend": "How much can each person write per turn?",
@@ -105,5 +110,6 @@
 	"error_contribution_not_one_sentence": "One sentence per turn, without line breaks.",
 	"error_not_your_turn": "It's not your turn.",
 	"error_turn_taken": "This turn has already been written. The page now shows the latest version.",
+	"error_not_host": "Only the host can do that.",
 	"error_passwords_dont_match": "The passwords don't match."
 }

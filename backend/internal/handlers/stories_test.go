@@ -94,6 +94,9 @@ func TestStoryRoutesNeedLogin(t *testing.T) {
 		{"POST", "/api/stories"},
 		{"GET", "/api/stories"},
 		{"GET", "/api/stories/1"},
+		{"POST", "/api/stories/1/contributions"},
+		{"POST", "/api/stories/1/end"},
+		{"POST", "/api/invites/abc/join"},
 	} {
 		r := send(t, app, route.method, route.path, "", "")
 		if r.status != fiber.StatusUnauthorized {
@@ -268,4 +271,34 @@ func TestCharacterLimitIsEnforced(t *testing.T) {
 	if r := writeTurn(t, app, host, story.ID, 1, strings.Repeat("ş", 10)); r.status != fiber.StatusCreated {
 		t.Errorf("10 characters: got %d %s, want 201", r.status, r.body)
 	}
+}
+
+func TestEndStory(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host, friend, stranger, late := newPlayer(t), newPlayer(t), newPlayer(t), newPlayer(t)
+	story := createStory(t, app, host, `"limitType":"sentence"`)
+	send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", friend.cookie)
+	endPath := storyPath(story.ID, "/end")
+
+	wantError(t, send(t, app, "POST", endPath, "", friend.cookie), fiber.StatusForbidden, "not_host")
+	wantError(t, send(t, app, "POST", endPath, "", stranger.cookie), fiber.StatusNotFound, "story_not_found")
+
+	r := send(t, app, "POST", endPath, "", host.cookie)
+	if r.status != fiber.StatusOK {
+		t.Fatalf("host ends: got %d %s", r.status, r.body)
+	}
+	if got := decodeStory(t, r.body); got.Status != "finished" || got.CurrentTurn != nil {
+		t.Errorf("after ending: status %q, currentTurn %+v; want finished, null", got.Status, got.CurrentTurn)
+	}
+	// A finished story's invite token is no use any more, so even the
+	// host doesn't get it.
+	if strings.Contains(r.body, "inviteToken") {
+		t.Errorf("finished story still has an invite token: %s", r.body)
+	}
+
+	wantError(t, send(t, app, "POST", endPath, "", host.cookie), fiber.StatusConflict, "story_finished")
+	wantError(t, writeTurn(t, app, host, story.ID, 1, "One more."), fiber.StatusConflict, "story_finished")
+	wantError(t, send(t, app, "POST", "/api/invites/"+story.InviteToken+"/join", "", late.cookie),
+		fiber.StatusConflict, "story_finished")
 }
