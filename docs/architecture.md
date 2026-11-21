@@ -75,7 +75,8 @@ To change the schema, add a new numbered file (e.g. `00002_create_stories.sql`) 
 
 Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value).
 
+API calls build their URL with `apiUrl(path)` from `src/lib/api.ts`. The base URL comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
+
 ## Known issues
 
 - Registering with a username or email that's already taken returns a 500 `internal_error`. Phase 1 adds validation and proper error codes.
-- The client hard-codes the API URL (fixed later in Phase 0).

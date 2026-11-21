@@ -1,5 +1,6 @@
 <script lang="ts">
   import FormElement from "../../components/FormElement.svelte"
+  import { apiUrl } from "$lib/api"
 
   interface RequestData {
     username: string
@@ -14,8 +15,7 @@
       password: ""
   }
   async function sendPostRequest(): Promise<void> {
-    // TODO: environment variable
-    const url = "http://localhost:3000/api/login"
+    const url = apiUrl("/api/login")
     try {
       const response = await fetch(url, {
         method: 'POST',
