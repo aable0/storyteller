@@ -13,6 +13,9 @@ type createStoryRequest struct {
 	Title      string `json:"title"`
 	LimitType  string `json:"limitType"`
 	LimitChars *int   `json:"limitChars"` // only for limitType "chars"
+	// "full" or "blind"; empty means "full". Fixed once the story exists.
+	Visibility  string `json:"visibility"`
+	BlindWindow *int   `json:"blindWindow"` // only for visibility "blind"
 }
 
 // storyJSON is a story as the API sends it to a member: the db.Story
@@ -63,6 +66,8 @@ func (h *Handler) CreateStory(c *fiber.Ctx) error {
 		Title:       req.Title,
 		LimitType:   req.LimitType,
 		LimitChars:  req.LimitChars,
+		Visibility:  req.Visibility,
+		BlindWindow: req.BlindWindow,
 		InviteToken: token,
 	})
 	if err != nil {

@@ -23,6 +23,13 @@ const (
 	StatusFinished = "finished"
 )
 
+// Visibility modes (stories.visibility). In a blind story, members see
+// only the last BlindWindow written contributions until it's finished.
+const (
+	VisibilityFull  = "full"
+	VisibilityBlind = "blind"
+)
+
 // Errors returned by the story functions. Handlers check them with
 // errors.Is and turn each into its own API error code.
 var (
@@ -93,6 +100,8 @@ type Story struct {
 	Status        string         `json:"status"`
 	LimitType     string         `json:"limitType"`
 	LimitChars    *int           `json:"limitChars"` // nil unless LimitType is LimitChars
+	Visibility    string         `json:"visibility"`
+	BlindWindow   *int           `json:"blindWindow"` // nil unless Visibility is VisibilityBlind
 	Host          UserRef        `json:"host"`
 	CreatedAt     time.Time      `json:"createdAt"`
 	FinishedAt    *time.Time     `json:"finishedAt"`
@@ -137,6 +146,8 @@ type NewStory struct {
 	Title       string
 	LimitType   string
 	LimitChars  *int
+	Visibility  string
+	BlindWindow *int // only for VisibilityBlind
 	InviteToken string
 }
 
@@ -148,9 +159,9 @@ func CreateStory(ctx context.Context, s NewStory) (int64, error) {
 	// without its host as a member.
 	err := pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
-			`INSERT INTO stories (host_id, title, limit_type, limit_chars, invite_token)
-			 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-			s.HostID, s.Title, s.LimitType, s.LimitChars, s.InviteToken).Scan(&id)
+			`INSERT INTO stories (host_id, title, limit_type, limit_chars, visibility, blind_window, invite_token)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			s.HostID, s.Title, s.LimitType, s.LimitChars, s.Visibility, s.BlindWindow, s.InviteToken).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert story: %w", err)
 		}
@@ -204,8 +215,8 @@ func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, erro
 
 // storyColumns is the SELECT list (and FROM) that loadStory scans.
 // Callers add their own WHERE clause.
-const storyColumns = `SELECT s.id, s.title, s.status, s.limit_type, s.limit_chars, s.host_id, u.username,
-        s.created_at, s.finished_at, s.invite_token, s.share_token, s.turn_position
+const storyColumns = `SELECT s.id, s.title, s.status, s.limit_type, s.limit_chars, s.visibility, s.blind_window,
+        s.host_id, u.username, s.created_at, s.finished_at, s.invite_token, s.share_token, s.turn_position
  FROM stories s JOIN users u ON u.id = s.host_id`
 
 // GetStoryForMember loads a whole story for one of its members. It
@@ -245,7 +256,7 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, DB, opts, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, query, args...).Scan(&s.ID, &s.Title, &s.Status, &s.LimitType,
-			&s.LimitChars, &s.Host.ID, &s.Host.Username, &s.CreatedAt, &s.FinishedAt,
+			&s.LimitChars, &s.Visibility, &s.BlindWindow, &s.Host.ID, &s.Host.Username, &s.CreatedAt, &s.FinishedAt,
 			&s.InviteToken, &s.ShareToken, &s.TurnPosition)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return err // unwrapped, so the caller can recognise it

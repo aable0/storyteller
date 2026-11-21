@@ -61,6 +61,9 @@ const (
 	codeMemberNotFound   = "member_not_found"
 	codeCannotRemoveHost = "cannot_remove_host"
 	codeJoinBlocked      = "join_blocked"
+
+	// Blind mode (Phase 6)
+	codeInvalidVisibility = "invalid_visibility"
 )
 
 // errorResponse sends the standard error shape:

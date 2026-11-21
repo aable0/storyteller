@@ -173,5 +173,6 @@
 	"error_member_not_found": "That person isn't a member of this story any more.",
 	"error_cannot_remove_host": "The host can't be removed from their own story.",
 	"error_join_blocked": "You can't join this story: the host removed you from it.",
+	"error_invalid_visibility": "Choose who sees what, and for blind mode a number from 1 to 10.",
 	"error_passwords_dont_match": "The passwords don't match."
 }

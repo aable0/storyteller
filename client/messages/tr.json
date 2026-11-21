@@ -173,5 +173,6 @@
 	"error_member_not_found": "Bu kişi artık bu hikâyenin üyesi değil.",
 	"error_cannot_remove_host": "Hikâyeyi başlatan kişi hikâyeden çıkarılamaz.",
 	"error_join_blocked": "Bu hikâyeye katılamazsın: kurucu seni hikâyeden çıkardı.",
+	"error_invalid_visibility": "Kimin neyi göreceğini seç; kör mod için 1 ile 10 arasında bir sayı gir.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

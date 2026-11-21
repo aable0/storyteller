@@ -28,6 +28,16 @@ func TestValidateStoryInput(t *testing.T) {
 		{"chars too small", createStoryRequest{Title: "x", LimitType: "chars", LimitChars: n(9)}, codeInvalidLimit},
 		{"chars too big", createStoryRequest{Title: "x", LimitType: "chars", LimitChars: n(2001)}, codeInvalidLimit},
 		{"number with word", createStoryRequest{Title: "x", LimitType: "word", LimitChars: n(50)}, codeInvalidLimit},
+
+		{"full", createStoryRequest{Title: "x", LimitType: "word", Visibility: "full"}, ""},
+		{"blind at minimum", createStoryRequest{Title: "x", LimitType: "word", Visibility: "blind", BlindWindow: n(1)}, ""},
+		{"blind at maximum", createStoryRequest{Title: "x", LimitType: "word", Visibility: "blind", BlindWindow: n(10)}, ""},
+		{"blind without window", createStoryRequest{Title: "x", LimitType: "word", Visibility: "blind"}, codeInvalidVisibility},
+		{"blind window 0", createStoryRequest{Title: "x", LimitType: "word", Visibility: "blind", BlindWindow: n(0)}, codeInvalidVisibility},
+		{"blind window 11", createStoryRequest{Title: "x", LimitType: "word", Visibility: "blind", BlindWindow: n(11)}, codeInvalidVisibility},
+		{"window with full", createStoryRequest{Title: "x", LimitType: "word", Visibility: "full", BlindWindow: n(3)}, codeInvalidVisibility},
+		{"window without mode", createStoryRequest{Title: "x", LimitType: "word", BlindWindow: n(3)}, codeInvalidVisibility},
+		{"unknown mode", createStoryRequest{Title: "x", LimitType: "word", Visibility: "secret"}, codeInvalidVisibility},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,6 +57,15 @@ func TestValidateStoryInputTrimsTitle(t *testing.T) {
 	req, verr := validateStoryInput(createStoryRequest{Title: "  Dragons \n", LimitType: "word"})
 	if verr != nil || req.Title != "Dragons" {
 		t.Errorf("got %q, %v; want \"Dragons\", nil", req.Title, verr)
+	}
+}
+
+// A story created without a visibility mode is "full", as stories were
+// before blind mode existed.
+func TestValidateStoryInputDefaultsToFull(t *testing.T) {
+	req, verr := validateStoryInput(createStoryRequest{Title: "x", LimitType: "word"})
+	if verr != nil || req.Visibility != "full" {
+		t.Errorf("got %q, %v; want \"full\", nil", req.Visibility, verr)
 	}
 }
 

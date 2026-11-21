@@ -59,6 +59,7 @@ Error:
 | `member_not_found`    | 404    | The user to remove isn't a member of the story (any more) |
 | `cannot_remove_host`  | 400    | The host tried to remove themselves |
 | `join_blocked`        | 403    | The host removed you from this story and blocked you, so its invite link refuses you |
+| `invalid_visibility`  | 400    | `visibility` isn't `full`/`blind`, `blindWindow` is missing or outside 1–10 for `blind`, or is given for `full` |
 
 ## Endpoints
 
@@ -138,6 +139,8 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
   "status": "active",
   "limitType": "chars",
   "limitChars": 280,
+  "visibility": "full",
+  "blindWindow": null,
   "host": { "id": 1, "username": "alice" },
   "createdAt": "2026-11-21T16:00:00Z",
   "finishedAt": null,
@@ -160,6 +163,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 
 - `status`: `active` or `finished`. `finishedAt` is set once finished.
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
+- `visibility`: `full` or `blind`, chosen at creation and never changed. `blindWindow` (1–10) is only set (not `null`) for `blind`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
 - `members` are only the **current** members. Someone the host removed is no longer listed, but their contributions stay, with their `author`. Positions can therefore have gaps (1, 3, 4); show the list's order rather than the numbers.
 - `authors` is the **byline**: the members in turn order, then removed members who wrote at least one turn, in the order they first wrote. Someone who was removed without ever writing (only skipped) isn't in it.
@@ -174,15 +178,15 @@ Creates a story. The caller becomes its host and first member, and takes the fir
 
 Request:
 ```json
-{ "title": "The dragon's tea party", "limitType": "chars", "limitChars": 280 }
+{ "title": "The dragon's tea party", "limitType": "chars", "limitChars": 280, "visibility": "blind", "blindWindow": 3 }
 ```
 
-`title` is trimmed and must be 1–100 characters. `limitChars` (10–2000) is required for `"chars"` and not allowed for `"word"` or `"sentence"`.
+`title` is trimmed and must be 1–100 characters. `limitChars` (10–2000) is required for `"chars"` and not allowed for `"word"` or `"sentence"`. `visibility` is optional and defaults to `"full"`. `blindWindow` (1–10) is required for `"blind"` and not allowed otherwise. There's no endpoint that changes the mode later.
 
 | Status | Body | When |
 | ------ | ---- | ---- |
 | 201    | `{ "success": true, "story": { … } }` | Created |
-| 400    | `invalid_body` / `invalid_title` / `invalid_limit` | Input breaks a rule |
+| 400    | `invalid_body` / `invalid_title` / `invalid_limit` / `invalid_visibility` | Input breaks a rule |
 
 ### `GET /api/stories` 🔒
 

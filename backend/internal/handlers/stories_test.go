@@ -21,6 +21,9 @@ type storyJSON struct {
 	Status      string  `json:"status"`
 	LimitType   string  `json:"limitType"`
 	LimitChars  *int    `json:"limitChars"`
+	Visibility  string  `json:"visibility"`
+	BlindWindow *int    `json:"blindWindow"`
+	HiddenCount int     `json:"hiddenCount"`
 	Host        userRef `json:"host"`
 	InviteToken string  `json:"inviteToken"`
 	Members     []struct {
@@ -115,7 +118,8 @@ func TestCreateAndGetStory(t *testing.T) {
 
 	created := createStory(t, app, host, `"limitType":"chars","limitChars":50`)
 	if created.Title != "Dragons" || created.Status != "active" || created.LimitType != "chars" ||
-		created.LimitChars == nil || *created.LimitChars != 50 || created.Host.ID != host.ID {
+		created.LimitChars == nil || *created.LimitChars != 50 || created.Host.ID != host.ID ||
+		created.Visibility != "full" || created.BlindWindow != nil {
 		t.Errorf("unexpected story %+v", created)
 	}
 	if len(created.InviteToken) != 22 {
@@ -161,9 +165,24 @@ func TestCreateStoryValidation(t *testing.T) {
 		{`{"title":"x","limitType":"chars","limitChars":5}`, "invalid_limit"},
 		{`{"title":"x","limitType":"poem"}`, "invalid_limit"},
 		{`{"title":"x","limitType":"chars","limitChars":"many"}`, "invalid_body"},
+		{`{"title":"x","limitType":"word","visibility":"blind"}`, "invalid_visibility"},
+		{`{"title":"x","limitType":"word","visibility":"blind","blindWindow":11}`, "invalid_visibility"},
+		{`{"title":"x","limitType":"word","visibility":"full","blindWindow":3}`, "invalid_visibility"},
+		{`{"title":"x","limitType":"word","visibility":"secret"}`, "invalid_visibility"},
 	} {
 		r := send(t, app, "POST", "/api/stories", tt.body, host.cookie)
 		wantError(t, r, fiber.StatusBadRequest, tt.code)
+	}
+}
+
+func TestCreateBlindStory(t *testing.T) {
+	testdb.Setup(t)
+	app := newTestApp()
+	host := newPlayer(t)
+
+	created := createStory(t, app, host, `"limitType":"word","visibility":"blind","blindWindow":3`)
+	if created.Visibility != "blind" || created.BlindWindow == nil || *created.BlindWindow != 3 {
+		t.Errorf("got visibility %q, window %v; want blind, 3", created.Visibility, created.BlindWindow)
 	}
 }
 

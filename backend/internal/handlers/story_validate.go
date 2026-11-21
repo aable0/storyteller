@@ -17,13 +17,15 @@ const (
 	maxTitleLength = 100
 	minLimitChars  = 10 // the same range is a CHECK rule in migration 00003
 	maxLimitChars  = 2000
+	minBlindWindow = 1 // the same range is a CHECK rule in migration 00007
+	maxBlindWindow = 10
 
 	maxWordLength     = 50  // characters in a "one word" turn
 	maxSentenceLength = 300 // characters in a "one sentence" turn
 )
 
-// validateStoryInput cleans up a new story's fields (trims the title)
-// and checks them. It returns the cleaned request, or the first rule
+// validateStoryInput cleans up a new story's fields (trims the title,
+// and fills in the default visibility, "full") and checks them. It returns the cleaned request, or the first rule
 // that was broken.
 func validateStoryInput(req createStoryRequest) (createStoryRequest, *validationError) {
 	req.Title = strings.TrimSpace(req.Title)
@@ -43,6 +45,21 @@ func validateStoryInput(req createStoryRequest) (createStoryRequest, *validation
 		}
 	default:
 		return req, &validationError{codeInvalidLimit, `limitType must be "word", "sentence" or "chars"`}
+	}
+
+	switch req.Visibility {
+	case "", db.VisibilityFull:
+		req.Visibility = db.VisibilityFull
+		if req.BlindWindow != nil {
+			return req, &validationError{codeInvalidVisibility, "blindWindow is only allowed with visibility \"blind\""}
+		}
+	case db.VisibilityBlind:
+		if req.BlindWindow == nil || *req.BlindWindow < minBlindWindow || *req.BlindWindow > maxBlindWindow {
+			return req, &validationError{codeInvalidVisibility,
+				fmt.Sprintf("blindWindow must be %d-%d", minBlindWindow, maxBlindWindow)}
+		}
+	default:
+		return req, &validationError{codeInvalidVisibility, `visibility must be "full" or "blind"`}
 	}
 	return req, nil
 }

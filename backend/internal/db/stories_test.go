@@ -30,7 +30,7 @@ func newStory(t *testing.T, host db.User) (id int64, token string) {
 	limit := 280
 	id, err := db.CreateStory(context.Background(), db.NewStory{
 		HostID: host.ID, Title: "Test story", LimitType: db.LimitChars,
-		LimitChars: &limit, InviteToken: token,
+		LimitChars: &limit, Visibility: db.VisibilityFull, InviteToken: token,
 	})
 	if err != nil {
 		t.Fatalf("CreateStory: %v", err)
@@ -83,7 +83,8 @@ func TestCreateStoryMakesHostFirstMember(t *testing.T) {
 		t.Fatalf("GetStoryForMember: %v", err)
 	}
 	if s.Host.ID != host.ID || s.Status != db.StatusActive || s.LimitType != db.LimitChars ||
-		s.LimitChars == nil || *s.LimitChars != 280 {
+		s.LimitChars == nil || *s.LimitChars != 280 ||
+		s.Visibility != db.VisibilityFull || s.BlindWindow != nil {
 		t.Errorf("unexpected story %+v", s)
 	}
 	if len(s.Members) != 1 || s.Members[0].ID != host.ID || s.Members[0].Position != 1 {
@@ -313,8 +314,40 @@ func TestLimitCharsConstraint(t *testing.T) {
 	}
 	for _, s := range cases {
 		s.HostID, s.Title, s.InviteToken = host.ID, "Bad", testdb.UniqueName("invite")
+		s.Visibility = db.VisibilityFull
 		if _, err := db.CreateStory(ctx, s); err == nil {
 			t.Errorf("CreateStory(%s, %v) succeeded, want a check violation", s.LimitType, s.LimitChars)
+		}
+	}
+}
+
+// The handler checks the visibility mode first; the CHECK rules in
+// migration 00007 are the backstop.
+func TestVisibilityConstraint(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host := newUser(t, "host")
+	zero, three, eleven := 0, 3, 11
+	cases := []struct {
+		visibility string
+		window     *int
+		constraint string
+	}{
+		{"", nil, "stories_visibility_check"},
+		{"secret", nil, "stories_visibility_check"},
+		{db.VisibilityBlind, nil, "stories_blind_window_check"},
+		{db.VisibilityBlind, &zero, "stories_blind_window_check"},
+		{db.VisibilityBlind, &eleven, "stories_blind_window_check"},
+		{db.VisibilityFull, &three, "stories_blind_window_check"},
+	}
+	for _, c := range cases {
+		_, err := db.CreateStory(ctx, db.NewStory{
+			HostID: host.ID, Title: "Bad", LimitType: db.LimitWord,
+			Visibility: c.visibility, BlindWindow: c.window, InviteToken: testdb.UniqueName("invite"),
+		})
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != c.constraint {
+			t.Errorf("CreateStory(%q, %v): got %v, want a %s violation", c.visibility, c.window, err, c.constraint)
 		}
 	}
 }
