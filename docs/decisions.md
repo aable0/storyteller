@@ -143,3 +143,13 @@ Defaults approved with the Phase 6 plan:
 - the create form's default window is 3;
 - "Show who wrote what" stays available on the visible parts;
 - the public share page is unchanged. It only shows finished stories, where nothing is hidden, and it doesn't mention the mode.
+
+**2026-11-21: Contribution edits: requests live in their own table, and a request whose part leaves the blind window is dropped.**
+The README left open what happens to a pending request whose contribution drops out of view in a blind story before the host answers. Chosen with the user: it's **dropped** at once (in the same transaction as the turn that pushed the part out), and the requester sees "dropped" for that part, without any text. The alternative was to keep it and show the host a "hidden request" they could only reject, which is a dead end: the part can't come back into view while the story is active, and ending the story drops it anyway.
+
+Defaults approved with the Phase 7 plan:
+- **One pending request per part.** Sending another one **replaces** it: the old row is deleted and a new row (new ID) is inserted. Updating in place would let a host approve, from a page that's a few seconds old, text they never saw. With a new ID that approve gets "not found" and the page refreshes, the same idea as the turn number on a write.
+- **The latest request per part** is what anyone sees: the host sees the pending ones, the requester sees theirs whatever the status. Older, answered requests stay in the table as history but aren't sent.
+- **The text equal to the current text** is refused (`ErrEditUnchanged`): an "edit" that changes nothing would only make the host click.
+- **Removing a member deletes their pending requests** rather than marking them dropped. The README only asks for them to go, and this way `dropped` always means the same thing ("that part is now hidden") if the member rejoins. Ending the story marks pending requests `dropped`; nobody sees them, because finished stories don't load requests.
+- **Blind rule in one function.** `blindHiddenCount` is used both for what members see and for the locked checks in the edit functions, instead of a second "last N" SQL query that could disagree. Request text is cleared for any part that isn't visible (`hideRequestText`), as a second guard behind the drop.

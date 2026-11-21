@@ -54,6 +54,17 @@ var (
 	ErrCannotRemoveHost = errors.New("the host can't be removed")
 	// ErrJoinBlocked: the host removed this user and blocked them.
 	ErrJoinBlocked = errors.New("blocked from this story")
+	// ErrContributionNotFound: the story has no written contribution
+	// with that turn number that the user may see (it doesn't exist, was
+	// skipped, or blind mode hides it).
+	ErrContributionNotFound = errors.New("contribution not found")
+	// ErrNotYourContribution: only a contribution's author can edit it.
+	ErrNotYourContribution = errors.New("not your contribution")
+	// ErrEditUnchanged: the new text is the same as the current one.
+	ErrEditUnchanged = errors.New("edit changes nothing")
+	// ErrEditRequestNotFound: no pending edit request with that ID in
+	// the story (unknown, already decided, replaced, or dropped).
+	ErrEditRequestNotFound = errors.New("edit request not found")
 )
 
 // UserRef is the public part of a user, as shown next to stories.
@@ -88,6 +99,9 @@ type Contribution struct {
 	Author    UserRef   `json:"author"`
 	Text      string    `json:"text"`
 	CreatedAt time.Time `json:"createdAt"`
+	// EditedAt is when the text was last changed by an edit, or nil if
+	// it never was.
+	EditedAt *time.Time `json:"editedAt"`
 }
 
 // Story is a whole story: its settings, members and contributions.
@@ -114,10 +128,17 @@ type Story struct {
 	HiddenCount int `json:"hiddenCount"`
 	// Authors is the byline: the members in turn order, then anyone
 	// who was removed but wrote at least one turn (see bylineAuthors).
-	Authors      []UserRef `json:"authors"`
-	InviteToken  string    `json:"-"`
-	ShareToken   *string   `json:"-"` // nil until a member shares the finished story
-	TurnPosition int       `json:"-"`
+	Authors []UserRef `json:"authors"`
+	// EditRequests are the latest edit request for each contribution
+	// that has one, in turn order, loaded only while the story is active.
+	// A request whose contribution the viewer can't see has no
+	// ProposedText (see hideRequestText). Tagged json:"-": requests
+	// belong to their requester and the host, so the handler decides who
+	// gets which (fail closed if it forgets).
+	EditRequests []EditRequest `json:"-"`
+	InviteToken  string        `json:"-"`
+	ShareToken   *string       `json:"-"` // nil until a member shares the finished story
+	TurnPosition int           `json:"-"`
 	// NextTurn is the number the next turn gets: one more than the
 	// highest turn number so far. It's loaded rather than counted from
 	// Contributions, which won't always hold every turn.
@@ -289,7 +310,7 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		// Skipped turns have no text and aren't shown, so they're left
 		// out; they only count towards NextTurn.
 		rows, err = tx.Query(ctx,
-			`SELECT c.turn_number, u.id, u.username, c.text, c.created_at
+			`SELECT c.turn_number, u.id, u.username, c.text, c.created_at, c.edited_at
 			 FROM contributions c JOIN users u ON u.id = c.author_id
 			 WHERE c.story_id = $1 AND NOT c.skipped ORDER BY c.turn_number`, s.ID)
 		if err != nil {
@@ -297,7 +318,7 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		}
 		s.Contributions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Contribution, error) {
 			var c Contribution
-			err := row.Scan(&c.Turn, &c.Author.ID, &c.Author.Username, &c.Text, &c.CreatedAt)
+			err := row.Scan(&c.Turn, &c.Author.ID, &c.Author.Username, &c.Text, &c.CreatedAt, &c.EditedAt)
 			return c, err
 		})
 		if err != nil {
@@ -312,7 +333,16 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 		// hides any, so a removed member whose text is hidden still
 		// appears in it.
 		s.Authors = bylineAuthors(s.Members, s.Contributions)
+
+		// Edit requests only matter while the story can still change.
+		if s.Status == StatusActive {
+			s.EditRequests, err = latestEditRequests(ctx, tx, s.ID)
+			if err != nil {
+				return err
+			}
+		}
 		applyBlindWindow(&s)
+		hideRequestText(&s)
 		return nil
 	})
 	if err != nil {
@@ -324,26 +354,35 @@ func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 // applyBlindWindow hides what blind mode hides: in an active blind story,
 // only the last BlindWindow written turns stay in Contributions, and
 // HiddenCount says how many were left out. Every story a member or a
-// share link reads goes through loadStory, which calls this last, so the
-// hidden text never leaves this package.
+// share link reads goes through loadStory, which calls this (and then
+// hideRequestText) last, so the hidden text never leaves this package.
 //
 // Contributions holds written turns only (skips are filtered out in
 // SQL), so skips don't use up the window. Finished stories show
 // everything.
 func applyBlindWindow(s *Story) {
-	if s.Visibility != VisibilityBlind || s.Status != StatusActive {
-		return
-	}
-	// A blind story always has a window (a CHECK rule). If one were ever
-	// missing, hide everything rather than show everything.
-	window := 0
-	if s.BlindWindow != nil {
-		window = *s.BlindWindow
-	}
-	if hidden := len(s.Contributions) - window; hidden > 0 {
+	if hidden := blindHiddenCount(s.Visibility, s.Status, s.BlindWindow, len(s.Contributions)); hidden > 0 {
 		s.Contributions = s.Contributions[hidden:]
 		s.HiddenCount = hidden
 	}
+}
+
+// blindHiddenCount is THE blind-mode rule: of a story's `written` turns
+// (skips not counted), how many are hidden, starting from the oldest.
+// applyBlindWindow uses it for what members see, and the edit functions
+// use it under the row lock (see hiddenTurns), so the two can't
+// disagree about which contributions are visible.
+func blindHiddenCount(visibility, status string, window *int, written int) int {
+	if visibility != VisibilityBlind || status != StatusActive {
+		return 0
+	}
+	// A blind story always has a window (a CHECK rule). If one were ever
+	// missing, hide everything rather than show everything.
+	w := 0
+	if window != nil {
+		w = *window
+	}
+	return max(written-w, 0)
 }
 
 // bylineAuthors lists who wrote a story, for its byline: the current
@@ -375,6 +414,8 @@ type lockedStory struct {
 	status       string
 	turnPosition int
 	shareToken   *string
+	visibility   string
+	blindWindow  *int
 }
 
 // lockStory reads a story and locks its row until the transaction ends
@@ -385,8 +426,9 @@ type lockedStory struct {
 func lockStory(ctx context.Context, tx pgx.Tx, storyID int64) (lockedStory, error) {
 	var s lockedStory
 	err := tx.QueryRow(ctx,
-		`SELECT host_id, status, turn_position, share_token FROM stories WHERE id = $1 FOR UPDATE`,
-		storyID).Scan(&s.hostID, &s.status, &s.turnPosition, &s.shareToken)
+		`SELECT host_id, status, turn_position, share_token, visibility, blind_window
+		 FROM stories WHERE id = $1 FOR UPDATE`,
+		storyID).Scan(&s.hostID, &s.status, &s.turnPosition, &s.shareToken, &s.visibility, &s.blindWindow)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, ErrStoryNotFound
 	}
@@ -560,6 +602,12 @@ func AddContribution(ctx context.Context, storyID, userID int64, turn int, text 
 			return fmt.Errorf("insert contribution: %w", err)
 		}
 
+		// In a blind story, the new turn may push the oldest visible one
+		// out of view. A pending edit request on it is dropped: the host
+		// must never see hidden text, the original or the proposed one.
+		if err := dropHiddenRequests(ctx, tx, storyID, story); err != nil {
+			return err
+		}
 		return advanceTurn(ctx, tx, storyID, position)
 	})
 	if err != nil {
@@ -670,6 +718,17 @@ func RemoveMember(ctx context.Context, storyID, userID, targetID int64, block bo
 				return fmt.Errorf("block member: %w", err)
 			}
 		}
+		// Their pending edit requests go (deleted rather than marked
+		// "dropped": if they rejoin, "dropped" should still only ever
+		// mean that blind mode hid the part).
+		_, err = tx.Exec(ctx,
+			`DELETE FROM edit_requests r USING contributions c
+			 WHERE c.id = r.contribution_id AND c.story_id = $1
+			   AND r.requester_id = $2 AND r.status = 'pending'`,
+			storyID, targetID)
+		if err != nil {
+			return fmt.Errorf("delete edit requests: %w", err)
+		}
 		// Their position is gone now; advanceTurn finds the next one
 		// after it, so the turn goes to whoever came after them.
 		if position == story.turnPosition {
@@ -702,6 +761,16 @@ func EndStory(ctx context.Context, storyID, userID int64) error {
 			`UPDATE stories SET status = 'finished', finished_at = now() WHERE id = $1`, storyID)
 		if err != nil {
 			return fmt.Errorf("end story: %w", err)
+		}
+		// Edits lock once the story is finished, so nothing can answer
+		// a pending request any more.
+		_, err = tx.Exec(ctx,
+			`UPDATE edit_requests r SET status = 'dropped', decided_at = now()
+			 FROM contributions c
+			 WHERE c.id = r.contribution_id AND c.story_id = $1 AND r.status = 'pending'`,
+			storyID)
+		if err != nil {
+			return fmt.Errorf("drop edit requests: %w", err)
 		}
 		return nil
 	})
