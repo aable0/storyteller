@@ -99,3 +99,7 @@ Decided with the user. Turns are usually hours apart, so the real need is "the p
 
 **2026-11-21: The library has its own reading page (`/library/[id]`), styled as a "paper" book page.**
 Chosen with the user, over a dark page matching the rest of the app. The story page is a workspace (turn order, writing box, invite link); a finished story is something to reread and share, so it gets a calmer layout of its own. The text rendering is one shared component (`StoryText.svelte`), so the two pages can't drift apart. An active story's `/library/[id]` redirects to its story page.
+
+**2026-11-21: Public share links: any member creates one on demand, it's a separate token, and it's permanent.**
+Chosen with the user. The README says members can share a finished story, so any member (not only the host) gets the "Create a public link" button, and no link exists until someone wants one: finishing a story doesn't make it public by itself. The token lives in its own `share_token` column, never reusing `invite_token`, so a read link can't be used to join. A story has at most one link, so everyone shares the same one, and creating it is idempotent. There's no "stop sharing" (also the user's choice, to keep it simple); the UI says so before the link is created. If revoking is ever needed, it's setting the column back to NULL. The public endpoint sends an explicit, minimal shape (`publicStoryJSON`, no IDs or tokens), not the member's story object with fields blanked out, so a field added to `db.Story` later can't leak through it by accident.
+

@@ -50,12 +50,12 @@ func TestValidateStoryInputTrimsTitle(t *testing.T) {
 	}
 }
 
-func TestNewInviteToken(t *testing.T) {
-	a, err := newInviteToken()
+func TestNewToken(t *testing.T) {
+	a, err := newToken()
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := newInviteToken()
+	b, err := newToken()
 	if err != nil {
 		t.Fatal(err)
 	}

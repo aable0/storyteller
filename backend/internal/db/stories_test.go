@@ -357,3 +357,60 @@ func TestListShowsTurnHolder(t *testing.T) {
 		t.Errorf("finished: turnHolder %+v, finishedAt %v, status %q", s.TurnHolder, s.FinishedAt, s.Status)
 	}
 }
+
+func TestShareStory(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	host, friend, stranger := newUser(t, "host"), newUser(t, "friend"), newUser(t, "stranger")
+	id, token := newStory(t, host)
+	join(t, token, friend)
+	write(t, id, host)
+
+	if _, err := db.ShareStory(ctx, id, host.ID, testdb.UniqueName("share")); !errors.Is(err, db.ErrStoryNotFinished) {
+		t.Errorf("share an active story: got %v, want ErrStoryNotFinished", err)
+	}
+	if err := db.EndStory(ctx, id, host.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if _, err := db.ShareStory(ctx, id, stranger.ID, testdb.UniqueName("share")); !errors.Is(err, db.ErrStoryNotFound) {
+		t.Errorf("non-member shares: got %v, want ErrStoryNotFound", err)
+	}
+
+	// Any member can share, and sharing again returns the same link.
+	first := testdb.UniqueName("share")
+	got, err := db.ShareStory(ctx, id, friend.ID, first)
+	if err != nil || got != first {
+		t.Fatalf("friend shares: got (%q, %v), want (%q, nil)", got, err, first)
+	}
+	again, err := db.ShareStory(ctx, id, host.ID, testdb.UniqueName("share"))
+	if err != nil || again != first {
+		t.Errorf("share again: got (%q, %v), want the first token %q", again, err, first)
+	}
+
+	// Anyone can read it by the token, members or not.
+	s, err := db.GetSharedStory(ctx, first)
+	if err != nil {
+		t.Fatalf("GetSharedStory: %v", err)
+	}
+	if s.ID != id || len(s.Members) != 2 || len(s.Contributions) != 1 || s.ShareToken == nil || *s.ShareToken != first {
+		t.Errorf("shared story: %+v", s)
+	}
+	if _, err := db.GetSharedStory(ctx, testdb.UniqueName("nope")); !errors.Is(err, db.ErrShareNotFound) {
+		t.Errorf("unknown token: got %v, want ErrShareNotFound", err)
+	}
+	// The read link is not an invite link.
+	if _, _, err := db.JoinByInvite(ctx, first, stranger.ID); !errors.Is(err, db.ErrInviteNotFound) {
+		t.Errorf("join with the share token: got %v, want ErrInviteNotFound", err)
+	}
+}
+
+func TestShareTokenOnlyOnFinishedStories(t *testing.T) {
+	testdb.Setup(t)
+	id, _ := newStory(t, newUser(t, "host"))
+	_, err := db.DB.Exec(context.Background(),
+		`UPDATE stories SET share_token = $2 WHERE id = $1`, id, testdb.UniqueName("share"))
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "stories_share_token_check" {
+		t.Errorf("share token on an active story: got %v, want a stories_share_token_check violation", err)
+	}
+}

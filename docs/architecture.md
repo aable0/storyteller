@@ -76,7 +76,7 @@ Usernames keep the case they were typed with, but uniqueness and login ignore it
 
 | Table           | Columns |
 | --------------- | ------- |
-| `stories`       | `id`, `host_id` → users, `title`, `limit_type` (`word` / `sentence` / `chars`), `limit_chars` (10–2000, set only for `chars`), `status` (`active` / `finished`), `turn_position` (whose turn it is, as a member position), `invite_token` (unique), `created_at`, `finished_at` (set iff finished). Migration `00003` |
+| `stories`       | `id`, `host_id` → users, `title`, `limit_type` (`word` / `sentence` / `chars`), `limit_chars` (10–2000, set only for `chars`), `status` (`active` / `finished`), `turn_position` (whose turn it is, as a member position), `invite_token` (unique), `share_token` (unique, NULL until a member shares the finished story; a CHECK allows it only on finished stories; migration `00004`), `created_at`, `finished_at` (set iff finished). Migration `00003` |
 | `story_members` | PK `(story_id, user_id)`, `position` (1 = host, then join order; unique per story), `joined_at` |
 | `contributions` | `id`, `story_id`, `author_id` → users, `text`, `turn_number` (1, 2, 3… per story; **unique per story**: `contributions_story_turn_key`), `created_at` |
 
@@ -91,7 +91,8 @@ Rules the database enforces with named `CHECK` constraints: the limit type and s
 - **Joining** (`db.JoinByInvite`) appends the new member at position `n + 1` and leaves `turn_position` alone. So whoever's turn it was keeps it, and the newcomer writes after the current last member (see `docs/decisions.md`).
 - **Serializing writes:** every write to a story (contribute, join, end) runs in a transaction that starts with `SELECT … FROM stories WHERE id = $1 FOR UPDATE` (`lockStory`). Writes to the same story therefore happen one at a time, and a join can't interleave with a turn.
 - **Stale or doubled submissions:** the client sends the turn number it's writing for. If it's not the current one, the write fails with `ErrTurnTaken`, which catches a double submit (two tabs, or a host who is alone in a story and so always has the turn). The unique `(story_id, turn_number)` rule is the backstop and is mapped to the same error by constraint name.
-- **Reading:** `db.GetStoryForMember` reads the story, members and contributions in one read-only `REPEATABLE READ` transaction, so the three queries see the same moment. `Story.CurrentTurn()` derives `{number, userId}` from them (nil once finished).
+- **Sharing:** `db.ShareStory` locks the story like the other writes, checks membership and that it's finished, and sets `share_token` only if it's still NULL. Otherwise it returns the existing token, so sharing is idempotent. `db.GetSharedStory` loads a finished story by that token, for anyone.
+- **Reading:** `db.GetStoryForMember` (and `GetSharedStory`, through the same `loadStory` helper) reads the story, members and contributions in one read-only `REPEATABLE READ` transaction, so the three queries see the same moment. `Story.CurrentTurn()` derives `{number, userId}` from them (nil once finished).
 
 ### Local database
 
@@ -108,7 +109,8 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | `/stories/[id]` | 🔒 The story page: the text so far (as prose, or "who wrote what"), the members in turn order with the current turn highlighted, and a Refresh button. The member whose turn it is gets a writing box (`WriteTurn.svelte`): the limit is checked live with the server's rules, a counter shows characters used, and in a sentence story Enter sends (Ctrl/Cmd+Enter elsewhere). The host also gets the invite link with a Copy button, and an "End story" button that asks for a second click (inline, not `confirm()`). A finished story shows a banner with a link to the library, and no writing box |
 | `/join/[token]` | 🔒 The invite link. Joins the story when it opens (in an `$effect` on the token, not in `load`, because SvelteKit may run `load` early when a link is hovered; an effect, unlike `onMount`, also reruns if the page is reused for another invite link), then replaces itself with the story page. Logged-out visitors go through login or signup and come back here via `redirectTo` |
 | `/library`   | 🔒 Library: your finished stories (from the layout's story list), most recently finished first, as "book" cards linking to the reader |
-| `/library/[id]` | 🔒 The reader: the story as a book page (`StoryReader.svelte`). A story that's still active redirects to `/stories/[id]` (in `load`) |
+| `/library/[id]` | 🔒 The reader: the story as a book page (`StoryReader.svelte`), then a "Share it" section. It has a **Create a public link** button, or, once the story is shared, the `/read/<token>` link with Copy (`CopyLink.svelte`, also used for the invite link). A story that's still active redirects to `/stories/[id]` (in `load`) |
+| `/read/[token]` | **Public**, no login: a shared story in the same book page, with a slim header (app name, language switcher). It lives outside both route groups, so no login check runs; the token in the URL is the permission |
 | `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
 

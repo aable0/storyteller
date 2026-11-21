@@ -15,11 +15,13 @@ type createStoryRequest struct {
 	LimitChars *int   `json:"limitChars"` // only for limitType "chars"
 }
 
-// storyJSON is a story as the API sends it: the db.Story fields, plus
-// the invite token (host only) and whose turn it is.
+// storyJSON is a story as the API sends it to a member: the db.Story
+// fields, plus the invite token (host only), the share token (once the
+// finished story has been shared) and whose turn it is.
 type storyJSON struct {
 	db.Story
 	InviteToken string   `json:"inviteToken,omitempty"`
+	ShareToken  string   `json:"shareToken,omitempty"`
 	CurrentTurn *db.Turn `json:"currentTurn"` // null once finished
 }
 
@@ -30,6 +32,11 @@ func storyResponse(s db.Story, viewer db.User) storyJSON {
 	// the story can still be joined.
 	if s.Host.ID == viewer.ID && s.Status == db.StatusActive {
 		out.InviteToken = s.InviteToken
+	}
+	// Every member may share a finished story, so every member sees its
+	// public link once it exists.
+	if s.ShareToken != nil {
+		out.ShareToken = *s.ShareToken
 	}
 	return out
 }
@@ -45,7 +52,7 @@ func (h *Handler) CreateStory(c *fiber.Ctx) error {
 		return errorResponse(c, fiber.StatusBadRequest, verr.code, verr.message)
 	}
 
-	token, err := newInviteToken()
+	token, err := newToken()
 	if err != nil {
 		log.Printf("create story: invite token: %v", err)
 		return internalError(c)

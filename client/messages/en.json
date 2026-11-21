@@ -21,6 +21,9 @@
 
 	"language_label": "Language",
 
+	"copy_link_copy": "Copy link",
+	"copy_link_copied": "Copied!",
+
 	"nav_label": "Main navigation",
 	"nav_dashboard": "Dashboard",
 	"nav_library": "Library",
@@ -61,11 +64,18 @@
 	"library_empty_title": "No finished stories yet.",
 	"library_empty_hint": "When a story you're in is finished, you can reread it here.",
 	"library_back": "Back to the library",
+	"library_share_title": "Share it",
+	"library_share_hint": "Anyone with this link can read the story, even without an account. The link can't be turned off later.",
+	"library_share_create": "Create a public link",
+	"library_share_ready": "Anyone with this link can read the story, even without an account.",
+	"library_share_link_label": "Public link",
 
 	"reader_by": "Written by {names}",
 	"reader_finished_on": "Finished on {date}",
 	"reader_the_end": "The End",
 	"reader_empty": "Nothing was written in this story.",
+
+	"read_cta": "Write stories together with your friends on StoryTeller.",
 
 	"story_limit_word": "One word",
 	"story_limit_sentence": "One sentence",
@@ -95,8 +105,6 @@
 	"story_invite_title": "Invite friends",
 	"story_invite_hint": "Anyone with an account who opens this link joins the story, at the end of the turn order.",
 	"story_invite_link_label": "Invite link",
-	"story_invite_copy": "Copy link",
-	"story_invite_copied": "Copied!",
 
 	"story_end_button": "End story",
 	"story_end_confirm": "End the story for everyone? Nobody can write in it after this, and it can't be undone.",
@@ -140,5 +148,7 @@
 	"error_not_your_turn": "It's not your turn.",
 	"error_turn_taken": "This turn has already been written. The page now shows the latest version.",
 	"error_not_host": "Only the host can do that.",
+	"error_story_not_finished": "Only finished stories can be shared.",
+	"error_share_not_found": "This link doesn't lead to a story. Check that you copied all of it.",
 	"error_passwords_dont_match": "The passwords don't match."
 }

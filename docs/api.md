@@ -54,6 +54,8 @@ Error:
 | `not_your_turn`       | 403    | It's another member's turn |
 | `not_host`            | 403    | Only the story's host can do this (end it) |
 | `turn_taken`          | 409    | The `turn` sent isn't the current turn number: it was already written (a double submit) or the page is out of date. Reload the story |
+| `story_not_finished`  | 409    | Only finished stories can be shared |
+| `share_not_found`     | 404    | No finished story has this share token |
 
 ## Endpoints
 
@@ -122,7 +124,7 @@ Protected endpoints answer `401 unauthenticated` if the cookie is missing, inval
 
 ## Stories
 
-All story endpoints need a login (🔒); without one they answer `401 unauthenticated`. Lengths are counted in characters (Unicode code points), not bytes.
+All story endpoints need a login (🔒); without one they answer `401 unauthenticated`. The one exception is reading a shared story (`GET /api/shared/:token`). Lengths are counted in characters (Unicode code points), not bytes.
 
 ### The story object
 
@@ -137,6 +139,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
   "createdAt": "2026-11-21T16:00:00Z",
   "finishedAt": null,
   "inviteToken": "q3T0xVZ2b9mN1cYpR7kD8w",
+  "shareToken": "Zt0mP4yQ8sLx2VbN6cRf1g",
   "members": [
     { "id": 1, "username": "alice", "position": 1 },
     { "id": 2, "username": "bob", "position": 2 }
@@ -152,6 +155,7 @@ All story endpoints need a login (🔒); without one they answer `401 unauthenti
 - `limitType`: `word`, `sentence` or `chars`. `limitChars` is only set (not `null`) for `chars`.
 - `members` are in turn order (`position` 1 is the host). `contributions` are in turn order.
 - `inviteToken` is **only sent to the host, and only while the story is active**; otherwise the field is missing.
+- `shareToken` is the public read link's token. It's sent to every member once someone has shared the (finished) story; until then the field is missing. (The example shows both tokens for the sake of the example; a real story never has both, since one needs it active and the other finished.)
 - `currentTurn` is the turn to be written next and who writes it, or `null` once the story is finished.
 
 ### `POST /api/stories` 🔒
@@ -240,3 +244,24 @@ Joining a story you're already in is not an error, so opening the link twice is 
 | 409    | `story_finished` | The story has ended and you're not a member |
 
 The token is 22 URL-safe characters (16 random bytes, base64url). It never expires, and any number of people can use it. Only the host gets it (the `inviteToken` field of the story).
+
+### `POST /api/stories/:id/share` 🔒
+
+Creates the public read-only link of a **finished** story, or returns the existing one. Any member can do this. A story has at most one link and it never changes, so two members sharing at the same moment get the same token. It can't be turned off. No body needed.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "shareToken": "Zt0mP4yQ8sLx2VbN6cRf1g" }` | Shared (or already was) |
+| 404    | `story_not_found` | No such story, or not a member |
+| 409    | `story_not_finished` | The story is still active |
+
+The token has the same format as an invite token (22 URL-safe characters), but it's a **different** token: a read link can't be used to join, and an invite link can't be used to read. The client's link is `/read/<shareToken>`.
+
+### `GET /api/shared/:token`
+
+Reads a shared story. **No login needed**: the token is the permission. The answer has only what's needed to read the story: no IDs (of the story or of users), no tokens, no emails, nothing about turns or limits.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { "title": "…", "createdAt": "…", "finishedAt": "…", "host": { "username": "alice" }, "members": [{ "username": "alice" }, { "username": "bob" }], "contributions": [{ "turn": 1, "author": { "username": "alice" }, "text": "Once upon a time…" }] } }` | Found |
+| 404    | `share_not_found` | Unknown token (an invite token is unknown here too) |

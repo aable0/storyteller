@@ -90,10 +90,11 @@ func validateContribution(limitType string, limitChars *int, text string) (strin
 	return text, nil
 }
 
-// newInviteToken returns a random, URL-safe invite token. 16 random
-// bytes (128 bits) can't be guessed, and base64url turns them into 22
-// characters that need no escaping in a link.
-func newInviteToken() (string, error) {
+// newToken returns a random, URL-safe token for an invite link or a
+// public share link. 16 random bytes (128 bits) can't be guessed, and
+// base64url turns them into 22 characters that need no escaping in a
+// link.
+func newToken() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", err

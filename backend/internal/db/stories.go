@@ -37,6 +37,10 @@ var (
 	// longer the current one (e.g. sent twice, or from a stale page).
 	ErrTurnTaken = errors.New("turn already taken")
 	ErrNotHost   = errors.New("only the host can do this")
+	// ErrStoryNotFinished: only finished stories can be shared.
+	ErrStoryNotFinished = errors.New("story is not finished")
+	// ErrShareNotFound: no finished story has this share token.
+	ErrShareNotFound = errors.New("shared story not found")
 )
 
 // UserRef is the public part of a user, as shown next to stories.
@@ -73,8 +77,9 @@ type Contribution struct {
 }
 
 // Story is a whole story: its settings, members and contributions.
-// InviteToken and TurnPosition are tagged json:"-": the handler decides
-// who sees the token, and sends the current turn in a friendlier shape.
+// InviteToken, ShareToken and TurnPosition are tagged json:"-": the
+// handler decides who sees the tokens, and sends the current turn in a
+// friendlier shape.
 type Story struct {
 	ID            int64          `json:"id"`
 	Title         string         `json:"title"`
@@ -87,6 +92,7 @@ type Story struct {
 	Members       []Member       `json:"members"`
 	Contributions []Contribution `json:"contributions"`
 	InviteToken   string         `json:"-"`
+	ShareToken    *string        `json:"-"` // nil until a member shares the finished story
 	TurnPosition  int            `json:"-"`
 }
 
@@ -180,26 +186,53 @@ func ListStoriesForUser(ctx context.Context, userID int64) ([]StorySummary, erro
 	return stories, nil
 }
 
+// storyColumns is the SELECT list (and FROM) that loadStory scans.
+// Callers add their own WHERE clause.
+const storyColumns = `SELECT s.id, s.title, s.status, s.limit_type, s.limit_chars, s.host_id, u.username,
+        s.created_at, s.finished_at, s.invite_token, s.share_token, s.turn_position
+ FROM stories s JOIN users u ON u.id = s.host_id`
+
 // GetStoryForMember loads a whole story for one of its members. It
 // returns ErrStoryNotFound if the story doesn't exist or the user isn't
 // a member.
 func GetStoryForMember(ctx context.Context, storyID, userID int64) (Story, error) {
+	s, err := loadStory(ctx, storyColumns+`
+		 WHERE s.id = $1
+		   AND EXISTS (SELECT 1 FROM story_members WHERE story_id = s.id AND user_id = $2)`,
+		storyID, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Story{}, ErrStoryNotFound
+	}
+	return s, err
+}
+
+// GetSharedStory loads the finished story with this share token, for
+// anyone (no login needed). It returns ErrShareNotFound for an unknown
+// token.
+func GetSharedStory(ctx context.Context, token string) (Story, error) {
+	s, err := loadStory(ctx, storyColumns+`
+		 WHERE s.share_token = $1 AND s.status = 'finished'`, token)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Story{}, ErrShareNotFound
+	}
+	return s, err
+}
+
+// loadStory runs query (storyColumns plus a WHERE clause) to find one
+// story, then loads its members and contributions. If no story matches
+// it returns pgx.ErrNoRows, which the callers turn into their own error.
+func loadStory(ctx context.Context, query string, args ...any) (Story, error) {
 	var s Story
 	// Three queries, read in one REPEATABLE READ transaction so they all
 	// see the same moment: a contribution landing in between can't make
 	// the turn number and the turn holder disagree.
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, DB, opts, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx,
-			`SELECT s.id, s.title, s.status, s.limit_type, s.limit_chars, s.host_id, u.username,
-			        s.created_at, s.finished_at, s.invite_token, s.turn_position
-			 FROM stories s JOIN users u ON u.id = s.host_id
-			 WHERE s.id = $1
-			   AND EXISTS (SELECT 1 FROM story_members WHERE story_id = s.id AND user_id = $2)`,
-			storyID, userID).Scan(&s.ID, &s.Title, &s.Status, &s.LimitType, &s.LimitChars,
-			&s.Host.ID, &s.Host.Username, &s.CreatedAt, &s.FinishedAt, &s.InviteToken, &s.TurnPosition)
+		err := tx.QueryRow(ctx, query, args...).Scan(&s.ID, &s.Title, &s.Status, &s.LimitType,
+			&s.LimitChars, &s.Host.ID, &s.Host.Username, &s.CreatedAt, &s.FinishedAt,
+			&s.InviteToken, &s.ShareToken, &s.TurnPosition)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrStoryNotFound
+			return err // unwrapped, so the caller can recognise it
 		}
 		if err != nil {
 			return fmt.Errorf("select story: %w", err)
@@ -208,7 +241,7 @@ func GetStoryForMember(ctx context.Context, storyID, userID int64) (Story, error
 		rows, err := tx.Query(ctx,
 			`SELECT u.id, u.username, m.position
 			 FROM story_members m JOIN users u ON u.id = m.user_id
-			 WHERE m.story_id = $1 ORDER BY m.position`, storyID)
+			 WHERE m.story_id = $1 ORDER BY m.position`, s.ID)
 		if err != nil {
 			return fmt.Errorf("select members: %w", err)
 		}
@@ -224,7 +257,7 @@ func GetStoryForMember(ctx context.Context, storyID, userID int64) (Story, error
 		rows, err = tx.Query(ctx,
 			`SELECT c.turn_number, u.id, u.username, c.text, c.created_at
 			 FROM contributions c JOIN users u ON u.id = c.author_id
-			 WHERE c.story_id = $1 ORDER BY c.turn_number`, storyID)
+			 WHERE c.story_id = $1 ORDER BY c.turn_number`, s.ID)
 		if err != nil {
 			return fmt.Errorf("select contributions: %w", err)
 		}
@@ -250,6 +283,7 @@ type lockedStory struct {
 	hostID       int64
 	status       string
 	turnPosition int
+	shareToken   *string
 }
 
 // lockStory reads a story and locks its row until the transaction ends
@@ -260,8 +294,8 @@ type lockedStory struct {
 func lockStory(ctx context.Context, tx pgx.Tx, storyID int64) (lockedStory, error) {
 	var s lockedStory
 	err := tx.QueryRow(ctx,
-		`SELECT host_id, status, turn_position FROM stories WHERE id = $1 FOR UPDATE`,
-		storyID).Scan(&s.hostID, &s.status, &s.turnPosition)
+		`SELECT host_id, status, turn_position, share_token FROM stories WHERE id = $1 FOR UPDATE`,
+		storyID).Scan(&s.hostID, &s.status, &s.turnPosition, &s.shareToken)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, ErrStoryNotFound
 	}
@@ -439,4 +473,41 @@ func EndStory(ctx context.Context, storyID, userID int64) error {
 		}
 		return nil
 	})
+}
+
+// ShareStory gives a finished story its public read-only link and
+// returns the link's token. Any member can do it. If the story already
+// has a token, that one is returned and newToken is unused, so two
+// members sharing at the same moment get the same link.
+//
+// Errors: ErrStoryNotFound (no such story, or not a member),
+// ErrStoryNotFinished.
+func ShareStory(ctx context.Context, storyID, userID int64, newToken string) (string, error) {
+	var token string
+	err := pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if _, err := memberPosition(ctx, tx, storyID, userID); err != nil {
+			return err
+		}
+		if story.status != StatusFinished {
+			return ErrStoryNotFinished
+		}
+		if story.shareToken != nil {
+			token = *story.shareToken
+			return nil
+		}
+		_, err = tx.Exec(ctx, `UPDATE stories SET share_token = $2 WHERE id = $1`, storyID, newToken)
+		if err != nil {
+			return fmt.Errorf("set share token: %w", err)
+		}
+		token = newToken
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
 }

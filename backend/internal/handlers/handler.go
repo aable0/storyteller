@@ -52,6 +52,10 @@ const (
 	codeNotYourTurn                = "not_your_turn"
 	codeTurnTaken                  = "turn_taken"
 	codeNotHost                    = "not_host"
+
+	// Sharing (Phase 4)
+	codeStoryNotFinished = "story_not_finished"
+	codeShareNotFound    = "share_not_found"
 )
 
 // errorResponse sends the standard error shape:

@@ -50,10 +50,22 @@ export interface Story {
 	finishedAt: string | null;
 	members: Member[];
 	contributions: Contribution[];
-	/** Only sent to the host. */
+	/** Only sent to the host, while the story is active. */
 	inviteToken?: string;
+	/** The public read link's token, once a member has shared the finished story. */
+	shareToken?: string;
 	/** Null once the story is finished. */
 	currentTurn: { number: number; userId: number } | null;
+}
+
+/** A shared story as anyone with its public link sees it (GET /api/shared/:token). */
+export interface PublicStory {
+	title: string;
+	createdAt: string;
+	finishedAt: string | null;
+	host: { username: string };
+	members: { username: string }[];
+	contributions: { turn: number; author: { username: string }; text: string }[];
 }
 
 /** The same range the server accepts (backend/internal/handlers/story_validate.go). */

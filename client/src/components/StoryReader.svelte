@@ -38,7 +38,8 @@
 >
 	<header class="text-center font-serif">
 		<h1 class="break-words text-3xl font-bold tracking-wide sm:text-4xl">{story.title}</h1>
-		<p class="mt-3 text-sm uppercase tracking-widest text-stone-500">
+		<!-- No uppercase here: usernames keep the case their owners chose. -->
+		<p class="mt-3 text-sm tracking-wide text-stone-500">
 			{m.reader_by({ names })}
 		</p>
 		{#if finished}

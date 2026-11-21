@@ -7,6 +7,7 @@
 	import { session } from '$lib/session.svelte';
 	import { limitLabel } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
+	import CopyLink from '../../../../components/CopyLink.svelte';
 	import StoryText from '../../../../components/StoryText.svelte';
 	import WriteTurn from './WriteTurn.svelte';
 
@@ -26,17 +27,6 @@
 			? `${page.url.origin}/join/${story.inviteToken}`
 			: ''
 	);
-	let copied = $state(false);
-
-	async function copyInvite() {
-		try {
-			await navigator.clipboard.writeText(inviteUrl);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			// No clipboard access: the link is still there to select by hand.
-		}
-	}
 
 	const canEnd = $derived(story?.status === 'active' && story.host.id === session.user?.id);
 	// Ending is permanent, so it takes two clicks: "End story", then
@@ -170,17 +160,7 @@
 				<section>
 					<h2 class="text-lg font-semibold">{m.story_invite_title()}</h2>
 					<p class="mt-1 text-sm text-gray-400">{m.story_invite_hint()}</p>
-					<label for="invite-link" class="sr-only">{m.story_invite_link_label()}</label>
-					<input
-						id="invite-link"
-						readonly
-						value={inviteUrl}
-						onfocus={(event) => event.currentTarget.select()}
-						class="mt-2 block w-full rounded-md border-0 bg-gray-900 px-2 py-1.5 text-sm text-gray-200 ring-1 ring-inset ring-gray-700"
-					/>
-					<button class="btn btn-secondary mt-2 text-sm" onclick={copyInvite}>
-						{copied ? m.story_invite_copied() : m.story_invite_copy()}
-					</button>
+					<CopyLink url={inviteUrl} id="invite-link" label={m.story_invite_link_label()} />
 				</section>
 			{/if}
 

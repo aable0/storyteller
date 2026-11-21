@@ -60,8 +60,13 @@ func Setup(app *fiber.App, cfg config.Config) {
 	stories.Get("/:id", h.GetStory)
 	stories.Post("/:id/contributions", h.AddContribution)
 	stories.Post("/:id/end", h.EndStory)
+	stories.Post("/:id/share", h.ShareStory)
 
 	// Opening an invite link joins the story. It's a POST (sent by the
 	// join page) so that merely fetching the URL changes nothing.
 	api.Post("/invites/:token/join", h.RequireAuth, h.JoinStory)
+
+	// Public: a finished story's read-only share link works without a
+	// login, so it's outside RequireAuth on purpose.
+	api.Get("/shared/:token", h.GetSharedStory)
 }
