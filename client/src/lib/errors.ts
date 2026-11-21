@@ -44,7 +44,8 @@ const messages: Record<string, () => string> = {
 	edit_request_not_found: m.error_edit_request_not_found,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
-	passwords_dont_match: m.error_passwords_dont_match
+	passwords_dont_match: m.error_passwords_dont_match,
+	turn_moved: m.error_turn_moved
 };
 
 /** The message for an error code, with a generic fallback. */

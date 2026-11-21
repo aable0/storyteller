@@ -185,3 +185,6 @@ Other defaults:
 - **Only finished stories** have a PDF, so an active blind story's hidden text can't leak into one.
 - The PDF is built in memory before sending, so a failure is still a JSON error and not half a file.
 - A plain `<a href>` (rather than fetch-and-save) means an error shows as raw JSON in the browser. The link only appears on finished stories, so that's only reachable through an edited URL.
+
+**2026-11-22: A half-written turn remembers which turn it was for.**
+Found by `/code-review`. Since Phase 5 the host can skip a turn, so the turn number can change under a half-typed text: if your turn is skipped and comes back to you before the page refreshes, the box stays open and used to send the text as the new turn, past the `turn_taken` guard (the client sent the *current* number). If a refresh fell in between, the box closed and the text was lost. Now the page keeps the draft (`TurnDraft`, bound to `WriteTurn`) with the turn it was started for. A draft whose turn moved on isn't sent: the first Send explains (`turn_moved`, a client-only code) and keeps the text, and the next Send, made after seeing the new parts, goes to the current turn. The check is on the client because the server can't know when you started typing; sending the draft's original turn number to the server would only turn it into a `turn_taken` refusal, with a vaguer message.

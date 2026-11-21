@@ -40,6 +40,11 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
    - a glyph check failing partway now fails `Write` (it used to empty the text without an error); see `glyphs` in `book.go`;
    - header lines break to a new page like body lines, and the drop cap starts only where its 3 lines fit (`needLines`);
    - no ignored `fmt.Fprintf` results: the file-name helpers append to byte slices, and `keepDrawable` uses `strings.Map`.
+5. **Stale turn drafts** (from the same review, Phase 5 code; chosen by the user):
+   - the half-written turn now lives in the story page as a `TurnDraft` (`{ storyId, turn, text }`, `bind:draft` on `WriteTurn`), so it survives the box closing when your turn is skipped;
+   - a draft whose turn moved on is refused once on the client with `turn_moved` (new client-only code in `errors.ts`, `error_turn_moved` in en and tr), then the next Send goes to the current turn.
+   - Verified in Chrome on story 11 (both paths, plus a normal turn). That added turns 6–13 to story 11, with skips on 7 and 9; it's now Bob's turn 14.
+   - **Phase 9 note:** when SSE refetches the story, this draft must survive too. It does, because it's page state, as long as updates go through `invalidateAll()`.
 
 **Tests:**
 - `internal/pdf/book_test.go`, no DB:
@@ -71,7 +76,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 - **Test data in the dev DB** (unchanged in Phase 8):
   - users `P3_Alice`, `P3_Bob`, `P3_Cem` (password `password123`), and stories 1–12;
   - story 5 is finished and shared (token `4MwVcInqusBmjeL9V_qHSQ`), handy for the reader and PDF;
-  - story 11 is active with edits, and Bob's request on turn 4 is still pending.
+  - story 11 is active with edits, Bob's request on turn 4 is still pending, and it's Bob's turn 14.
 - **Cleanup** (unchanged):
   ```sh
   docker compose exec db psql -U storyteller -c "
@@ -86,8 +91,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 
 ## Code review findings in older code (not fixed, waiting for the user)
 
-The Phase 8 `/code-review` also found these, in Phase 5/7 code. They were reported to the user, who hasn't decided yet; ask before fixing.
-- **A draft can be sent as a later turn** (`WriteTurn.svelte`). If the host skips your turn and the turn comes back to you between two refreshes, the box stays open and the half-typed text is sent for the new turn number, past the `turn_taken` guard. (If a refresh falls in between, the box closes and the draft is lost silently.) Possible fix: remember the turn number when typing starts and send that.
+The Phase 8 `/code-review` also found these, in Phase 5/7 code. The user chose to fix only the stale-draft bug (see commit 5 above) and leave these; ask before fixing them.
 - **A pending edit request can't be withdrawn** (`db/edits.go`, `handlers/edits.go`). Typing the original text back gives `edit_unchanged`, and the old proposal stays pending. Possible fix: that case deletes the pending request (a design decision).
 - **"Edit requests (0)"** (`EditRequests.svelte`): after a failed approve/reject whose request is gone after the refresh, the heading shows with an empty list.
 - **Switching the edit box to another part drops its text** (`EditParts.svelte`, `open()`).

@@ -232,6 +232,7 @@
 	"error_contribution_not_one_sentence": "Her turda tek cümle, satır sonu olmadan.",
 	"error_not_your_turn": "Sıra sende değil.",
 	"error_turn_taken": "Bu tur artık geçti: yazıldı ya da atlandı. Sayfa artık hikâyenin son hâlini gösteriyor.",
+	"error_turn_moved": "Gönderilmedi: sen yazarken sıran atlandı, şimdi yine senin sıran. Metnin duruyor. Yukarıdaki yeni bölümleri oku, sonra gönder.",
 	"error_not_host": "Bunu yalnızca hikâyeyi başlatan kişi yapabilir.",
 	"error_story_not_finished": "Yalnızca bitmiş hikâyeler paylaşılabilir.",
 	"error_share_not_found": "Bu bağlantı bir hikâyeye götürmüyor. Tamamını kopyaladığından emin ol.",

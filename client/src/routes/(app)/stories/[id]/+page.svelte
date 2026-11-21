@@ -14,7 +14,7 @@
 	import EditRequests from './EditRequests.svelte';
 	import Members from './Members.svelte';
 	import SkipTurn from './SkipTurn.svelte';
-	import WriteTurn from './WriteTurn.svelte';
+	import WriteTurn, { type TurnDraft } from './WriteTurn.svelte';
 
 	let { data } = $props();
 
@@ -78,6 +78,9 @@
 	const pendingForHost = $derived(isActiveHost ? (story?.editRequests.length ?? 0) : 0);
 
 	let showAuthors = $state(false);
+	// Your half-written turn lives here, not in WriteTurn, so it isn't
+	// lost if the box closes (the host skipped your turn) before you send.
+	let draft = $state<TurnDraft>({ storyId: 0, turn: 0, text: '' });
 	let refreshing = $state(false);
 	let sending = $state(false);
 	let skipping = $state(false);
@@ -193,7 +196,7 @@
 			</section>
 
 			{#if myTurn && turn}
-				<WriteTurn {story} turn={turn.number} onchange={refresh} bind:busy={sending} />
+				<WriteTurn {story} turn={turn.number} bind:draft onchange={refresh} bind:busy={sending} />
 			{/if}
 
 			{#if story.contributions.length > 0}
