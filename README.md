@@ -71,25 +71,25 @@ Each phase should end with something that works and can be tried out. Tests are 
 
 > i18n comes before the main features on purpose. Adding it later means reworking every page.
 
-### Phase 3: Core story loop 📖
+### Phase 3: Core story loop 📖 ✅
 The heart of the app, built as one complete slice from database to UI.
-- [ ] Database:
-  - [ ] Add `stories` (host, title, contribution limit, status: `active` or `finished`, timestamps).
-  - [ ] Add `story_members` (story, user, turn position, joined at).
-  - [ ] Add `contributions` (story, author, text, turn number, created at).
-- [ ] Create a story: the host picks a title and contribution limit (word, sentence or *N* characters) and becomes the first member.
-- [ ] Invite link: a random token per story.
-  - [ ] Opening the link while logged out goes through login or signup and **comes back to the join page**.
-  - [ ] Joining adds you to the end of the turn order.
-- [ ] Taking turns:
-  - [ ] The server works out whose turn it is (strict round-robin) and **rejects contributions from anyone else**.
-  - [ ] A uniqueness constraint on `(story, turn number)` stops two submissions from taking the same turn.
-  - [ ] The server enforces the contribution limit.
-- [ ] Story page (the current `/tellStory` mockup becomes this):
-  - [ ] Shows the full story and the list of members in turn order, with the current turn highlighted.
-  - [ ] Shows a writing box only when it's your turn.
-- [ ] The host can end a story. Its status becomes `finished` and no more contributions are accepted.
-- [ ] Tests: turn order (including members who join mid-story), limit enforcement, rejected out-of-turn writes, and the end-story permission.
+- [x] Database:
+  - [x] Add `stories` (host, title, contribution limit, status: `active` or `finished`, timestamps).
+  - [x] Add `story_members` (story, user, turn position, joined at).
+  - [x] Add `contributions` (story, author, text, turn number, created at).
+- [x] Create a story: the host picks a title and contribution limit (word, sentence or *N* characters) and becomes the first member.
+- [x] Invite link: a random token per story.
+  - [x] Opening the link while logged out goes through login or signup and **comes back to the join page**.
+  - [x] Joining adds you to the end of the turn order.
+- [x] Taking turns:
+  - [x] The server works out whose turn it is (strict round-robin) and **rejects contributions from anyone else**.
+  - [x] A uniqueness constraint on `(story, turn number)` stops two submissions from taking the same turn.
+  - [x] The server enforces the contribution limit.
+- [x] Story page (the current `/tellStory` mockup becomes this):
+  - [x] Shows the full story and the list of members in turn order, with the current turn highlighted.
+  - [x] Shows a writing box only when it's your turn.
+- [x] The host can end a story. Its status becomes `finished` and no more contributions are accepted.
+- [x] Tests: turn order (including members who join mid-story), limit enforcement, rejected out-of-turn writes, and the end-story permission.
 
 ### Phase 4: Dashboard and library 📚
 - [ ] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.

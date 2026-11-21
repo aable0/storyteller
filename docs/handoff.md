@@ -4,87 +4,88 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 2: i18n and app shell (2026-11-21).
+**Last finished:** Phase 3: Core story loop (2026-11-21).
 
-**Next:** Phase 3: Core story loop.
+**Next:** Phase 4: Dashboard and library.
 
-## What Phase 2 built
+## What Phase 3 built
 
-**Backend: every response is JSON with a code**
-- **One constructor for the app:** `routes.NewApp(cfg)` builds the whole app: the JSON `ErrorHandler`, the `recover` middleware, CORS, then the routes (`Setup`). `main.go` and the handler tests both use it.
-  - New middleware goes in `NewApp`, and new routes go in `Setup`.
-- **`handlers.ErrorHandler`** (`internal/handlers/errors.go`) handles what the handlers don't:
-  - unknown path → 404 `not_found`;
-  - wrong method → 405 `method_not_allowed`;
-  - any other returned error or a panic → logged, then 500 `internal_error`.
-- **Removed:** the plain-text `GET /test` endpoint.
-- **More codes:** a body over 4 MB → 413 `body_too_large`, and any other 4xx Fiber raises itself → `bad_request` with the status kept. Note: `app.Test` can't send an over-limit body (it returns a Go error), so the test returns `fiber.ErrRequestEntityTooLarge` from a route instead; the real server was checked with curl.
-- **Tests:** `errors_test.go` needs no DB. The full run with `TEST_DATABASE_URL` passes.
+**Decisions made with the user** (details in `docs/decisions.md`):
+- **Logins last 30 days**, fixed, with no renewal (`tokenLifetime` in `auth.go`).
+- **Turn rule:** whose turn it is is *stored* on the story (`stories.turn_position`). Someone who joins goes to the end of the order and never takes a turn another member was already shown. Example: A, B and C have written, so A is up; D joins; A still writes next, and D writes after C.
 
-**Client: i18n with Paraglide JS v3**
-- **Translations:** `client/messages/en.json` and `tr.json`, 46 keys.
-  - Use them with `import { m } from '$lib/paraglide/messages'` → `m.key()`, or `m.key({ param })` for messages with parameters.
-  - Keys are `snake_case` with an area prefix: `form_*`, `login_*`, `signup_*`, `nav_*`, `shell_*`, `dashboard_*`, `library_*`, `story_mock_*`, `error_*`.
-- **Settings:** `client/project.inlang/settings.json` holds the locales. `paraglide.config.js` holds the output folder, the strategy and `outputStructure: 'locale-modules'`. That file is shared by the Vite plugin and the CLI, so keep the settings there, not in `vite.config.ts`.
-- **Generated code:** `src/lib/paraglide/` is git-ignored.
-  - `npm run check` runs `npm run i18n` (the CLI compile) first, because `svelte-check` doesn't run Vite plugins.
-  - `npm run lint` also runs `scripts/check-messages.js`, which fails if the two files have different keys or an empty text.
-- **Language choice:**
-  - The order is the localStorage key `PARAGLIDE_LOCALE`, then the browser language (`tr-TR` → `tr`), then English. There's no locale in URLs.
-  - `setLocale()` reloads the page.
-  - The first detected language is saved too, so the browser language only counts on a device's first visit.
-  - `<html lang>` follows the locale; it's set in the root `+layout.svelte`.
-- **Errors:** `errorMessage(code)` in `src/lib/errors.ts` maps each API code to an `error_*` message. The forms keep the **code** in state.
-- **Tab titles:** `pageTitle(name)` in `src/lib/title.ts` builds the tab title, used in `<svelte:head>`.
-- **Language switcher:** `src/components/LanguageSwitcher.svelte` shows the language names untranslated ("English", "Türkçe"). It's in the app shell and in the new `(auth)/+layout.svelte`, so it can be used before logging in.
+**Database** (migration `00003_create_stories.sql`, `internal/db/stories.go`)
+- **Tables:** `stories`, `story_members` (position 1 = host, then join order) and `contributions` (unique `(story_id, turn_number)`).
+- **Named CHECK constraints** guard the limit type, `limit_chars` (10–2000, set only for `chars`), the status, and `finished_at`.
+- **Functions:** `CreateStory`, `ListStoriesForUser`, `GetStoryForMember` (one read-only REPEATABLE READ transaction), `JoinByInvite`, `AddContribution`, `EndStory`, and `Story.CurrentTurn()`.
+- **Serialized writes:** every write locks the story row first (`lockStory`: `SELECT … FOR UPDATE`).
+- **Turn number from the client:** the client sends the turn number it's writing for, and a mismatch is `ErrTurnTaken`. This catches double submits, even for a host alone in a story.
+- **No cascade from users:** references to `users` don't cascade, so deleting a user who is in a story fails (see "Open items").
 
-**App shell** (`src/routes/(app)/+layout.svelte`)
-- **Header:**
-  - brand;
-  - nav links Dashboard `/` and Library `/library`, with the current one marked `aria-current="page"`;
-  - a user area with "Signed in as …", the language switcher and Log out.
-  - On phones the user area wraps to a second row.
-- **Content:** pages render inside the shell's centered `<main>`, so they shouldn't add their own page-level padding or min-height.
-- **Pages:** the Dashboard (`/`) and Library (`/library`) have empty states. `/tellStory` is still the mockup, now translated, and the Dashboard links to it.
-- New button style `.btn-secondary` (in `app.css`).
+**API** (all 🔒, documented in `docs/api.md`)
+- `POST/GET /api/stories`, `GET /api/stories/:id`, `POST /api/stories/:id/contributions`, `POST /api/stories/:id/end`, `POST /api/invites/:token/join`.
+- 13 new error codes, from `invalid_title` to `not_host`. Each has the constant, the docs row, the `errors.ts` entry, and en/tr messages.
+- **Non-members get `story_not_found`**, the same as for a missing story.
+- **The invite token goes to the host only**, and only while the story is active.
+- **Limits:**
+  - *word*: no whitespace inside, ≤ 50 characters;
+  - *sentence*: soft. No line breaks, ≤ 300 characters; several sentences are accepted;
+  - *chars*: strict, ≤ N.
 
-**Verified in Chrome**, in both languages:
-- switching language while logged out, with `redirectTo` kept;
-- the choice persisting across reloads;
-- the Turkish login and password-mismatch errors;
-- signup into the Turkish shell;
-- nav and active state;
-- switching back to English inside the shell;
-- the phone width (390px) wrapping;
-- logout to `/login`;
-- `/library` redirecting to login when logged out;
-- browser-language matching: `tr-TR` → `tr`, and `de` → English fallback.
+  All lengths count runes (characters), not bytes.
+
+**Client**
+- **Pages:**
+  - `/stories/new`: create form.
+  - `/stories/[id]`: the text as prose, or a "who wrote what" view; the turn order with the current turn highlighted; the writing box (`WriteTurn.svelte`) on your turn; the host's invite link with Copy, and a two-step End story; a finished banner; Refresh.
+  - `/join/[token]`: joins in `onMount`, then replaces itself with the story page.
+- **Dashboard:** "Start a story" and a **plain** "My stories" list. Phase 4 adds badges and counts.
+- **`/tellStory` is gone**, along with its `story_mock_*` keys and `dashboard_preview_link`.
+- **Lost logins mid-session** are now handled centrally: `onUnauthenticated` in `api.ts`, registered by `session.svelte.ts`. Any API call (except `/api/me`) answering `unauthenticated` clears the session and goes to `/login?redirectTo=<current page>`.
+- **`src/lib/stories.ts`:** the API types, `limitLabel`, `statusLabel`, `charCount` (code points), and `checkTurn` / `maxTurnLength`. These two are a **copy of the server's rules** in `validateContribution`: change both together.
+- **Load functions** for data pages `await parent()` first, so the login guard runs before the data request.
+- **New CSS class:** `.badge`.
+
+**Verified in Chrome** (Turkish and English):
+- Story creation, with a Turkish title and a 50-character limit. The counter counts an emoji as one character, and over-limit text blocks sending.
+- The live one-word error.
+- Logged-out invite link → **login** → back to join → member. The same via **signup**.
+- The host's Copy button.
+- Joiner order, and the turn rule: the host kept the turn after someone joined.
+- A stale page sending an already-written turn → `turn_taken`, the page refreshes and the text is kept.
+- A cookie deleted mid-session → login → back to the story.
+- End story in two steps at 390 px phone width → finished banner, no writing box.
+- Unknown invite link → error page. A non-member joining a finished story → `story_finished`.
+- Logging out with a **real click works again** now that the password manager is disabled.
 
 ## Open items / manual steps
 
-- **Password manager overlay:** right after **signing up** in Chrome, an **invisible Bitwarden notification overlay** (`<bit-notification-bar-root>`, its "save login?" prompt) blocked clicks in a vertical strip around x≈800–1000 px. The strip ran down most of the page and survived several full page loads in that tab. On a desktop-width window, Log out was inside it, so clicking it did nothing (`button.click()` from JS worked, so our code is fine). After a plain **login** in a fresh tab there was no overlay, and real clicks on Log out worked. If buttons on the right ever seem dead right after signing up, answer or dismiss the Bitwarden prompt, or open a new tab. Moving Log out would only help if this also happens to friends.
-- **Not re-tested:** a real click on Log out at phone width (390px). The window resize didn't apply on the second run; on the first run the button was visibly on its own second row.
-- **Test accounts in the dev DB:** `curl_25031`, `Browser_Tester` (Phase 1) and `Phase2_Tester` (Phase 2). Delete them if you like:
-  `docker compose exec db psql -U storyteller -c "DELETE FROM users WHERE lower(username) IN ('curl_25031','browser_tester','phase2_tester');"`
-- **Still open, decide before Phase 3 or 4:** logins last **24 hours** with no renewal, while turns may be days apart, so friends will log in almost every visit. The options are a longer lifetime (e.g. 30 days) or sliding renewal in `RequireAuth`.
+- **Test data in the dev DB:**
+  - users `P3_Alice`, `P3_Bob`, `P3_Cem` (password `password123`), and stories 1 and 2;
+  - from earlier phases: `curl_25031`, `Browser_Tester`, `Phase2_Tester`.
+
+  Users who are in a story can't be deleted until their stories are (no cascade, on purpose). To clean up:
+  ```sh
+  docker compose exec db psql -U storyteller -c "
+    DELETE FROM stories WHERE id IN (SELECT m.story_id FROM story_members m JOIN users u ON u.id = m.user_id
+      WHERE lower(u.username) IN ('p3_alice','p3_bob','p3_cem'));
+    DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
+  ```
+- **Backend down = sent to login:** if the backend is unreachable, the `(app)` guard sends you to the login page. `loadSession` gets a `network_error`, leaves `session.user` null, and the guard redirects. This is Phase 1 behaviour, noticed this phase while restarting the server. It's harmless but misleading; Phase 4's "loading states" polish could show a "can't reach the server" message instead.
+- **Restarting during development:** a running backend doesn't pick up code changes. Restart `go run ./cmd/main.go` after backend edits, or new routes answer `not_found`.
+- **Password manager:** the user has disabled it, so the Bitwarden overlay problem from Phase 2 shouldn't come back. If it's re-enabled and buttons seem dead right after a signup, that's the cause.
 - **Phase 5 hosting constraint (unchanged):** the cookie is `SameSite=Strict`, so the client and API must share a registrable domain. See `docs/decisions.md`.
-- **Network on first run:** the first `npm run dev`/`check` downloads the inlang plugins from jsDelivr (cached in `client/project.inlang/cache/`, git-ignored). Phase 5 CI will need network access for this, or the cache.
 
-## Notes and pitfalls for Phase 3
+## Notes and pitfalls for Phase 4
 
-- **Every new string goes in both `en.json` and `tr.json`**, and `npm run lint` enforces it. A sentence that contains a link should be a full sentence plus a separate link text, not English fragments glued together, because Turkish word order differs.
-- **Every new API error code** needs:
-  - a constant in `handler.go`;
-  - a row in `docs/api.md`;
-  - an entry in `src/lib/errors.ts`;
-  - an `error_<code>` message in both locale files.
-- **Contribution-limit labels** ("one word / one sentence / N characters") and story statuses need translating. Paraglide supports parameters, and plural variants where needed (see the Phase 4 note below).
-- **Protecting story routes:** `api.Group("/stories", h.RequireAuth)` inside `Setup`.
-- **Expired logins mid-session (from Phase 1):** `session.user` stays set until a reload, and `api()` treats a 401 `unauthenticated` like any other error. Once story endpoints are protected, handle `unauthenticated` centrally: clear `session.user` and go to `loginUrl(current path)`.
-- **Invite links:** the join page must live under `src/routes/(app)/`, so the guard sends logged-out visitors through login or signup and back via `redirectTo`. The links between login and signup keep `redirectTo`.
-- **Test usernames:** tests that register through the API must use `testdb.UniqueUsername()`. `UniqueName()` is too long for the 20-character limit, but it's fine for direct `db.CreateUser` inserts.
-- **The `/tellStory` mockup** becomes the real story page. Its `story_mock_*` keys can be renamed or removed then, and so can the Dashboard's `dashboard_preview_link`.
-- **For Phase 4:** "N stories waiting" needs a plural message. Paraglide's inlang message format supports `declarations`/`selectors`/`match` with `plural`. Check the Paraglide docs (variants) when writing it.
+- **"Your turn" badges:** `GET /api/stories` returns only `id`, `title`, `status`, `createdAt`. For badges, add the turn holder to `ListStoriesForUser`: join `story_members` on `position = stories.turn_position`, and use `null` when finished. Then count the active stories where it's you.
+- **"N stories waiting" needs a plural message.** Paraglide's inlang message format supports `declarations` / `selectors` / `match` with `plural`. Check the Paraglide docs (variants).
+- **Public share link:** give it **its own token** column (new migration). Never reuse `invite_token`: anyone holding a read link must not be able to join, and the invite token is hidden once a story finishes. The public endpoint must be outside `RequireAuth`, and the page outside `(app)/`, e.g. a new route group or a top-level route.
+- **Library:** finished stories you're a member of. `ListStoriesForUser` already returns the status. The reading view can reuse the prose rendering from `stories/[id]/+page.svelte`. Note how its whitespace works: `whitespace-pre-wrap` is on each span, not the `<p>`.
+- **The story page loads the whole story** (all contributions) on every view and every write (`AddContribution` loads it for the limit check). That's fine for a friend group; only revisit it if stories get very long.
+- **Every new string goes in both locale files**, and every new API error code in four places (constant, `docs/api.md`, `errors.ts`, en+tr). `npm run lint` checks that the keys match.
+- **Tests:** tests that register through the API use `testdb.UniqueUsername()`. Handler tests can use `newPlayer(t)` (user + cookie), `createStory`, `writeTurn` and `decodeStory` from `stories_test.go`.
+- **Editing locale files:** they're grouped by blank lines per area (`story_*`, `story_new_*`, `join_*`, `error_*`). Keep that when adding keys.
 
 ## Unchanged from before
 
@@ -97,3 +98,4 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 - **Tooling:**
   - Fiber v2 is kept on purpose (`docs/decisions.md`).
   - npm 11 blocks esbuild's postinstall, which is harmless.
+  - The first `npm run dev` / `check` downloads the inlang plugins (cached in `client/project.inlang/cache/`).
