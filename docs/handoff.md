@@ -4,81 +4,69 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 5: Host turn controls (2026-11-21).
+**Last finished:** Phase 6: Blind mode (2026-11-21).
 
-**Next:** Phase 6: Blind mode.
+**Next:** Phase 7: Contribution edits.
 
 The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked and theirs, so leave it alone. Where it disagrees with the README, the README wins.
 
-## What Phase 5 built
+## What Phase 6 built
 
-**Decisions made with the user** (details in `docs/decisions.md`):
-- Skip and remove work on **active stories only**.
-- A blocked person who opens the invite link gets a **clear message** (`join_blocked`), not "no such link".
-
-**Defaults, approved with the plan:**
-- a block can't be undone yet;
-- removing the turn holder passes the turn on **without** recording a skip;
-- a removed member who never wrote anything is left out of the byline.
+**Defaults approved with the plan** (recorded in `docs/decisions.md`):
+- members get `hiddenCount`;
+- `visibility` is optional in the API and defaults to `full`;
+- the create form's default window is 3;
+- "Show who wrote what" works on the visible parts;
+- the public share page is unchanged.
 
 **Commits:**
-1. **Gap-safe turn order** (`cba7f68`):
-   - `advanceTurn(ctx, tx, storyID, from)` passes the turn to the lowest member position above `from`, wrapping round to the lowest overall. Invariant: `turn_position` always points at a current member.
-   - Joins insert at `MAX(position) + 1`.
-   - `Story.NextTurn` (`MAX(turn_number) + 1`, loaded in `loadStory`'s transaction) replaces `len(Contributions) + 1`.
-2. **Skip** (`475dc5a`):
-   - Migration `00005_add_skips.sql` adds `contributions.skipped`. `text` is now **nullable**, with the CHECK `skipped = (text IS NULL)`.
-   - `db.SkipTurn` inserts a skip row (author = the member whose turn it was), then calls `advanceTurn`.
-   - `POST /api/stories/:id/skip {turn}` 🔒, host only.
-   - Client: `stories/[id]/SkipTurn.svelte`, an inline confirm naming the person. It closes by itself if the turn number moves on.
-   - The `turn_taken` text now says "written or skipped".
-3. **Remove** (`949a730`):
-   - Migration `00006_add_story_blocks.sql` adds `story_blocks (story_id, user_id, blocked_at)`.
-   - `db.RemoveMember` **deletes** the `story_members` row (adding a block row if asked) and passes the turn if they held it.
-   - `JoinByInvite` → `ErrJoinBlocked`.
-   - `POST /api/stories/:id/members/:userId/remove {block}` 🔒; `block` is required.
-   - **New error codes** (in all four places): `member_not_found` 404, `cannot_remove_host` 400, `join_blocked` 403.
-   - **New `authors` field** (the byline) on the member story **and** the public story: the current members, then removed users who wrote a turn. `StoryReader.svelte` uses it instead of `members`.
-   - Client: `stories/[id]/Members.svelte` (the member list, extracted from the page) holds the Remove panel (allow rejoining is the default; block is the other option).
-     - The list is numbered by index, not `position`.
-     - `WriteTurn` now refreshes on `story_not_found`.
-     - The page's `canEnd` was renamed `isActiveHost`.
-4. **Client architecture notes** (`aeb72e6`).
+1. **Visibility mode stored at creation** (`24774c1`):
+   - Migration `00007_add_visibility.sql` adds `stories.visibility` (`full`/`blind`, default `full`) and `stories.blind_window` (1–10, set only for blind), with CHECKs `stories_visibility_check` and `stories_blind_window_check`.
+   - `validateStoryInput` defaults `visibility` to `full` and checks the window.
+   - **New error code** `invalid_visibility` (400), in all four places.
+   - There's no endpoint that changes the mode, which is how it's "locked".
+2. **The blind window** (`0446dce`):
+   - `applyBlindWindow(&s)` is the **last step of `loadStory`**, after `NextTurn` and `bylineAuthors` are built from the full list.
+   - In an active blind story it keeps the last `blind_window` written turns and sets `Story.HiddenCount` (`hiddenCount` in the JSON).
+   - It **fails closed**: a blind story without a window hides everything.
+   - Finished stories are never trimmed.
+3. **UI** (`acd478e`):
+   - The create form has a second fieldset: Full or Blind, with a number field.
+   - The story page shows "Blind: everyone sees the last N parts" in the header, a 🙈 note while active, and "… N earlier parts are hidden" at the top of the text.
+   - README "How it works" now describes the mode.
 
 **Tests:**
 - **db:**
-  - gaps in the middle and before the last position;
-  - a join after a gap;
-  - skip: others, own, stale, double, non-host, finished, and the CHECK;
-  - remove: the turn holder vs. others, loss of access (including a finished story's library and sharing), rejoin, block (also after the end), the rules, and a mixed sequence of removals, rejoins and skips;
-  - `authors`.
-- **handlers:** the skip and remove endpoints, the blocked join, `authors` on the public endpoint, and the new routes in the "needs login" list.
+  - the window with skips interleaved and trailing;
+  - the same window for the host, members and a newcomer;
+  - a removed writer whose text is all hidden stays in `Authors`;
+  - `NextTurn` still counts skips;
+  - after the end, everything shows (member and share link);
+  - a window that isn't full yet, and a full story that's never trimmed;
+  - the CHECK rules.
+- **handlers:** `blind_test.go` checks **raw response bodies** for marker texts:
+  - GET as the host, a member and a newcomer;
+  - the skip, write and remove responses;
+  - the end response, the library GET and the share link (all markers present).
+  - Disabling `applyBlindWindow` makes it report 13 leaks, so it does catch them.
 
-**Verified in Chrome** (English and Turkish), on story 8 "Phase 5 host test":
-- skipped Bob's turn, then the host's own;
-- Bob's stale submit got `turn_taken`;
-- removed Bob while it was his turn: the turn went to Cem, and the list read 1, 2;
-- Bob got a 404 and the story left his list; he rejoined at the end;
-- removed and blocked Cem: Cem's text stayed under their name in "who wrote what";
-- as Cem: the join page showed the blocked message (also in Turkish), the story page showed not-found, and the story wasn't in the library;
-- the library and public bylines both list "P3_Alice, P3_Bob, and P3_Cem";
-- the Turkish confirm texts on story 6 (opened, not confirmed);
-- **390 px** (iframe): the remove panel and the skip confirm fit.
+**Verified in Chrome** (as `P3_Alice`, alone in the story):
+- created story 9 "Phase 6 blind test" (blind, window 2) through the form;
+- wrote turns 1, 2, 4 and 5, with turn 3 skipped, through `fetch` from the page;
+- the page and the raw GET showed only turns 4 and 5, with "2 earlier parts hidden";
+- the same in Turkish, and the create form and story page at 390 px (iframe);
+- after ending it, the library shows all four parts.
 
-**Not clicked through:**
-- a member removed while their story page is open (it relies on the next poll returning `story_not_found`);
-- the `member_not_found` / `cannot_remove_host` messages in the UI (covered by handler tests).
+**Not clicked through:** other members' views in the browser (covered by the db and handler tests).
 
 ## Open items / manual steps
 
-- **The backend was restarted by Claude again** (it's running in the background with Phase 5 code). If `go run ./cmd/main.go` says "address already in use", stop the old one first:
+- **The backend was restarted by Claude** (running in the background with Phase 6 code; migration 7 is applied). If `go run ./cmd/main.go` says "address already in use", stop the old one first:
   ```sh
   kill $(ss -ltnpH 'sport = :3000' | grep -o 'pid=[0-9]*' | cut -d= -f2)
   ```
-- **Test data in the dev DB:** everything from before (users `P3_Alice`, `P3_Bob`, `P3_Cem`, password `password123`; stories 1, 2, 4–7), plus:
-  - story 8 "Phase 5 host test": finished and shared (`/read/YRJLjSlM3f6yDc6pDnaxnQ`). `P3_Cem` was removed and **blocked**, and Bob was removed and rejoined. It has two skip rows.
-  - In story 6, the Remove and Skip panels were opened but **not confirmed**. Nothing changed there.
-- **Cleanup has to change:** a removed user can now have contributions or a block row in a story they're no longer a member of. So the old "delete stories by membership" cleanup can miss stories, and then `DELETE FROM users` fails on the foreign keys. Use this instead:
+- **Test data in the dev DB:** everything from before (users `P3_Alice`, `P3_Bob`, `P3_Cem`, password `password123`; stories 1, 2 and 4–8; see git history of this file for details), plus story 9 "Phase 6 blind test" (blind, window 2, finished, only Alice).
+- **Cleanup** (unchanged from Phase 5; it covers removed users' contributions and blocks):
   ```sh
   docker compose exec db psql -U storyteller -c "
     WITH t AS (SELECT id FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester'))
@@ -88,25 +76,24 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is untracked an
        OR id IN (SELECT story_id FROM story_blocks WHERE user_id IN (SELECT id FROM t));
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
-- **Browser:** Chrome is logged in as `P3_Alice`, with the interface in English.
-
-## Notes for Phase 6 (blind mode)
-
-- **Filter skips:** every query that reads story text must have `NOT skipped`. Skip rows have `text` NULL, so a query that forgets the filter fails when it scans into a `string`. That's on purpose (loud, not silent).
-- **Turn numbers have gaps** (skips use up numbers). So "the last *N* written contributions" has to count rows (`ORDER BY turn_number DESC LIMIT N` over `NOT skipped`), not subtract from turn numbers.
-- **`NextTurn` counts skips:** keep loading it from all rows, not from the visible window.
-- **`authors` comes from `Contributions`:** `bylineAuthors(s.Members, s.Contributions)` runs in `loadStory`. If blind mode trims `Contributions` for an active story, build `authors` from the **full** list first (or only show the byline on finished stories, where nothing is hidden), so a removed writer doesn't vanish from it.
-- **One filtering place:** `loadStory` serves both the member load and the shared load. A good spot for the blind window is `GetStoryForMember` (active stories only). Finished stories are never blind.
-- **Hidden text must never leave the API.** `AddContribution`'s response only echoes the writer's own text, so it's fine.
+- **Browser:** Chrome is logged in as `P3_Alice`. The interface was switched back to English at the end (that switch reloads the page, so it wasn't confirmed with a screenshot).
 
 ## Notes for Phase 7 (edits)
 
-- **Dropping pending requests:** they must go when the requester is removed. `db.RemoveMember` is the place, in the same transaction.
+- **Only visible contributions can be edited** (README). The visible set is whatever `loadStory` returns: an edit check can load the story with `GetStoryForMember` and look for the turn in `s.Contributions`. Don't write a second "last N" query that could disagree with `applyBlindWindow`.
+- **The open question from the README:** a pending request whose contribution drops out of view before the host answers. The host must not see hidden text, and **neither the original nor the proposed text** may reach the host. Settle this in the plan with the user. Options: drop the request when its turn leaves the window, or keep it and show the host a "hidden" placeholder.
+- **Edit requests carry text.** Any new endpoint that returns request text is a new path out of the API, so it needs its own blind check and a raw-body marker test like `blind_test.go`.
+- **Dropping pending requests:** when the requester is removed (`db.RemoveMember`, same transaction) and when the story ends (`db.EndStory`).
 - **Skip rows can't be edited:** `text` is NULL and the turn isn't shown.
+- **Edits must pass the story's limit:** reuse `validateContribution`.
+
+## Notes for Phase 9 (SSE)
+
+- Events say only *what* changed, never text; the page refetches through `GET /api/stories/:id`, so `applyBlindWindow` stays the only filter.
 
 ## Known limit (not fixed)
 
-- **The skip guards the turn number, not the person.** If the host removes the turn holder in one tab, then confirms an old "Skip Bob's turn?" in a **second** tab, the next member is skipped, because the turn number didn't change. In a single tab the confirm text updates to the new holder's name. Fixing it would mean sending the expected `userId` with the skip. It isn't worth it for one host and a friend group, unless it actually happens.
+- **The skip guards the turn number, not the person.** If the host removes the turn holder in one tab, then confirms an old "Skip Bob's turn?" in a **second** tab, the next member is skipped, because the turn number didn't change. Fixing it would mean sending the expected `userId` with the skip. Not worth it unless it actually happens.
 
 ## Notes for Phase 10 (Deploy)
 
@@ -125,9 +112,10 @@ Unchanged from Phase 4:
 - **Tests:**
   - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`).
   - DB tests never delete rows (`dropMember` in `stories_test.go` deletes one membership row to make a gap, on its own test story).
-  - Handler tests have `newPlayer`, `createStory`, `writeTurn` and `decodeStory`.
-  - DB tests have `write`, `skip`, `remove`, `join`, `positions` and `currentTurn`.
-- **Every new string** goes in both locale files. Every new API error code goes in four places (constant, `docs/api.md`, `errors.ts`, en+tr).
+  - Handler tests have `newPlayer`, `createStory`, `writeTurn`, `decodeStory` and (in `blind_test.go`) `wantText`.
+  - DB tests have `write`, `skip`, `remove`, `join`, `positions`, `currentTurn`, `newBlindStory` and `visible`.
+  - `db.CreateStory` needs `Visibility` set (the CHECK rejects `""`); the handler fills in the default.
+- **Every new string** goes in both locale files. Every new API error code goes in four places (constant in `handler.go`, `docs/api.md`, `errors.ts`, en+tr).
 - **`db.DB` is a package global.** Fiber v2 is kept on purpose.
 - **npm 11** blocks esbuild's postinstall, which is harmless.
 - **The password manager** is disabled. If buttons seem dead right after signup, it's been re-enabled.
