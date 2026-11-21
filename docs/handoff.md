@@ -36,6 +36,10 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
    - `StoryReader` takes a `pdfUrl` and shows a "Download PDF" link: a plain `<a>`, no fetch.
    - New dependency: `github.com/signintech/gopdf` v0.38.6.
 3. **Extra test** (`110c1eb`): Greek and Cyrillic read back from the PDF.
+4. **Code review fixes** (`0965479`), all found by `/code-review` in the PDF code:
+   - a glyph check failing partway now fails `Write` (it used to empty the text without an error); see `glyphs` in `book.go`;
+   - header lines break to a new page like body lines, and the drop cap starts only where its 3 lines fit (`needLines`);
+   - no ignored `fmt.Fprintf` results: the file-name helpers append to byte slices, and `keepDrawable` uses `strings.Map`.
 
 **Tests:**
 - `internal/pdf/book_test.go`, no DB:
@@ -79,6 +83,14 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
 - **Browser:** Chrome is logged in as `P3_Alice`, interface in English. To see a member's view, log in as `P3_Bob` with `fetch` to `/api/logout` and `/api/login` from the page, then switch back.
+
+## Code review findings in older code (not fixed, waiting for the user)
+
+The Phase 8 `/code-review` also found these, in Phase 5/7 code. They were reported to the user, who hasn't decided yet; ask before fixing.
+- **A draft can be sent as a later turn** (`WriteTurn.svelte`). If the host skips your turn and the turn comes back to you between two refreshes, the box stays open and the half-typed text is sent for the new turn number, past the `turn_taken` guard. (If a refresh falls in between, the box closes and the draft is lost silently.) Possible fix: remember the turn number when typing starts and send that.
+- **A pending edit request can't be withdrawn** (`db/edits.go`, `handlers/edits.go`). Typing the original text back gives `edit_unchanged`, and the old proposal stays pending. Possible fix: that case deletes the pending request (a design decision).
+- **"Edit requests (0)"** (`EditRequests.svelte`): after a failed approve/reject whose request is gone after the refresh, the heading shows with an empty list.
+- **Switching the edit box to another part drops its text** (`EditParts.svelte`, `open()`).
 
 ## Known limits (not fixed)
 
