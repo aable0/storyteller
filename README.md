@@ -63,7 +63,7 @@ Each phase should end with something that works and can be tried out. Tests are 
 - [x] Tests: backend handler tests for register, login, logout, me and the middleware.
 
 ### Phase 2: i18n and app shell 🌍
-- [ ] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
+- [x] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
 - [ ] Move all existing UI text into translation files.
 - [ ] Add a language switcher that remembers your choice.
 - [ ] Build an app layout with navigation (Dashboard, Library, Profile/Logout) to replace the SvelteKit template home page.

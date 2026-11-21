@@ -100,6 +100,13 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 - `src/routes/(app)/+layout.svelte` is a minimal header with the username and a **Log out** button.
 - `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
 
+### Translations (i18n)
+
+- UI text lives in `client/messages/en.json` and `tr.json` (same keys in both; `npm run lint` checks this). Paraglide compiles them into `src/lib/paraglide/` (generated, git-ignored), and components call them as functions: `import { m } from '$lib/paraglide/messages'` then `{m.login_title()}`, or `m.shell_signed_in_as({ username })` for messages with parameters.
+- Settings are in `client/project.inlang/` (`settings.json`: locales; `paraglide.config.js`: output folder and detection strategy).
+- The language is chosen in the browser: the saved choice (`localStorage` key `PARAGLIDE_LOCALE`), else the browser language, else English. `setLocale()` saves it and reloads the page. `getLocale()` returns the current one; the root `+layout.svelte` copies it into `<html lang>`.
+- The generated code is rebuilt by the Vite plugin (`npm run dev` / `build`) and by `npm run i18n`, which `npm run check` runs first.
+
 ### Talking to the API
 
 - `api<T>(path, { method, body, fetch })` in `src/lib/api.ts` sends JSON with `credentials: 'include'` (so the cookie travels cross-origin in development) and never throws: it returns `{ ok: true, data }` or `{ ok: false, code, status }`. An unreachable backend gives the code `network_error`.
