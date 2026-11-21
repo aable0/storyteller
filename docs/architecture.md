@@ -50,7 +50,7 @@ Settings come from environment variables. In development they're read from `back
 
 ## Data model
 
-The schema is defined by SQL migrations in `backend/internal/db/migrations/` (managed with [goose](https://github.com/pressly/goose)). The files are embedded into the binary, and **the backend applies pending migrations on startup** (`db.Migrate`, called from `main.go`). goose records applied versions in the `goose_db_version` table.
+The schema is defined by SQL migrations in `backend/internal/db/migrations/` (managed with [goose](https://github.com/pressly/goose)). The files are embedded into the binary, and **the backend applies pending migrations on startup** (`db.Migrate`, called from `main.go`). goose records applied versions in the `goose_db_version` table. A Postgres advisory lock stops two processes from migrating at the same time.
 
 To change the schema, add a new numbered file (e.g. `00002_create_stories.sql`) with `-- +goose Up` and `-- +goose Down` sections. Never edit a migration that has already been applied.
 
