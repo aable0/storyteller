@@ -1,7 +1,11 @@
 <script lang="ts">
-	// A story's text: either as one piece of prose, or as a "who wrote
-	// what" list. Used by the story page (dark) and the reader (paper).
+	// A story's text as one piece of prose. With "Show who wrote what" on,
+	// each part is in its author's colour and starts with the author's
+	// number, explained by a legend above the text (colour alone must not
+	// be the only cue). Used by the story page (dark) and the reader (paper).
+	import { authorColour, authorNumbers } from '$lib/authorColours';
 	import { m } from '$lib/paraglide/messages';
+	import AuthorLegend from './AuthorLegend.svelte';
 
 	interface Props {
 		contributions: {
@@ -10,7 +14,9 @@
 			text: string;
 			editedAt?: string | null;
 		}[];
-		/** Show the list with each author's name instead of prose. */
+		/** The byline: it sets each author's number and colour. */
+		authors: { username: string }[];
+		/** Colour each part by its author, with numbers and a legend. */
 		showAuthors?: boolean;
 		/** Highlight the newest part (the story page does, to show what changed). */
 		highlightLast?: boolean;
@@ -23,6 +29,7 @@
 
 	let {
 		contributions,
+		authors,
 		showAuthors = false,
 		highlightLast = false,
 		variant = 'dark',
@@ -30,36 +37,35 @@
 		showEdited = false
 	}: Props = $props();
 
-	const authorClass = $derived(variant === 'paper' ? 'text-stone-500' : 'text-blue-400');
+	const numbers = $derived(authorNumbers(authors));
 </script>
 
 {#if showAuthors}
-	<ol class="space-y-2">
-		{#each contributions as contribution (contribution.turn)}
-			<li class="break-words">
-				<span class={authorClass}>{contribution.author.username}:</span>
-				<span class="whitespace-pre-wrap">{contribution.text}</span>
-				{#if showEdited && contribution.editedAt}
-					<span class="text-xs text-gray-500">({m.story_edited()})</span>
-				{/if}
-			</li>
-		{/each}
-	</ol>
-{:else}
-	<!-- The story as one text. Hovering a part shows its author. Only the
-	     spans keep line breaks (pre-wrap): on the <p> it would also show
-	     this template's indentation as spaces. An edited part says so in
-	     its hover title. -->
-	<p class="break-words font-serif {proseClass}">
-		{#each contributions as contribution, i (contribution.turn)}
-			<span
-				title={showEdited && contribution.editedAt
-					? m.story_part_title_edited({ username: contribution.author.username })
-					: contribution.author.username}
-				class="whitespace-pre-wrap {highlightLast && i === contributions.length - 1
-					? 'rounded bg-blue-950'
-					: ''}">{contribution.text}</span
-			>{' '}
-		{/each}
-	</p>
+	<div class="mb-4">
+		<AuthorLegend {authors} {variant} />
+	</div>
 {/if}
+
+<!-- Hovering a part shows its author. Only the spans keep line breaks
+     (pre-wrap): on the <p> it would also show this template's
+     indentation as spaces. An edited part says so in its hover title.
+     A screen reader hears "alice:" instead of the visual number. -->
+<p class="break-words font-serif {proseClass}">
+	{#each contributions as contribution, i (contribution.turn)}
+		{@const n = showAuthors ? numbers.get(contribution.author.username) : undefined}
+		<span
+			title={showEdited && contribution.editedAt
+				? m.story_part_title_edited({ username: contribution.author.username })
+				: contribution.author.username}
+			class="whitespace-pre-wrap {n ? authorColour(n, variant).text : ''} {highlightLast &&
+			i === contributions.length - 1
+				? 'rounded bg-blue-950'
+				: ''}"
+			>{#if n}<sup aria-hidden="true" class="mr-0.5 font-sans text-[0.65em] font-semibold">{n}</sup
+				><span class="sr-only">{contribution.author.username}: </span>{/if}{contribution.text}</span
+		>{#if n && showEdited && contribution.editedAt}{' '}<span
+				class="font-sans text-xs text-gray-500">({m.story_edited()})</span
+			>
+		{/if}{' '}
+	{/each}
+</p>

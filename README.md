@@ -152,7 +152,7 @@ The heart of the app, built as one complete slice from database to UI.
   - the blind-mode rules.
 
 ### Phase 8: Author colours and book PDF 🎨
-- [ ] **Author colours:** "Show who wrote what" becomes colour coding.
+- [x] **Author colours:** "Show who wrote what" becomes colour coding.
   - Each member gets a colour, with a legend.
   - It appears on active stories, the library reader and public share pages.
   - It's off by default everywhere.

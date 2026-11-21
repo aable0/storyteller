@@ -108,6 +108,7 @@
 	],
 	"story_empty": "Nothing has been written yet.",
 	"story_show_authors": "Show who wrote what",
+	"story_authors_legend": "Authors and their colours",
 	"story_members_title": "Turn order",
 	"story_member_host": "host",
 	"story_member_you": "you",

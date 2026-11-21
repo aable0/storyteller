@@ -54,12 +54,17 @@
 			<p class="text-center font-serif italic text-stone-500">{m.reader_empty()}</p>
 		{:else}
 			<!-- The drop cap goes on the paragraph: ::first-letter only works
-			     on block elements, not on the inline spans inside it. -->
+			     on block elements, not on the inline spans inside it. With
+			     author colours on there's none, because the first "letter"
+			     would be the first author's number. -->
 			<StoryText
 				contributions={story.contributions}
+				authors={story.authors}
 				{showAuthors}
 				variant="paper"
-				proseClass="first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:text-6xl first-letter:font-bold first-letter:leading-[0.8] first-letter:text-amber-900"
+				proseClass={showAuthors
+					? ''
+					: 'first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:text-6xl first-letter:font-bold first-letter:leading-[0.8] first-letter:text-amber-900'}
 			/>
 		{/if}
 	</div>

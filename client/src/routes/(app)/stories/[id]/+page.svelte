@@ -183,6 +183,7 @@
 				{:else}
 					<StoryText
 						contributions={story.contributions}
+						authors={story.authors}
 						{showAuthors}
 						highlightLast
 						showEdited
