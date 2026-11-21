@@ -149,6 +149,42 @@
 	"story_remove_yes": "Evet, çıkar",
 	"story_remove_cancel": "Vazgeç",
 
+	"story_edited": "düzenlendi",
+	"story_part_title_edited": "{username} (düzenlendi)",
+	"story_edit_toggle": "Parçalarımı düzenle",
+	"story_edit_done": "Düzenlemeyi bitir",
+	"story_edit_hint_host": "Düzenlemelerin hemen uygulanır. Yalnızca kendi parçalarını düzenleyebilirsin.",
+	"story_edit_hint_member": "Her düzenleme görünmeden önce kurucunun onayından geçer. Bu arada turlar devam eder.",
+	"story_edit_hint_blind": "Yalnızca görebildiğin parçalar düzenlenebilir; kurucu yanıtlamadan parça gizlenirse istek düşer.",
+	"story_edit_button": "Düzenle",
+	"story_edit_button_label": "{number}. turu düzenle",
+	"story_edit_label": "{number}. tur için yeni metin",
+	"story_edit_save_host": "Kaydet",
+	"story_edit_save_member": "Kurucuya gönder",
+	"story_edit_cancel": "Vazgeç",
+	"story_edit_proposed": "Önerilen:",
+	"story_edit_status_pending": "Düzenlemen kurucunun onayını bekliyor.",
+	"story_edit_status_approved": "Kurucu düzenlemeni onayladı.",
+	"story_edit_status_rejected": "Kurucu düzenlemeni reddetti.",
+	"story_edit_status_dropped": "Düzenlemen düştü: o parça artık gizli.",
+	"story_requests_title": "Düzenleme istekleri ({count})",
+	"story_requests_waiting": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} düzenleme isteği yanıtını bekliyor",
+				"countPlural=*": "{count} düzenleme isteği yanıtını bekliyor"
+			}
+		}
+	],
+	"story_requests_from": "{username}, {number}. tur",
+	"story_requests_current": "Şu an:",
+	"story_requests_approve": "Onayla",
+	"story_requests_reject": "Reddet",
+	"story_requests_mine_title": "Düzenleme isteklerin",
+	"story_requests_turn": "{number}. tur",
+
 	"story_new_title": "Hikâye başlat",
 	"story_new_field_title": "Başlık",
 	"story_new_limit_legend": "Herkes her turda ne kadar yazabilsin?",

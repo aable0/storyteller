@@ -10,6 +10,8 @@
 	import { pageTitle } from '$lib/title';
 	import CopyLink from '../../../../components/CopyLink.svelte';
 	import StoryText from '../../../../components/StoryText.svelte';
+	import EditParts from './EditParts.svelte';
+	import EditRequests from './EditRequests.svelte';
 	import Members from './Members.svelte';
 	import SkipTurn from './SkipTurn.svelte';
 	import WriteTurn from './WriteTurn.svelte';
@@ -63,11 +65,25 @@
 		await refresh();
 	}
 
+	// "Edit my parts" mode: only while the story is active and you have a
+	// part you can see. It turns itself off (without losing the choice)
+	// when that stops being true, e.g. blind mode hides your last part.
+	let editMode = $state(false);
+	const canEdit = $derived(
+		story?.status === 'active' &&
+			story.contributions.some((part) => part.author.id === session.user?.id)
+	);
+	// Requests waiting for the host's answer (the server only sends the
+	// host the pending ones).
+	const pendingForHost = $derived(isActiveHost ? (story?.editRequests.length ?? 0) : 0);
+
 	let showAuthors = $state(false);
 	let refreshing = $state(false);
 	let sending = $state(false);
 	let skipping = $state(false);
 	let removing = $state(false);
+	let editSending = $state(false);
+	let deciding = $state(false);
 
 	// There are no live updates: this reruns the page's load function to
 	// fetch the latest version of the story.
@@ -78,9 +94,12 @@
 	}
 
 	// Refetch every 20 s while the tab is visible and when coming back to
-	// it, but never while a turn, a skip, a removal or the end of the
-	// story is being sent.
-	autoRefresh(() => sending || skipping || removing || ending || refreshing);
+	// it, but never while a turn, a skip, a removal, an edit, an answer to
+	// an edit request or the end of the story is being sent. A half-typed
+	// edit survives a refresh (see EditParts).
+	autoRefresh(
+		() => sending || skipping || removing || editSending || deciding || ending || refreshing
+	);
 </script>
 
 <svelte:head>
@@ -133,6 +152,16 @@
 				</p>
 			{/if}
 
+			{#if pendingForHost > 0}
+				<!-- The requests are in the sidebar, which a phone shows below
+				     the story. -->
+				<p class="text-amber-300">
+					<a href="#edit-requests" class="hover:underline"
+						>{m.story_requests_waiting({ count: pendingForHost })} ↓</a
+					>
+				</p>
+			{/if}
+
 			{#if blindActive}
 				<p class="text-sm text-gray-400">
 					<span aria-hidden="true">🙈</span>
@@ -149,11 +178,14 @@
 				{/if}
 				{#if story.contributions.length === 0}
 					<p class="italic text-gray-400">{m.story_empty()}</p>
+				{:else if editMode && canEdit}
+					<EditParts {story} onchange={refresh} bind:busy={editSending} />
 				{:else}
 					<StoryText
 						contributions={story.contributions}
 						{showAuthors}
 						highlightLast
+						showEdited
 						proseClass="text-lg leading-relaxed"
 					/>
 				{/if}
@@ -164,15 +196,27 @@
 			{/if}
 
 			{#if story.contributions.length > 0}
-				<label class="flex items-center gap-2 text-sm text-gray-300">
-					<input type="checkbox" bind:checked={showAuthors} />
-					{m.story_show_authors()}
-				</label>
+				<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+					<!-- The edit list already names every part's author. -->
+					{#if !(editMode && canEdit)}
+						<label class="flex items-center gap-2 text-sm text-gray-300">
+							<input type="checkbox" bind:checked={showAuthors} />
+							{m.story_show_authors()}
+						</label>
+					{/if}
+					{#if canEdit}
+						<button class="btn btn-secondary text-sm" onclick={() => (editMode = !editMode)}>
+							{editMode ? m.story_edit_done() : m.story_edit_toggle()}
+						</button>
+					{/if}
+				</div>
 			{/if}
 		</div>
 
 		<aside class="space-y-6 lg:w-72">
 			<Members {story} canRemove={isActiveHost} onchange={refresh} bind:busy={removing} />
+
+			<EditRequests {story} onchange={refresh} bind:busy={deciding} />
 
 			{#if inviteUrl}
 				<section>

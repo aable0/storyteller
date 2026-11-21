@@ -1,15 +1,8 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
-	import {
-		charCount,
-		checkTurn,
-		looksLikeManySentences,
-		maxTurnLength,
-		trimLikeServer,
-		type Story
-	} from '$lib/stories';
+	import { checkTurn, liveTurnError, type Story } from '$lib/stories';
+	import TurnTextField from './TurnTextField.svelte';
 
 	interface Props {
 		story: Story;
@@ -27,13 +20,6 @@
 	// component mounted for as long as it's still your turn.
 	let text = $state('');
 	let errorCode = $state('');
-
-	const count = $derived(charCount(trimLikeServer(text)));
-	const max = $derived(maxTurnLength(story));
-	// Live check with the server's rules. An empty box isn't an error
-	// until they try to send it.
-	const liveError = $derived(trimLikeServer(text) === '' ? '' : checkTurn(story, text));
-	const manySentences = $derived(story.limitType === 'sentence' && looksLikeManySentences(text));
 
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
@@ -65,59 +51,22 @@
 			await onchange();
 		}
 	}
-
-	// In a sentence, line breaks aren't allowed, so Enter sends instead.
-	// Elsewhere Ctrl+Enter (or Cmd+Enter) sends.
-	function handleKeydown(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
-		if (event.key !== 'Enter' || event.isComposing) return;
-		const sends = story.limitType === 'sentence' ? !event.shiftKey : event.ctrlKey || event.metaKey;
-		if (sends) {
-			event.preventDefault();
-			void submit();
-		}
-	}
 </script>
 
 <form onsubmit={submit} class="space-y-2">
-	<label for="turn-text" class="block font-medium">{m.story_write_label({ number: turn })}</label>
-	{#if story.limitType === 'word'}
-		<input
-			id="turn-text"
-			bind:value={text}
-			oninput={() => (errorCode = '')}
-			placeholder={m.story_write_placeholder_word()}
-			autocomplete="off"
-			class="block w-full rounded-md border-0 px-2 py-2 text-gray-900 ring-1 ring-inset ring-gray-300"
-		/>
-	{:else}
-		<textarea
-			id="turn-text"
-			bind:value={text}
-			oninput={() => (errorCode = '')}
-			onkeydown={handleKeydown}
-			placeholder={m.story_write_placeholder()}
-			rows={story.limitType === 'sentence' ? 2 : 5}
-			class="block w-full rounded-md border-0 px-2 py-2 text-gray-900 ring-1 ring-inset ring-gray-300"
-		></textarea>
-	{/if}
-
-	<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-sm">
-		<div class="min-w-0 flex-1 space-y-1">
-			{#if errorCode || liveError}
-				<p role="alert" class="text-red-400">{errorMessage(errorCode || liveError)}</p>
-			{:else if manySentences}
-				<p class="text-yellow-300">{m.story_write_many_sentences()}</p>
-			{/if}
-		</div>
-		{#if story.limitType !== 'word'}
-			<span class="shrink-0 tabular-nums {count > max ? 'text-red-400' : 'text-gray-400'}">
-				{m.story_write_counter({ count, max })}
-			</span>
-		{/if}
-	</div>
-
+	<TurnTextField
+		{story}
+		id="turn-text"
+		label={m.story_write_label({ number: turn })}
+		bind:value={text}
+		bind:errorCode
+		onsend={() => void submit()}
+	/>
 	<!-- Full width on phones: easier to hit with a thumb. -->
-	<button class="btn btn-blue w-full sm:w-auto" disabled={busy || liveError !== ''}>
+	<button
+		class="btn btn-blue w-full sm:w-auto"
+		disabled={busy || liveTurnError(story, text) !== ''}
+	>
 		{m.story_write_submit()}
 	</button>
 </form>

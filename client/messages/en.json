@@ -149,6 +149,42 @@
 	"story_remove_yes": "Yes, remove",
 	"story_remove_cancel": "Cancel",
 
+	"story_edited": "edited",
+	"story_part_title_edited": "{username} (edited)",
+	"story_edit_toggle": "Edit my parts",
+	"story_edit_done": "Done editing",
+	"story_edit_hint_host": "Your edits apply at once. You can only edit your own parts.",
+	"story_edit_hint_member": "The host approves each edit before it shows. Turns go on meanwhile.",
+	"story_edit_hint_blind": "Only the parts you can see can be edited, and a request is dropped if its part gets hidden before the host answers.",
+	"story_edit_button": "Edit",
+	"story_edit_button_label": "Edit turn {number}",
+	"story_edit_label": "New text for turn {number}",
+	"story_edit_save_host": "Save",
+	"story_edit_save_member": "Send to the host",
+	"story_edit_cancel": "Cancel",
+	"story_edit_proposed": "Proposed:",
+	"story_edit_status_pending": "Waiting for the host to approve your edit.",
+	"story_edit_status_approved": "The host approved your edit.",
+	"story_edit_status_rejected": "The host rejected your edit.",
+	"story_edit_status_dropped": "Your edit was dropped: that part is now hidden.",
+	"story_requests_title": "Edit requests ({count})",
+	"story_requests_waiting": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} edit request is waiting for your answer",
+				"countPlural=*": "{count} edit requests are waiting for your answer"
+			}
+		}
+	],
+	"story_requests_from": "{username}, turn {number}",
+	"story_requests_current": "Now:",
+	"story_requests_approve": "Approve",
+	"story_requests_reject": "Reject",
+	"story_requests_mine_title": "Your edit requests",
+	"story_requests_turn": "Turn {number}",
+
 	"story_new_title": "Start a story",
 	"story_new_field_title": "Title",
 	"story_new_limit_legend": "How much can each person write per turn?",

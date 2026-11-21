@@ -17,6 +17,7 @@ It's built for a private group of friends, not as a public platform. Problems th
   - The host also picks the **visibility mode**, which can't be changed later: **full** (everyone sees the whole story) or **blind** (while the story is being written, everyone, the host included, sees only the last *N* parts, 1–10; the whole story is revealed when it ends).
   - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
   - The host can **remove** a member (anyone but themselves). The member's past turns stay in the story under their name. The host chooses whether they may rejoin with the invite link or are blocked from it.
+- **Edits:** while a story is active, members can fix their **own** parts ("Edit my parts"). The host's edits apply at once; anyone else's go to the host, who approves or rejects them. Nothing can be deleted, and edits lock once the story ends. In a blind story only the visible parts can be edited.
 - **Turns:**
   - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
   - Every member can read the story so far at any time: all of it, or in a blind story only the last *N* parts.
@@ -130,20 +131,20 @@ The heart of the app, built as one complete slice from database to UI.
   - the story page shows the mode and says that earlier text is hidden until the end.
 - [x] **Tests:** the window of visible contributions (including skips), and that hidden text never leaves the API.
 
-### Phase 7: Contribution edits ✏️
-- [ ] **No deleting.** Every edit locks once the story is finished.
-- [ ] **Edit requests:** members other than the host send an edit request (the proposed text) for any of their own contributions. The host approves or rejects it.
-- [ ] **Host edits:** the host's edits to their **own** contributions apply at once. The host can't edit other members' text.
-- [ ] **Rules for every edit:**
+### Phase 7: Contribution edits ✏️ ✅
+- [x] **No deleting.** Every edit locks once the story is finished.
+- [x] **Edit requests:** members other than the host send an edit request (the proposed text) for any of their own contributions. The host approves or rejects it.
+- [x] **Host edits:** the host's edits to their **own** contributions apply at once. The host can't edit other members' text.
+- [x] **Rules for every edit:**
   - it must pass the story's contribution limit;
   - it never blocks the current turn: turns go on while a request is pending.
-- [ ] **Blind mode:** only contributions that are currently visible can be edited.
-  - Open question for the phase plan: what happens to a pending request whose contribution drops out of view before the host answers? The host must not see hidden text.
-- [ ] **Seeing requests:**
+- [x] **Blind mode:** only contributions that are currently visible can be edited.
+  - A pending request whose contribution drops out of view before the host answers is **dropped**, and the requester sees that it was. The host never sees hidden text.
+- [x] **Seeing requests:**
   - the host sees pending requests;
   - the requester sees whether theirs was approved or rejected.
-- [ ] **Clean-up:** pending requests are dropped when the story is finished or the requester is removed.
-- [ ] **Tests:**
+- [x] **Clean-up:** pending requests are dropped when the story is finished or the requester is removed.
+- [x] **Tests:**
   - the request, approve and reject flow;
   - host edits;
   - limit checks;
@@ -211,7 +212,7 @@ These were left out on purpose. Reconsider them if the app grows beyond our frie
 
 These decisions weren't discussed explicitly and were filled in with simple defaults:
 
-- A contribution **can't be deleted** once it's submitted. It can't be edited yet either; edits come in Phase 7.
+- A contribution **can't be deleted** once it's submitted. Its author can edit it while the story is active (the host's own edits apply at once; others need the host's approval).
 - A **"one sentence"** limit is a soft rule (UI hint plus a basic check). Only the character limit is strictly enforced.
 - Members **can't leave** a story by themselves (the host can remove them), and the turn order can't be rearranged.
 - The host can skip turns and remove members only while the story is **active**. A block can't be undone yet.

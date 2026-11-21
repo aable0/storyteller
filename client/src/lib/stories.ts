@@ -37,6 +37,22 @@ export interface Contribution {
 	author: UserRef;
 	text: string;
 	createdAt: string;
+	/** When an edit last changed the text; null if it never was. */
+	editedAt: string | null;
+}
+
+export type EditStatus = 'pending' | 'approved' | 'rejected' | 'dropped';
+
+/** A member's request to change one of their parts (docs/api.md, "Edits"). */
+export interface EditRequest {
+	id: number;
+	turn: number;
+	requester: UserRef;
+	/** Null when blind mode hides the part (the text is hidden too). */
+	proposedText: string | null;
+	status: EditStatus;
+	createdAt: string;
+	decidedAt: string | null;
 }
 
 export interface Story {
@@ -67,6 +83,11 @@ export interface Story {
 	shareToken?: string;
 	/** Null once the story is finished. */
 	currentTurn: { number: number; userId: number } | null;
+	/**
+	 * The edit requests this user may see: the pending ones for the host,
+	 * their own (latest per part) for anyone else. Empty once finished.
+	 */
+	editRequests: EditRequest[];
 }
 
 /** A shared story as anyone with its public link sees it (GET /api/shared/:token). */
@@ -136,12 +157,37 @@ export function checkTurn(story: Pick<Story, 'limitType' | 'limitChars'>, text: 
 }
 
 /**
+ * The error to show while typing: like checkTurn, but an empty box isn't
+ * an error until the text is sent.
+ */
+export function liveTurnError(
+	story: Pick<Story, 'limitType' | 'limitChars'>,
+	text: string
+): string {
+	return trimLikeServer(text) === '' ? '' : checkTurn(story, text);
+}
+
+/**
  * A rough guess that the text has more than one sentence: sentence-ending
  * punctuation followed by more text. "Dr. Who" also matches, which is
  * why this only shows a hint and never blocks (the rule is soft).
  */
 export function looksLikeManySentences(text: string): boolean {
 	return /[.!?…]+["'”’)]*\s+\S/.test(text.trim());
+}
+
+/** What happened to an edit request, translated, as its requester reads it. */
+export function editStatusText(status: EditStatus): string {
+	switch (status) {
+		case 'pending':
+			return m.story_edit_status_pending();
+		case 'approved':
+			return m.story_edit_status_approved();
+		case 'rejected':
+			return m.story_edit_status_rejected();
+		case 'dropped':
+			return m.story_edit_status_dropped();
+	}
 }
 
 /** "One word", "One sentence" or "Up to 280 characters", translated. */
