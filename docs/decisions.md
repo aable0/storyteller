@@ -87,3 +87,9 @@ The lock makes "check whose turn it is, insert, advance the turn" atomic per sto
 
 **2026-11-21: Deleting a user doesn't cascade into stories.**
 Foreign keys to `users` keep the default `NO ACTION`, so deleting a user who hosts, joined or wrote in a story fails. The stories are the point of the app, and there's no account deletion feature yet, so failing loudly is safer than silently removing other people's story text. Deleting a story does cascade to its members and contributions.
+
+**2026-11-21: Non-members get the same `404 story_not_found` as for a story that doesn't exist.**
+Story IDs are sequential, so a distinct "403 not a member" would let anyone with an account find out which stories exist. One answer for both cases also means one error code to translate. A non-numeric ID gets the same answer, rather than its own `invalid_story_id` code. The trade-off: a friend who opens a story link before joining sees "doesn't exist, or you're not a member" rather than a more specific hint. The fix for that is the invite link.
+
+**2026-11-21: Opening an invite link joins immediately; only the host sees the link, and only while the story is active.**
+This follows the README ("anyone with an account who opens it joins"), with no extra confirm screen. The join is a `POST` sent from the page's `onMount`, not done by a `GET` or in a SvelteKit `load` (which may run early when a link is hovered), so merely fetching the URL changes nothing. Joining twice is harmless (`alreadyMember: true`). Only the host gets the token, because the README makes the host the one who invites. Once the story is finished, nobody gets it, because it can no longer be used. Phase 4's public read link must use a separate token.

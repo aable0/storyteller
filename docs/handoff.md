@@ -24,7 +24,7 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 **API** (all 🔒, documented in `docs/api.md`)
 - `POST/GET /api/stories`, `GET /api/stories/:id`, `POST /api/stories/:id/contributions`, `POST /api/stories/:id/end`, `POST /api/invites/:token/join`.
-- 13 new error codes, from `invalid_title` to `not_host`. Each has the constant, the docs row, the `errors.ts` entry, and en/tr messages.
+- 12 new error codes, from `invalid_title` to `not_host`. The planned `invalid_story_id` was dropped: a non-numeric ID is answered with `story_not_found`, since no story has that ID. Each has the constant, the docs row, the `errors.ts` entry, and en/tr messages.
 - **Non-members get `story_not_found`**, the same as for a missing story.
 - **The invite token goes to the host only**, and only while the story is active.
 - **Limits:**
@@ -54,7 +54,7 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 - Joiner order, and the turn rule: the host kept the turn after someone joined.
 - A stale page sending an already-written turn → `turn_taken`, the page refreshes and the text is kept.
 - A cookie deleted mid-session → login → back to the story.
-- End story in two steps at 390 px phone width → finished banner, no writing box.
+- End story in two steps in a phone-sized window (about 390–460 px wide; the exact width wasn't measured) → finished banner, no writing box.
 - Unknown invite link → error page. A non-member joining a finished story → `story_finished`.
 - Logging out with a **real click works again** now that the password manager is disabled.
 
@@ -71,6 +71,8 @@ The note passed from one session to the next. It's **rewritten at the end of eve
       WHERE lower(u.username) IN ('p3_alice','p3_bob','p3_cem'));
     DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
   ```
+- **Still not re-tested (from Phase 2):** a real click on Log out at phone width. Log out was clicked for real at desktop width this phase, and other buttons were clicked at phone width, but not Log out itself.
+- **The cleanup command above** was dry-run inside `BEGIN … ROLLBACK` (it deleted 2 stories and 6 users), so it works as written.
 - **Backend down = sent to login:** if the backend is unreachable, the `(app)` guard sends you to the login page. `loadSession` gets a `network_error`, leaves `session.user` null, and the guard redirects. This is Phase 1 behaviour, noticed this phase while restarting the server. It's harmless but misleading; Phase 4's "loading states" polish could show a "can't reach the server" message instead.
 - **Restarting during development:** a running backend doesn't pick up code changes. Restart `go run ./cmd/main.go` after backend edits, or new routes answer `not_found`.
 - **Password manager:** the user has disabled it, so the Bitwarden overlay problem from Phase 2 shouldn't come back. If it's re-enabled and buttons seem dead right after a signup, that's the cause.
