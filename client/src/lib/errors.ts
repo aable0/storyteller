@@ -17,6 +17,8 @@ const messages: Record<string, () => string> = {
 	email_taken: m.error_email_taken,
 	not_found: m.error_not_found,
 	method_not_allowed: m.error_method_not_allowed,
+	body_too_large: m.error_body_too_large,
+	bad_request: m.error_bad_request,
 	internal_error: m.error_internal_error,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):

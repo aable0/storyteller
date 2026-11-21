@@ -31,7 +31,7 @@ How StoryTeller fits together. This document describes the **current** state of 
 ### Errors
 
 Handlers send their own errors with `errorResponse` (`{"success": false, "code", "message"}`, codes listed in `docs/api.md`). Anything that slips past them reaches `handlers.ErrorHandler`, set in `fiber.Config` by `NewApp`:
-- no route for the path → 404 `not_found`; the path exists for another method → 405 `method_not_allowed`;
+- no route for the path → 404 `not_found`; the path exists for another method → 405 `method_not_allowed`; a body over the 4 MB limit → 413 `body_too_large`; any other request error Fiber raises itself keeps its 4xx status with `bad_request`;
 - any other returned error, or a panic (turned into an error by the `recover` middleware) → logged with method and path, answered with 500 `internal_error`.
 
 So the client always receives JSON with a code, and a bug in one handler can't take the server down.

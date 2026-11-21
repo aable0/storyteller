@@ -35,6 +35,8 @@ const (
 	codeEmailTaken         = "email_taken"
 	codeNotFound           = "not_found"
 	codeMethodNotAllowed   = "method_not_allowed"
+	codeBodyTooLarge       = "body_too_large"
+	codeBadRequest         = "bad_request"
 	codeInternal           = "internal_error"
 )
 

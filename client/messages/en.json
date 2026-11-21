@@ -51,6 +51,8 @@
 	"error_email_taken": "An account with that email already exists.",
 	"error_not_found": "That page or action doesn't exist.",
 	"error_method_not_allowed": "That action isn't possible here.",
+	"error_body_too_large": "That's too much text to send at once.",
+	"error_bad_request": "The request couldn't be processed. Please try again.",
 	"error_internal_error": "Something went wrong on our side. Please try again.",
 	"error_network_error": "Can't reach the server. Check your connection and try again.",
 	"error_passwords_dont_match": "The passwords don't match."

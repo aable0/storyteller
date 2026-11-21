@@ -51,6 +51,8 @@
 	"error_email_taken": "Bu e-posta adresiyle zaten bir hesap var.",
 	"error_not_found": "Böyle bir sayfa ya da işlem yok.",
 	"error_method_not_allowed": "Bu işlem burada yapılamaz.",
+	"error_body_too_large": "Tek seferde gönderilemeyecek kadar uzun bir metin.",
+	"error_bad_request": "İstek işlenemedi. Lütfen tekrar dene.",
 	"error_internal_error": "Bizim tarafta bir şeyler ters gitti. Lütfen tekrar dene.",
 	"error_network_error": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor."

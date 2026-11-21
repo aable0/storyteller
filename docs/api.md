@@ -39,6 +39,8 @@ Error:
 | `email_taken`         | 409    | Another account has this email (case doesn't matter) |
 | `not_found`           | 404    | No endpoint at this path |
 | `method_not_allowed`  | 405    | The path exists, but not for this HTTP method (e.g. `POST /api/me`) |
+| `body_too_large`      | 413    | The request body is over the 4 MB limit (rejected before any endpoint runs) |
+| `bad_request`         | 4xx    | Any other malformed request the server rejects itself; the status is kept (e.g. 400, 431) |
 | `internal_error`      | 500    | Unexpected server error. Details are only in the server log |
 
 ## Endpoints
