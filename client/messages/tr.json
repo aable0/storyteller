@@ -253,5 +253,6 @@
 	"signup_password_hint": "En az 8 karakter",
 	"error_page_title": "Bir şeyler ters gitti",
 	"error_page_not_found_title": "Sayfa bulunamadı",
-	"error_page_not_found": "Bu adreste bir şey yok. Bağlantıyı kontrol et ya da başlangıç sayfasına git."
+	"error_page_not_found": "Bu adreste bir şey yok. Bağlantıyı kontrol et ya da başlangıç sayfasına git.",
+	"error_field_required": "Bu alanı doldur."
 }

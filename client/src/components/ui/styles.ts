@@ -5,7 +5,7 @@
 // of Tailwind's CSS, not by the order in the class attribute.
 
 const fieldFrame =
-	'block w-full rounded-control border border-field bg-canvas text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent aria-[invalid=true]:border-danger';
+	'block w-full rounded-control border border-field bg-canvas text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger aria-[invalid=true]:focus:ring-danger';
 
 /** Text inputs and text areas: a dark box with a visible edge (3:1), sage when focused. */
 export const fieldClass = `${fieldFrame} px-3 py-2.5 text-base`;

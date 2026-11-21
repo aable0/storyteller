@@ -139,8 +139,8 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | `/library`   | 🔒 Library: your finished stories (from the layout's story list), most recently finished first, as "book" cards linking to the reader |
 | `/library/[id]` | 🔒 The reader: the story as a book page (`StoryReader.svelte`), then a "Share it" section. Below the book: the "Show who wrote what" toggle and a **Download PDF** link (a plain `<a>` to `GET /api/stories/:id/pdf`; the server's `Content-Disposition: attachment` makes it a download, and the auth cookie goes along because `localhost:5173` and `:3000` are the same site). It has a **Create a public link** button, or, once the story is shared, the `/read/<token>` link with Copy (`CopyLink.svelte`, also used for the invite link). A story that's still active redirects to `/stories/[id]` (in `load`) |
 | `/read/[token]` | **Public**, no login: a shared story in the same book page, with a slim header (app name, language switcher). It lives outside both route groups, so no login check runs; the token in the URL is the permission. Its Download PDF link goes to `GET /api/shared/:token/pdf` |
-| `/login`     | Login form. Shows the error for the API's code; on success stores the user and goes to `?redirectTo` (or `/`) |
-| `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check. On success the user is logged in and redirected like login |
+| `/login`     | Login form. Empty fields are flagged under the field. A wrong username or password shows as a `Notice` and clears the password. On success it stores the user and goes to `?redirectTo` (or `/`) |
+| `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check, with the username and password rules shown as hints. On success the user is logged in and redirected like login |
 
 **Phones:** Most turns are expected to be written on a phone, so the pages are checked at about 390 px. The header stays one row (45 px; checked in Turkish with a two-digit count); the story page puts the turn order below the text; "It's your turn! ↓" links down to the writing box; the send button is full width; dashboard rows let the status wrap under a long title; the reader card uses smaller padding.
 
@@ -161,6 +161,20 @@ Shared components in `src/components/`:
 - `StoryReader.svelte`: the book page. A cream card with a serif title, a byline built from the story's `authors` (members plus removed members who wrote a turn) with `Intl.ListFormat` ("alice, bob and cem" / "alice, bob ve cem"), the finished date (`Intl.DateTimeFormat`), the text with a drop cap (`first-letter:` on the paragraph, since `::first-letter` doesn't work on inline spans; left out while author colours are on, because the first character is then the first author's number) and "The End". Below the card is the "Show who wrote what" toggle. It takes a minimal story shape, so it can also show a public story, and a `pdfUrl` for its Download PDF link.
 
 🔒 Pages in the `src/routes/(app)/` route group need a login. `/login` and `/signup` live in `src/routes/(auth)/`, whose layout sends an already logged-in user on to `?redirectTo` (or `/`). Folder names in parentheses don't appear in the URL.
+
+The `(auth)` layout shows:
+- the language menu at the top right;
+- the app's name and a one-line description;
+- when `redirectTo` is an invite (`/join/…`), a note that you need an account to join the story you were invited to.
+
+The form starts at a fixed height, so an error appearing doesn't make it jump.
+
+**Login and signup check their fields themselves** (`novalidate`, with the rules in `src/lib/authForms.ts`: `checkLogin`, `checkSignup`), so problems show under each field in the app's language rather than in the browser's bubbles:
+- The rules are the server's (`validate.go`), and the error codes are the API's (`invalid_username`, `password_too_short`…), plus the client-only `field_required` and `passwords_dont_match`. A message reads the same whichever side caught it.
+- `signupErrorField` puts a server error such as `username_taken` under its field.
+- Focus goes to the first field with a problem.
+
+Unit tests are in `authForms.test.ts`.
 
 ### Session and route protection
 
@@ -230,4 +244,4 @@ The app has one look, dark only, described in `docs/decisions.md` ("Night"). The
 
 `src/lib/stories.ts` has the story types matching the API, the limits the server enforces (including `BLIND_WINDOW_MIN/MAX`), `limitLabel()` / `statusLabel()` (translated), `charCount()`, which counts characters like the server does (code points: `[...text].length`, not `text.length`), and `checkTurn()` / `maxTurnLength()`, a copy of the server's contribution rules for instant feedback. If the rules change, change both (`validateContribution` in `story_validate.go`). To agree exactly, the client trims and finds spaces with an explicit list of the characters Go's `unicode.IsSpace` accepts (`trimLikeServer`), not JavaScript's `\s` / `trim()`, which differ on U+0085 and U+FEFF. `looksLikeManySentences()` only drives a non-blocking hint, because the sentence rule is soft.
 
-Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`).
+Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`). Legacy: only `/stories/new` still uses it. Phase 11 moves that page to `ui/TextField` and deletes it.

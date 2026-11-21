@@ -45,7 +45,8 @@ const messages: Record<string, () => string> = {
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match,
-	turn_moved: m.error_turn_moved
+	turn_moved: m.error_turn_moved,
+	field_required: m.error_field_required
 };
 
 /** The message for an error code, with a generic fallback. */

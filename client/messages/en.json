@@ -253,5 +253,6 @@
 	"signup_password_hint": "At least 8 characters",
 	"error_page_title": "Something went wrong",
 	"error_page_not_found_title": "Page not found",
-	"error_page_not_found": "There's nothing at this address. Check the link, or go to the start page."
+	"error_page_not_found": "There's nothing at this address. Check the link, or go to the start page.",
+	"error_field_required": "Fill in this field."
 }
