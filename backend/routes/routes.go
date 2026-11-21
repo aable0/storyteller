@@ -10,14 +10,17 @@ import (
 func Setup(app *fiber.App, cfg config.Config) {
 	h := handlers.New(cfg)
 
-	test := app.Group("/test")
-	test.Get("/", handlers.Test)
+	app.Get("/test", handlers.Test)
 
 	api := app.Group("/api")
 
-	register := api.Group("/register")
-	register.Post("/", h.Register)
+	// Public: these work without being logged in.
+	api.Post("/register", h.Register)
+	api.Post("/login", h.Login)
+	api.Post("/logout", h.Logout)
 
-	login := api.Group("/login")
-	login.Post("/", h.Login)
+	// Protected: RequireAuth runs first and answers 401 if there's no
+	// valid login. Phase 3 can protect a whole group the same way:
+	// stories := api.Group("/stories", h.RequireAuth)
+	api.Get("/me", h.RequireAuth, h.Me)
 }

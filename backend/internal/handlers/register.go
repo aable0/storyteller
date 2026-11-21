@@ -51,5 +51,6 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
 		"message": fmt.Sprintf("User %s registered successfully", user.Username),
+		"user":    user,
 	})
 }

@@ -57,3 +57,6 @@ Phase 0 tokens held the username and email, which would go stale if either ever 
 
 **2026-11-21: bcrypt cost lowered from 14 to 12.**
 Cost 14 took about 2 s per hash on the dev machine, and every login and signup pays it. 12 is about 250 ms, which is still well above the commonly recommended minimum (10). Hashes made at cost 14 keep working, because bcrypt stores the cost inside the hash.
+
+**2026-11-21: Logout is stateless: it only deletes the cookie.**
+There's no server-side session or token blocklist, so a token copied before logout keeps working until it expires (24 h). For a private friend group that's an acceptable trade-off against keeping session state in the database. If it ever matters (e.g. "log out everywhere"), add a `token_version` column to `users`, put it in the token, and bump it on logout.

@@ -49,6 +49,7 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
 		"message": "Authorized",
+		"user":    user,
 	})
 }
 

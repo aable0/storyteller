@@ -2,7 +2,7 @@
 
 Base URL (development): `http://localhost:3000`
 
-All request and response bodies are JSON. Authenticated requests rely on the `jwt` httpOnly cookie, so clients must send credentials (`fetch(url, { credentials: 'include' })`).
+All request and response bodies are JSON. 🔒 marks endpoints that need a login. Authenticated requests rely on the `jwt` httpOnly cookie, so clients must send credentials (`fetch(url, { credentials: 'include' })`).
 
 Update this file whenever an endpoint, a request/response shape, or an error code changes.
 
@@ -45,7 +45,7 @@ Request:
 
 | Status | Body | When |
 | ------ | ---- | ---- |
-| 200    | `{ "success": true, "message": "User alice registered successfully" }` + sets `jwt` cookie | Created |
+| 200    | `{ "success": true, "message": "User alice registered successfully", "user": { "id": 1, "username": "alice", "email": "alice@example.com" } }` + sets `jwt` cookie | Created |
 | 400    | `invalid_body` / `password_too_long` | See error codes |
 | 500    | `internal_error` | Insert failed. *(Phase 1)* A duplicate username or email will get its own code |
 
@@ -58,10 +58,30 @@ Request:
 
 | Status | Body | When |
 | ------ | ---- | ---- |
-| 200    | `{ "success": true, "message": "Authorized" }` + sets `jwt` cookie | Correct credentials |
+| 200    | `{ "success": true, "message": "Authorized", "user": { "id": 1, "username": "alice", "email": "alice@example.com" } }` + sets `jwt` cookie | Correct credentials |
 | 400    | `invalid_body` | Body isn't valid JSON |
 | 401    | `invalid_credentials` | Unknown username **or** wrong password. The response is identical in both cases, and takes about as long |
 | 500    | `internal_error` | Database or token error |
+
+### `POST /api/logout`
+
+Deletes the `jwt` cookie (sends it back empty, with an expiry in the past and the same `Path`/`SameSite`). No body needed. Works whether or not you're logged in.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "message": "Logged out" }` | Always |
+
+Logout is stateless: a copy of the token taken before logout stays valid until its `exp`.
+
+### `GET /api/me` 🔒
+
+Returns the logged-in user. Clients call it on page load to find out whether someone is logged in.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "user": { "id": 1, "username": "alice", "email": "alice@example.com" } }` | Valid cookie |
+| 401    | `unauthenticated` | No valid login (see below) |
+| 500    | `internal_error` | Database error |
 
 ### The `jwt` cookie
 
@@ -69,11 +89,10 @@ An HS256 JWT signed with `SECRET_KEY`. Its only claims are `sub` (the user ID, a
 
 Protected endpoints answer `401 unauthenticated` if the cookie is missing, invalid, expired, from before Phase 1 (no `sub`), or belongs to a deleted user.
 
-### `GET /test/`
+### `GET /test`
 
 Health check. Returns the plain text `Hello!`.
 
 ## Planned
 
-- `POST /api/logout`, `GET /api/me` (Phase 1)
 - Story, membership, invite and contribution endpoints (Phase 3)

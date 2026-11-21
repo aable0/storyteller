@@ -24,9 +24,9 @@ How StoryTeller fits together. This document describes the **current** state of 
 | `cmd`                | `main.go`: load `.env`, connect DB (with a ping), apply migrations, configure CORS, register routes, listen |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries (`CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Test`), password/JWT helpers (`auth.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`, `Test`), password/JWT helpers (`auth.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg)` returns a `*Handler` holding the config |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
-| `routes`             | `Setup(app, cfg)` maps URLs to handlers                              |
+| `routes`             | `Setup(app, cfg)` maps URLs to handlers and decides which ones sit behind `RequireAuth`. Handler tests build their app with it, so the wiring is tested too |
 
 ### Configuration
 
@@ -52,6 +52,7 @@ Settings come from environment variables. In development they're read from `back
    - on success it stores the `db.User` in `c.Locals("user")`, and the handler reads it with `currentUser(c)`.
 
    Loading the user on every request costs one indexed query, but a deleted account is locked out immediately and the username/email are never stale.
+6. `GET /api/me` returns that user. `POST /api/logout` overwrites the cookie with an expired, empty one.
 
 ## Data model
 
