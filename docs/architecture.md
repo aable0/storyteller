@@ -130,6 +130,19 @@ Shared components in `src/components/`:
 - **The story list is loaded by the layout:** after the login guard, `(app)/+layout.ts` also fetches `GET /api/stories` and returns `{ stories, storiesErrorCode }`. Layout data is merged into every page's `data`, so the header (count of stories waiting for you, a blue pill on the Dashboard link), the dashboard and the library all use the same list without fetching it again. The load reads `url.pathname` on every run on purpose: SvelteKit reruns a load only when something it read changes, so this makes the list rerun on every navigation (e.g. right after creating or joining a story). `waitingFor(stories, userId)` in `src/lib/stories.ts` picks the active stories whose `turnHolder` is you.
 - `src/lib/redirect.ts`: `safeRedirect(target)` only allows paths on this site (blocks open redirects such as `?redirectTo=//evil.example`); `loginUrl(path)` builds the login link.
 
+### Auto-refresh
+
+There are no live updates (see `docs/decisions.md`). Instead `autoRefresh(paused)` from `src/lib/autoRefresh.svelte.ts`, called by the dashboard and the story page, reruns the page's loads (`invalidateAll()`):
+- every 20 s while the tab is visible, never in a hidden tab;
+- at once when you come back to the tab (`visibilitychange`), and the 20 s count restarts then;
+- never while `paused()` is true. The story page pauses while a turn is being sent (`WriteTurn`'s bindable `busy` prop), while "End story" is being sent, and during a manual Refresh.
+
+`invalidateAll()` doesn't recreate the page component, so local state survives a refresh: the "who wrote what" toggle, and, while it's still your turn, the `WriteTurn` box with its text and focus.
+
+**Failed refreshes:** `(app)/+layout.ts` and `stories/[id]/+page.ts` keep the last data that loaded (per user, and per story ID) in a module variable. If a later load fails with `network_error` or `internal_error` (`isTransientError` in `api.ts`), they return that data with `storiesStale` / `stale: true` instead of an error, and the `(app)` layout shows a yellow "may be out of date" note above the page. The next successful refresh clears it.
+
+**Tab title:** the story page's title starts with "✍ Your turn ·" when it's your turn, and the dashboard's with "(N)" when N stories are waiting for you.
+
 ### Translations (i18n)
 
 - UI text lives in `client/messages/en.json` and `tr.json` (same keys in both; `npm run lint` checks this). Paraglide compiles them into `src/lib/paraglide/` (generated, git-ignored), and components call them as functions: `import { m } from '$lib/paraglide/messages'` then `{m.login_title()}`, or `m.shell_signed_in_as({ username })` for messages with parameters.

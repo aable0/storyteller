@@ -8,11 +8,18 @@
 // lists the active ones and the library the finished ones.
 
 import { redirect } from '@sveltejs/kit';
-import { api } from '$lib/api';
+import { api, isTransientError } from '$lib/api';
 import { loadSession, session } from '$lib/session.svelte';
 import { loginUrl } from '$lib/redirect';
 import type { StorySummary } from '$lib/stories';
 import type { LayoutLoad } from './$types';
+
+// The last list that loaded, and whose it is. If a later refresh fails
+// only because the server couldn't be reached, the pages keep showing
+// this one (marked stale) instead of an error. Safe as a module variable
+// because the app renders only in the browser (ssr = false): there's one
+// copy per browser tab, not one shared by every visitor.
+let last: { userId: number; stories: StorySummary[] } | null = null;
 
 export const load: LayoutLoad = async ({ fetch, url }) => {
 	// SvelteKit reruns a layout load only when something it *read* changes
@@ -26,9 +33,15 @@ export const load: LayoutLoad = async ({ fetch, url }) => {
 		// Remember where they wanted to go, so login can bring them back.
 		redirect(307, loginUrl(target));
 	}
+	const userId = session.user.id;
 
 	const result = await api<{ stories: StorySummary[] }>('/api/stories', { fetch });
-	return result.ok
-		? { stories: result.data.stories, storiesErrorCode: '' }
-		: { stories: null, storiesErrorCode: result.code };
+	if (result.ok) {
+		last = { userId, stories: result.data.stories };
+		return { stories: result.data.stories, storiesErrorCode: '', storiesStale: false };
+	}
+	if (isTransientError(result.code) && last !== null && last.userId === userId) {
+		return { stories: last.stories, storiesErrorCode: '', storiesStale: true };
+	}
+	return { stories: null, storiesErrorCode: result.code, storiesStale: false };
 };

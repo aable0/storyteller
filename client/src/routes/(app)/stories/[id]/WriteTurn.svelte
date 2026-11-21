@@ -17,13 +17,16 @@
 		turn: number;
 		/** Called after the turn was saved, or when the page is out of date. */
 		onchange: () => Promise<void>;
+		/** True while the turn is being sent (bindable), so the page can hold its auto-refresh. */
+		busy?: boolean;
 	}
 
-	let { story, turn, onchange }: Props = $props();
+	let { story, turn, onchange, busy = $bindable(false) }: Props = $props();
 
+	// The text survives the page's auto-refresh: the page keeps this
+	// component mounted for as long as it's still your turn.
 	let text = $state('');
 	let errorCode = $state('');
-	let submitting = $state(false);
 
 	const count = $derived(charCount(trimLikeServer(text)));
 	const max = $derived(maxTurnLength(story));
@@ -36,16 +39,16 @@
 		event?.preventDefault();
 		// The button is disabled while sending, but the Enter shortcut
 		// isn't, so a quick second Enter must not send the turn again.
-		if (submitting) return;
+		if (busy) return;
 		errorCode = checkTurn(story, text);
 		if (errorCode) return;
 
-		submitting = true;
+		busy = true;
 		const result = await api(`/api/stories/${story.id}/contributions`, {
 			method: 'POST',
 			body: { turn, text }
 		});
-		submitting = false;
+		busy = false;
 
 		if (result.ok) {
 			text = '';
@@ -110,7 +113,7 @@
 		{/if}
 	</div>
 
-	<button class="btn btn-blue" disabled={submitting || liveError !== ''}>
+	<button class="btn btn-blue" disabled={busy || liveError !== ''}>
 		{m.story_write_submit()}
 	</button>
 </form>

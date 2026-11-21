@@ -1,10 +1,17 @@
 <script lang="ts">
+	import { autoRefresh } from '$lib/autoRefresh.svelte';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { session } from '$lib/session.svelte';
+	import { waitingFor } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
 
 	let { data } = $props();
+
+	// Refetch the list every 20 s while the tab is visible, and when
+	// coming back to it. Nothing here needs to hold it back.
+	autoRefresh(() => false);
+	const waiting = $derived(waitingFor(data.stories, session.user?.id).length);
 
 	const me = $derived(session.user?.id);
 	// Active stories, the ones waiting for you first. The server sends
@@ -19,7 +26,13 @@
 	);
 </script>
 
-<svelte:head><title>{pageTitle(m.nav_dashboard())}</title></svelte:head>
+<svelte:head>
+	<title
+		>{pageTitle(
+			waiting > 0 ? m.title_waiting({ count: waiting, page: m.nav_dashboard() }) : m.nav_dashboard()
+		)}</title
+	>
+</svelte:head>
 
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<div>

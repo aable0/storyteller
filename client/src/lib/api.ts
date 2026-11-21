@@ -85,6 +85,15 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
 	return { ok: false, code, status: response.status };
 }
 
+/**
+ * True for failures that say nothing about the data itself: the server
+ * couldn't be reached, or failed unexpectedly. A page that already shows
+ * data keeps showing it after such a failure, instead of an error.
+ */
+export function isTransientError(code: string): boolean {
+	return code === 'network_error' || code === 'internal_error';
+}
+
 function errorCode(json: unknown): string {
 	if (
 		typeof json === 'object' &&

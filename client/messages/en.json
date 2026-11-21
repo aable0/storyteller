@@ -2,6 +2,8 @@
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_name": "StoryTeller",
 	"page_title": "{page} · StoryTeller",
+	"title_your_turn": "✍ Your turn · {title}",
+	"title_waiting": "({count}) {page}",
 
 	"form_username": "Username",
 	"form_email": "Email address",
@@ -40,6 +42,7 @@
 
 	"shell_signed_in_as": "Signed in as {username}",
 	"shell_log_out": "Log out",
+	"refresh_stale": "Couldn't reach the server, so this may be out of date. It will update again by itself.",
 
 	"dashboard_welcome": "Welcome, {username}!",
 	"dashboard_new_story": "Start a story",

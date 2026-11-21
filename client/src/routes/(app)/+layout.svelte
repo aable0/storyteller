@@ -82,5 +82,12 @@
 </header>
 
 <main class="mx-auto w-full max-w-5xl px-4 py-8 text-white">
+	<!-- A refresh failed because the server couldn't be reached, so the
+	     page shows what it loaded last (see the load functions). -->
+	{#if data.storiesStale || page.data.stale}
+		<p role="status" class="mb-6 rounded-md bg-yellow-950 px-4 py-2 text-sm text-yellow-200">
+			{m.refresh_stale()}
+		</p>
+	{/if}
 	{@render children()}
 </main>

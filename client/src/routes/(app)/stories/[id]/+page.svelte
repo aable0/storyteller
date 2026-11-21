@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { autoRefresh } from '$lib/autoRefresh.svelte';
 	import { api } from '$lib/api';
 	import { page } from '$app/state';
 	import { errorMessage } from '$lib/errors';
@@ -58,6 +59,7 @@
 
 	let showAuthors = $state(false);
 	let refreshing = $state(false);
+	let sending = $state(false);
 
 	// There are no live updates: this reruns the page's load function to
 	// fetch the latest version of the story.
@@ -66,10 +68,22 @@
 		await invalidateAll();
 		refreshing = false;
 	}
+
+	// Refetch every 20 s while the tab is visible and when coming back to
+	// it, but never while a turn or the end of the story is being sent.
+	autoRefresh(() => sending || ending || refreshing);
 </script>
 
 <svelte:head>
-	<title>{pageTitle(story?.title ?? errorMessage(data.errorCode))}</title>
+	<title
+		>{pageTitle(
+			story
+				? myTurn
+					? m.title_your_turn({ title: story.title })
+					: story.title
+				: errorMessage(data.errorCode)
+		)}</title
+	>
 </svelte:head>
 
 {#if !story}
@@ -116,7 +130,7 @@
 			</section>
 
 			{#if myTurn && turn}
-				<WriteTurn {story} turn={turn.number} onchange={refresh} />
+				<WriteTurn {story} turn={turn.number} onchange={refresh} bind:busy={sending} />
 			{/if}
 
 			{#if story.contributions.length > 0}

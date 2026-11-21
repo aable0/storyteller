@@ -2,6 +2,8 @@
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_name": "StoryTeller",
 	"page_title": "{page} · StoryTeller",
+	"title_your_turn": "✍ Sıra sende · {title}",
+	"title_waiting": "({count}) {page}",
 
 	"form_username": "Kullanıcı adı",
 	"form_email": "E-posta adresi",
@@ -40,6 +42,7 @@
 
 	"shell_signed_in_as": "{username} olarak giriş yapıldı",
 	"shell_log_out": "Çıkış yap",
+	"refresh_stale": "Sunucuya ulaşılamadı, bu sayfa güncel olmayabilir. Kendiliğinden yeniden güncellenecek.",
 
 	"dashboard_welcome": "Hoş geldin, {username}!",
 	"dashboard_new_story": "Hikâye başlat",
