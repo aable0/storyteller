@@ -1,4 +1,47 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "StoryTeller"
+	"app_name": "StoryTeller",
+	"page_title": "{page} · StoryTeller",
+
+	"form_username": "Username",
+	"form_email": "Email address",
+	"form_password": "Password",
+	"form_repeat_password": "Repeat password",
+
+	"login_title": "Log in",
+	"login_submit": "Log in",
+	"login_no_account": "No account yet?",
+	"login_signup_link": "Sign up",
+
+	"signup_title": "Sign up",
+	"signup_submit": "Sign up",
+	"signup_username_hint": "3–20 characters: letters, digits and _",
+	"signup_have_account": "Already have an account?",
+	"signup_login_link": "Log in",
+
+	"shell_signed_in_as": "Signed in as {username}",
+	"shell_log_out": "Log out",
+
+	"dashboard_welcome": "Welcome, {username}!",
+	"dashboard_coming_soon": "Stories are coming soon.",
+	"dashboard_preview_link": "Have a look at the story page preview",
+
+	"story_mock_title": "Let's tell a story",
+	"story_mock_placeholder": "Enter message",
+	"story_mock_send": "Send",
+
+	"error_invalid_body": "Something was wrong with the request. Please try again.",
+	"error_invalid_credentials": "Wrong username or password.",
+	"error_unauthenticated": "Please log in.",
+	"error_invalid_username": "Usernames are 3–20 characters: letters, digits and _.",
+	"error_invalid_email": "That email address doesn't look right.",
+	"error_password_too_short": "The password must be at least 8 characters.",
+	"error_password_too_long": "The password is too long.",
+	"error_username_taken": "That username is already taken.",
+	"error_email_taken": "An account with that email already exists.",
+	"error_not_found": "That page or action doesn't exist.",
+	"error_method_not_allowed": "That action isn't possible here.",
+	"error_internal_error": "Something went wrong on our side. Please try again.",
+	"error_network_error": "Can't reach the server. Check your connection and try again.",
+	"error_passwords_dont_match": "The passwords don't match."
 }

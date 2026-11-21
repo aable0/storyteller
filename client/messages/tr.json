@@ -1,4 +1,47 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "StoryTeller"
+	"app_name": "StoryTeller",
+	"page_title": "{page} · StoryTeller",
+
+	"form_username": "Kullanıcı adı",
+	"form_email": "E-posta adresi",
+	"form_password": "Şifre",
+	"form_repeat_password": "Şifre (tekrar)",
+
+	"login_title": "Giriş yap",
+	"login_submit": "Giriş yap",
+	"login_no_account": "Henüz hesabın yok mu?",
+	"login_signup_link": "Kaydol",
+
+	"signup_title": "Kaydol",
+	"signup_submit": "Kaydol",
+	"signup_username_hint": "3–20 karakter: harf, rakam ve _",
+	"signup_have_account": "Zaten hesabın var mı?",
+	"signup_login_link": "Giriş yap",
+
+	"shell_signed_in_as": "{username} olarak giriş yapıldı",
+	"shell_log_out": "Çıkış yap",
+
+	"dashboard_welcome": "Hoş geldin, {username}!",
+	"dashboard_coming_soon": "Hikâyeler çok yakında.",
+	"dashboard_preview_link": "Hikâye sayfasının önizlemesine göz at",
+
+	"story_mock_title": "Hadi bir hikâye anlatalım",
+	"story_mock_placeholder": "Mesajını yaz",
+	"story_mock_send": "Gönder",
+
+	"error_invalid_body": "İstekte bir sorun vardı. Lütfen tekrar dene.",
+	"error_invalid_credentials": "Kullanıcı adı ya da şifre yanlış.",
+	"error_unauthenticated": "Lütfen giriş yap.",
+	"error_invalid_username": "Kullanıcı adı 3–20 karakter olmalı: harf, rakam ve _.",
+	"error_invalid_email": "Bu e-posta adresi doğru görünmüyor.",
+	"error_password_too_short": "Şifre en az 8 karakter olmalı.",
+	"error_password_too_long": "Şifre çok uzun.",
+	"error_username_taken": "Bu kullanıcı adı zaten alınmış.",
+	"error_email_taken": "Bu e-posta adresiyle zaten bir hesap var.",
+	"error_not_found": "Böyle bir sayfa ya da işlem yok.",
+	"error_method_not_allowed": "Bu işlem burada yapılamaz.",
+	"error_internal_error": "Bizim tarafta bir şeyler ters gitti. Lütfen tekrar dene.",
+	"error_network_error": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
+	"error_passwords_dont_match": "Şifreler eşleşmiyor."
 }

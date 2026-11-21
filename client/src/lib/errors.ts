@@ -1,26 +1,29 @@
-// Turns the backend's error codes (docs/api.md) into text for the user.
-// This is the only place that does it, so Phase 2 (i18n) only has to
-// replace these English strings with translations.
+// Turns the backend's error codes (docs/api.md) into text for the user,
+// in the current language. This is the only place that does it: a new
+// API error code needs an entry here and an `error_*` message in both
+// messages/en.json and messages/tr.json.
 
-const messages: Record<string, string> = {
-	invalid_body: 'Something was wrong with the request. Please try again.',
-	invalid_credentials: 'Wrong username or password.',
-	unauthenticated: 'Please log in.',
-	invalid_username: 'Usernames are 3–20 characters: letters, digits and _.',
-	invalid_email: "That email address doesn't look right.",
-	password_too_short: 'The password must be at least 8 characters.',
-	password_too_long: 'The password is too long.',
-	username_taken: 'That username is already taken.',
-	email_taken: 'An account with that email already exists.',
-	not_found: "That page or action doesn't exist.",
-	method_not_allowed: "That action isn't possible here.",
-	internal_error: 'Something went wrong on our side. Please try again.',
-	network_error: "Can't reach the server. Check your connection and try again.",
+import { m } from '$lib/paraglide/messages';
+
+const messages: Record<string, () => string> = {
+	invalid_body: m.error_invalid_body,
+	invalid_credentials: m.error_invalid_credentials,
+	unauthenticated: m.error_unauthenticated,
+	invalid_username: m.error_invalid_username,
+	invalid_email: m.error_invalid_email,
+	password_too_short: m.error_password_too_short,
+	password_too_long: m.error_password_too_long,
+	username_taken: m.error_username_taken,
+	email_taken: m.error_email_taken,
+	not_found: m.error_not_found,
+	method_not_allowed: m.error_method_not_allowed,
+	internal_error: m.error_internal_error,
+	network_error: m.error_network_error,
 	// Client-side only (not from the API):
-	passwords_dont_match: "The passwords don't match."
+	passwords_dont_match: m.error_passwords_dont_match
 };
 
 /** The message for an error code, with a generic fallback. */
 export function errorMessage(code: string): string {
-	return messages[code] ?? messages.internal_error;
+	return (messages[code] ?? messages.internal_error)();
 }

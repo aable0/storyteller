@@ -4,14 +4,17 @@
 	import FormElement from '../../../components/FormElement.svelte';
 	import { api, type User } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
+	import { m } from '$lib/paraglide/messages';
 	import { safeRedirect } from '$lib/redirect';
 	import { setUser } from '$lib/session.svelte';
+	import { pageTitle } from '$lib/title';
 
 	let username = $state('');
 	let email = $state('');
 	let password = $state('');
 	let repeatPassword = $state('');
-	let error = $state('');
+	// The error *code*; the text is looked up when shown, in the current language.
+	let errorCode = $state('');
 	let submitting = $state(false);
 
 	const redirectTo = $derived(page.url.searchParams.get('redirectTo'));
@@ -21,11 +24,11 @@
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
-		error = '';
+		errorCode = '';
 		// The browser already checked the field rules (pattern, minlength…).
 		// The server checks them again; this is only for quick feedback.
 		if (password !== repeatPassword) {
-			error = errorMessage('passwords_dont_match');
+			errorCode = 'passwords_dont_match';
 			return;
 		}
 
@@ -37,7 +40,7 @@
 		submitting = false;
 
 		if (!result.ok) {
-			error = errorMessage(result.code);
+			errorCode = result.code;
 			return;
 		}
 		// Signing up also logs you in (the backend set the cookie).
@@ -46,23 +49,25 @@
 	}
 </script>
 
+<svelte:head><title>{pageTitle(m.signup_title())}</title></svelte:head>
+
 <div class="flex min-h-screen flex-col items-center justify-center space-y-4 px-4">
-	<h1 class="text-3xl text-white">Sign up</h1>
+	<h1 class="text-3xl text-white">{m.signup_title()}</h1>
 	<form onsubmit={handleSubmit} class="flex w-full max-w-sm flex-col items-center space-y-4">
 		<!-- Same rules as the server (backend/internal/handlers/validate.go). -->
 		<FormElement
-			label="Username"
+			label={m.form_username()}
 			id="username"
 			required
 			minLength={3}
 			maxLength={20}
 			pattern="[A-Za-z0-9_]+"
-			title="3–20 characters: letters, digits and _"
+			title={m.signup_username_hint()}
 			autoComplete="username"
 			bind:value={username}
 		/>
 		<FormElement
-			label="Email address"
+			label={m.form_email()}
 			id="email"
 			type="email"
 			required
@@ -70,7 +75,7 @@
 			bind:value={email}
 		/>
 		<FormElement
-			label="Password"
+			label={m.form_password()}
 			id="password"
 			type="password"
 			required
@@ -79,7 +84,7 @@
 			bind:value={password}
 		/>
 		<FormElement
-			label="Repeat password"
+			label={m.form_repeat_password()}
 			id="repeat-password"
 			type="password"
 			required
@@ -87,12 +92,13 @@
 			autoComplete="new-password"
 			bind:value={repeatPassword}
 		/>
-		{#if error}
-			<p role="alert" class="w-full text-sm text-red-400">{error}</p>
+		{#if errorCode}
+			<p role="alert" class="w-full text-sm text-red-400">{errorMessage(errorCode)}</p>
 		{/if}
-		<button class="btn btn-blue" disabled={submitting}>Sign up</button>
+		<button class="btn btn-blue" disabled={submitting}>{m.signup_submit()}</button>
 	</form>
 	<p class="text-sm text-gray-300">
-		Already have an account? <a href={loginHref} class="text-white underline">Log in</a>
+		{m.signup_have_account()}
+		<a href={loginHref} class="text-white underline">{m.signup_login_link()}</a>
 	</p>
 </div>

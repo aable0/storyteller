@@ -110,7 +110,9 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 ### Talking to the API
 
 - `api<T>(path, { method, body, fetch })` in `src/lib/api.ts` sends JSON with `credentials: 'include'` (so the cookie travels cross-origin in development) and never throws: it returns `{ ok: true, data }` or `{ ok: false, code, status }`. An unreachable backend gives the code `network_error`.
-- `errorMessage(code)` in `src/lib/errors.ts` is the one place that turns error codes into text, so Phase 2 only has to translate that file.
+- `errorMessage(code)` in `src/lib/errors.ts` is the one place that turns error codes into text, in the current language (each code maps to an `error_*` message). Forms keep the error *code* in state and look up the text when rendering it.
 - `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
+
+`pageTitle(name)` in `src/lib/title.ts` builds the translated browser tab title (`<svelte:head>`) for a page.
 
 Shared component: `src/components/FormElement.svelte` (a labelled input with a bindable value and optional `minLength`/`maxLength`/`pattern`/`title`).

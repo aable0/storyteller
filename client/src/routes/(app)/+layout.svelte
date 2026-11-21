@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { m } from '$lib/paraglide/messages';
 	import { logout, session } from '$lib/session.svelte';
 
 	let { children } = $props();
@@ -15,12 +16,14 @@
 
 <!-- A minimal header for now; Phase 2 replaces it with the real navigation. -->
 <header class="flex items-center justify-between border-b border-gray-800 px-4 py-3 text-white">
-	<a href="/" class="text-lg font-bold">StoryTeller</a>
+	<a href="/" class="text-lg font-bold">{m.app_name()}</a>
 	<div class="flex items-center gap-4">
 		<span class="text-sm text-gray-300">
-			Signed in as <strong class="text-white">{session.user?.username}</strong>
+			{m.shell_signed_in_as({ username: session.user?.username ?? '' })}
 		</span>
-		<button class="btn btn-blue" onclick={handleLogout} disabled={loggingOut}>Log out</button>
+		<button class="btn btn-blue" onclick={handleLogout} disabled={loggingOut}
+			>{m.shell_log_out()}</button
+		>
 	</div>
 </header>
 
