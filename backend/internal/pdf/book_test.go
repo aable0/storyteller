@@ -201,7 +201,7 @@ func TestWrite(t *testing.T) {
 		Title:      "Çay Partisi 🐉",
 		Authors:    []string{"alice", "Çağrı"},
 		FinishedAt: &at,
-		Parts:      []string{turkish, "An emoji 😀 is left out.\nA new line.", strings.Repeat("x", 300)},
+		Parts:      []string{turkish, "An emoji 😀 is left out.\nA new line.", "Ελληνικά και кириллица.", strings.Repeat("x", 300)},
 	}
 	var out bytes.Buffer
 	if err := Write(&out, book); err != nil {
@@ -235,7 +235,7 @@ func TestWrite(t *testing.T) {
 	}
 	// Join the lines so the check doesn't depend on where they wrap.
 	got := strings.Join(strings.Fields(string(text)), " ")
-	for _, want := range []string{"Çay Partisi", "alice, Çağrı", "21.11.2026", "jderhanın çay partisi: ŞIK İstanbul ışıkları, ğüşıöç.", "An emoji is left out.", "A new line."} {
+	for _, want := range []string{"Çay Partisi", "alice, Çağrı", "21.11.2026", "jderhanın çay partisi: ŞIK İstanbul ışıkları, ğüşıöç.", "An emoji is left out.", "A new line.", "Ελληνικά και кириллица."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("PDF text is missing %q:\n%s", want, got)
 		}
