@@ -1,74 +1,144 @@
-```markdown
 # StoryTeller
-[TODO]
+
+StoryTeller is a small web app for writing stories together with friends, one turn at a time.
+
+The person who creates a story (the **host**) invites friends with a link. Members take turns in a fixed order (strict round-robin), each adding the next piece of the story. It is **asynchronous and long-running**: there's no live session to stay in. You open the app, see it's your turn, read what the others wrote, and write your part whenever you get to it, whether that's in five minutes or two days. When the host decides the story is finished, they end it and it moves into the **library**, where members can reread it and share a read-only link.
+
+It's built for a private group of friends, not as a public platform. Problems that only matter at public scale (moderation, abuse protection, stalled players, scaling) are deliberately postponed. See [Later / if we go public](#later--if-we-go-public).
 
 ---
 
-## Features
-[TODO]
+## How it works
+
+- **Accounts are required.** Everyone signs up and logs in.
+- **Stories:**
+  - Any user can create a story and becomes its host.
+  - The host sets the **contribution limit** for that story: one word, one sentence, or up to *N* characters.
+  - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
+- **Turns:**
+  - **Strict round-robin.** Only the member whose turn it is can write. There are no timers and no skipping.
+  - Every member can read the whole story so far at any time.
+- **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
+- **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you.
+- **Library:** finished stories can be reread by their members and shared through a public read-only link.
+- **Languages:** the interface is available in **English and Turkish**. Stories can be written in any language.
+
+## Tech stack
+
+| Part     | Tech                                         |
+| -------- | -------------------------------------------- |
+| Backend  | Go, [Fiber](https://gofiber.io/), pgx (v5)   |
+| Database | PostgreSQL                                   |
+| Frontend | SvelteKit (Svelte 5), TypeScript, Tailwind   |
+| Auth     | bcrypt password hashes, JWT in an httpOnly cookie |
 
 ---
 
 ## Roadmap
-[TODO: change this roadmap, it is created by chatgpt] 
 
-### Phase 1: Core Setup 🚀
-- [x] Initialize the project repository.
-- [x] Setup Go Fiber for the backend.
-- [x] Configure PostgreSQL database connection.
-- [x] Define basic file structure.
+Each phase should end with something that works and can be tried out. Tests are written within each phase, not saved for the end.
 
-### Phase 2: Authentication System 🔒
-- [ ] Implement user signup and login with JWT.
-- [ ] Create middleware for protected routes.
-- [ ] Add password hashing and validation.
+### Phase 0: Clean up what exists 🧹
+- [ ] Stop tracking `backend/.env`. Add it to `.gitignore`, add a `backend/.env.example`, and change the secrets currently in it.
+- [ ] Add a `docker-compose.yml` that runs a local PostgreSQL for development.
+- [ ] Add database migrations (e.g. [goose](https://github.com/pressly/goose) or [golang-migrate](https://github.com/golang-migrate/migrate)). There's currently no schema in the repo, not even for `users`.
+- [ ] Fix the backend issues found during review:
+  - [ ] Use only pgx v5. `pgx` v3 and v5 are both imported, so "user not found" is never detected.
+  - [ ] Handle the errors from password hashing and token creation instead of ignoring them.
+  - [ ] Don't reveal whether a username exists on login. Return the same error for "no such user" and "wrong password".
+  - [ ] Make missing config fail safely: read `PRODUCTION`, CORS origins and the port from the environment.
+- [ ] Frontend: read the API URL from env (`PUBLIC_API_URL`) instead of hard-coding it.
+- [ ] Write the *Getting Started* section below.
 
-### Phase 3: Story Management 📖
-- [ ] Create database models for users and stories.
-- [ ] Add endpoints for creating, updating, and deleting stories.
-- [ ] Enable collaborative editing with ordered message contributions.
-- [ ] Implement validation for story inputs.
+### Phase 1: Finish authentication 🔒
+- [ ] Add auth middleware that verifies the JWT cookie and puts the user in the request context.
+- [ ] Add a `POST /api/logout` endpoint (clears the cookie) and a `GET /api/me` endpoint (returns the current user).
+- [ ] Validate signup on the server: username format, email format, password length, and clear errors for "username/email already taken".
+- [ ] Frontend:
+  - [ ] Keep a session store (filled from `/api/me`).
+  - [ ] Show errors on the login and signup forms.
+  - [ ] Redirect after login and signup.
+  - [ ] Protect routes so logged-out users go to the login page.
+  - [ ] Add a logout button.
+- [ ] Tests: backend handler tests for register, login, logout, me and the middleware.
 
-### Phase 4: User Profiles 👤
-- [ ] Develop a user profile page with editable fields.
-- [ ] Add user avatar upload functionality.
-- [ ] Display user contribution history.
+### Phase 2: i18n and app shell 🌍
+- [ ] Set up i18n in SvelteKit (e.g. [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or `svelte-i18n`) with `en` and `tr`.
+- [ ] Move all existing UI text into translation files.
+- [ ] Add a language switcher that remembers your choice.
+- [ ] Build an app layout with navigation (Dashboard, Library, Profile/Logout) to replace the SvelteKit template home page.
+- [ ] Make sure the API returns error *codes* the frontend can translate, not only English messages.
 
-### Phase 5: Frontend Integration 🎨
-- [ ] Design a responsive user interface.
-- [ ] Connect the frontend with the backend API.
-- [ ] Add real-time updates for story contributions (e.g., WebSockets).
+> i18n comes before the main features on purpose. Adding it later means reworking every page.
 
-### Phase 6: Additional Features ✨
-- [ ] Add a story versioning system to track edits.
-- [ ] Enable tags and categories for stories.
-- [ ] Add a search and filter system for stories.
-- [ ] Implement notifications for new story contributions.
+### Phase 3: Core story loop 📖
+The heart of the app, built as one complete slice from database to UI.
+- [ ] Database:
+  - [ ] Add `stories` (host, title, contribution limit, status: `active` or `finished`, timestamps).
+  - [ ] Add `story_members` (story, user, turn position, joined at).
+  - [ ] Add `contributions` (story, author, text, turn number, created at).
+- [ ] Create a story: the host picks a title and contribution limit (word, sentence or *N* characters) and becomes the first member.
+- [ ] Invite link: a random token per story.
+  - [ ] Opening the link while logged out goes through login or signup and **comes back to the join page**.
+  - [ ] Joining adds you to the end of the turn order.
+- [ ] Taking turns:
+  - [ ] The server works out whose turn it is (strict round-robin) and **rejects contributions from anyone else**.
+  - [ ] A uniqueness constraint on `(story, turn number)` stops two submissions from taking the same turn.
+  - [ ] The server enforces the contribution limit.
+- [ ] Story page (the current `/tellStory` mockup becomes this):
+  - [ ] Shows the full story and the list of members in turn order, with the current turn highlighted.
+  - [ ] Shows a writing box only when it's your turn.
+- [ ] The host can end a story. Its status becomes `finished` and no more contributions are accepted.
+- [ ] Tests: turn order (including members who join mid-story), limit enforcement, rejected out-of-turn writes, and the end-story permission.
 
-### Phase 7: Deployment 🌐
-- [ ] Prepare the app for production.
-- [ ] Deploy the backend using Docker.
-- [ ] Set up continuous integration and deployment (CI/CD).
+### Phase 4: Dashboard and library 📚
+- [ ] Dashboard: a list of your active stories, with a **"Your turn"** badge and a count of stories waiting for you in the navigation.
+- [ ] Library: finished stories you were a member of, shown in a book-like reading view.
+- [ ] Public read-only share link for finished stories, which works without logging in.
+- [ ] Polish: empty states, loading states, and a layout that works on phones (most turns will probably be written on a phone).
+
+### Phase 5: Deploy 🌐
+- [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).
+- [ ] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
+- [ ] HTTPS, secure cookies, and production CORS settings.
+- [ ] Automated database backups. The stories are the whole point of the app, so don't lose them.
+- [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check` and `npm run lint` on every push.
+
+### Later / if we go public
+These were left out on purpose. Reconsider them if the app grows beyond our friend group.
+- Email, browser push or Telegram/Discord "your turn" notifications.
+- Live updates (WebSockets or SSE) instead of refreshing.
+- Turn timers, letting the host skip or kick a member, and leaving a story.
+- Editing or undoing your last contribution.
+- Profiles and avatars.
+- Moderation, rate limiting, abuse protection and password reset.
+- Tags, search and public discovery of stories.
+
+---
+
+## Assumptions (open to change)
+
+These decisions weren't discussed explicitly and were filled in with simple defaults:
+
+- A contribution **can't be edited or deleted** once it's submitted.
+- A **"one sentence"** limit is a soft rule (UI hint plus a basic check). Only the character limit is strictly enforced.
+- Members **can't leave** a story yet, and the turn order can't be rearranged.
+- The **host is also a normal player** and takes the first turn.
+- Invite links **never expire** and can be used by any number of people.
+- Only story **members** can see an active story. Public share links exist only for finished stories.
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-[TODO]
+[TODO: written in Phase 0. Go 1.23+, Node 20+, Docker.]
 
 ### Installation
-[TODO]
-
----
-
-## Contributing
-
-Contributions are welcome! Please fork this repository, make your changes, and submit a pull request. Ensure your code adheres to the existing coding standards and is thoroughly tested.
+[TODO: written in Phase 0]
 
 ---
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-```
+No license yet. This is a private project.
