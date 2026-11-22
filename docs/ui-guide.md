@@ -96,12 +96,14 @@ Plain links in running text: `text-ink underline decoration-accent decoration-2 
   - the global `:focus-visible` outline is never removed;
   - text inputs show focus with their border instead;
   - when something opens in place, focus moves into it, and when it closes, focus goes back to what opened it (`InlineConfirm` and `AccountMenu` do this).
+- **When the focused control disappears** (its row was removed, the story ended), move focus to something nearby that stays, such as the list's heading (with `tabindex="-1"`), never to the page's top. The story page does this after approve/reject, remove and end.
 - **Busy:** a button whose action is running gets `busy` (disabled and `aria-busy`). Pages that auto-refresh also pause while it's set (the `bind:busy` pattern on the story page).
 - **Announcements:**
   - errors use `role="alert"`;
   - "out of date" and "done" messages use `role="status"`;
   - quiet info isn't announced.
 - **Motion:** only to show what changed after an action, and always with `motion-reduce:` fallbacks.
+- **A space at the end of an element is dropped by Svelte** (`<span class="sr-only">added: </span>` renders "added:"). Write it as an expression: `{label + ' '}`.
 - **Tailwind class names are written out in full** in the source. Names built at runtime (`` `text-${hue}-300` ``) produce no CSS. One class per property: two font sizes or two paddings on one element are decided by Tailwind's CSS order, not by the order you wrote them (see `ui/styles.ts`).
 
 ## Before calling a page done
