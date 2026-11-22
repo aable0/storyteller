@@ -46,7 +46,9 @@ const messages: Record<string, () => string> = {
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match,
 	turn_moved: m.error_turn_moved,
-	field_required: m.error_field_required
+	field_required: m.error_field_required,
+	limit_chars_range: m.error_limit_chars_range,
+	blind_window_range: m.error_blind_window_range
 };
 
 /** The message for an error code, with a generic fallback. */

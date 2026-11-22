@@ -25,7 +25,9 @@ describe('checkNewStory', () => {
 		expect(checkNewStory({ ...ok, limitChars: 'lots' })).toEqual({});
 		expect(checkNewStory({ ...chars, limitChars: '' })).toEqual({ limitChars: 'field_required' });
 		for (const bad of ['9', '2001', '12.5', '-20', 'lots']) {
-			expect(checkNewStory({ ...chars, limitChars: bad })).toEqual({ limitChars: 'invalid_limit' });
+			expect(checkNewStory({ ...chars, limitChars: bad })).toEqual({
+				limitChars: 'limit_chars_range'
+			});
 		}
 		expect(checkNewStory({ ...chars, limitChars: ' 10 ' })).toEqual({});
 		expect(checkNewStory({ ...chars, limitChars: '2000' })).toEqual({});
@@ -36,7 +38,7 @@ describe('checkNewStory', () => {
 		expect(checkNewStory({ ...ok, blindWindow: '0' })).toEqual({});
 		expect(checkNewStory({ ...blind, blindWindow: '' })).toEqual({ blindWindow: 'field_required' });
 		expect(checkNewStory({ ...blind, blindWindow: '11' })).toEqual({
-			blindWindow: 'invalid_visibility'
+			blindWindow: 'blind_window_range'
 		});
 		expect(checkNewStory({ ...blind, blindWindow: '1' })).toEqual({});
 	});

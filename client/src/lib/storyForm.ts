@@ -1,7 +1,10 @@
 // The new-story form's own checks, run before sending, with the
 // server's rules (backend/internal/handlers/story_validate.go) and its
 // error codes, so a message reads the same whichever side caught it.
-// Same approach as authForms.ts: the form uses `novalidate`.
+// Same approach as authForms.ts: the form uses `novalidate`. Two codes
+// are the client's own, to say which numbers are allowed:
+// `limit_chars_range` and `blind_window_range` (the server's
+// `invalid_limit` and `invalid_visibility` cover more cases).
 
 import type { FieldErrors } from '$lib/authForms';
 import {
@@ -47,13 +50,13 @@ export function checkNewStory(form: NewStoryForm): FieldErrors<NewStoryField> {
 	if (form.limitType === 'chars') {
 		if (form.limitChars.trim() === '') errors.limitChars = 'field_required';
 		else if (!inRange(form.limitChars, LIMIT_CHARS_MIN, LIMIT_CHARS_MAX)) {
-			errors.limitChars = 'invalid_limit';
+			errors.limitChars = 'limit_chars_range';
 		}
 	}
 	if (form.visibility === 'blind') {
 		if (form.blindWindow.trim() === '') errors.blindWindow = 'field_required';
 		else if (!inRange(form.blindWindow, BLIND_WINDOW_MIN, BLIND_WINDOW_MAX)) {
-			errors.blindWindow = 'invalid_visibility';
+			errors.blindWindow = 'blind_window_range';
 		}
 	}
 	return errors;

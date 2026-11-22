@@ -281,5 +281,7 @@
 	"story_requests_withdraw_label": "Withdraw your edit request for turn {number}",
 	"story_text_label": "The story so far",
 	"story_edit_continue": "Continue editing",
-	"join_failed_title": "Couldn't join the story"
+	"join_failed_title": "Couldn't join the story",
+	"error_limit_chars_range": "Enter a whole number from 10 to 2000.",
+	"error_blind_window_range": "Enter a whole number from 1 to 10."
 }

@@ -281,5 +281,7 @@
 	"story_requests_withdraw_label": "{number}. tur için düzenleme isteğini geri çek",
 	"story_text_label": "Şimdiye kadarki hikâye",
 	"story_edit_continue": "Düzenlemeye devam et",
-	"join_failed_title": "Hikâyeye katılınamadı"
+	"join_failed_title": "Hikâyeye katılınamadı",
+	"error_limit_chars_range": "10 ile 2000 arasında bir tam sayı gir.",
+	"error_blind_window_range": "1 ile 10 arasında bir tam sayı gir."
 }
