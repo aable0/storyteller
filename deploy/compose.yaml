@@ -1,0 +1,72 @@
+# The production stack. It lives on the server as
+# ~/story-teller/compose.yaml (deploy/deploy.sh copies it there), next to
+# the .env that holds the secrets. See docs/deploy.md.
+#
+# WARNING: `docker compose down -v` deletes the pgdata volume, which is
+# every story. Plain `docker compose down` is safe.
+name: story-teller
+
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: storyteller
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: storyteller
+    volumes:
+      # No published port: only the api container can reach the database.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storyteller -d storyteller"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    # Built on the server by deploy/deploy.sh, never pulled from a registry.
+    image: storyteller-api:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: postgres://storyteller:${POSTGRES_PASSWORD}@db:5432/storyteller?sslmode=disable
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      PRODUCTION: "true" # Secure cookies (HTTPS only)
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+  web:
+    image: storyteller-web:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      # Only this machine: the host's reverse proxy sends the site's traffic here.
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      # Caddy wants these writable even with nothing to store.
+      - /data
+      - /config
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+volumes:
+  pgdata:

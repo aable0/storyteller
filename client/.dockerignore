@@ -1,0 +1,10 @@
+# Keep the upload small (the build context is sent to the server) and keep
+# secrets and local builds out of the image.
+node_modules
+.svelte-kit
+build
+.env
+.env.*
+src/lib/paraglide
+project.inlang/cache
+Dockerfile

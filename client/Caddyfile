@@ -1,0 +1,54 @@
+# Caddy inside the web image (client/Dockerfile). It serves the static
+# app from /srv and passes /api/* to the Go API, so the browser sees one
+# origin: the auth cookie (SameSite=Strict), the PDF link and the live
+# update stream all depend on that. HTTPS is done by the host's Caddy in
+# front of this one. See docs/deploy.md.
+{
+	# Nothing to configure at runtime, and the container's disk is
+	# read-only: no admin API, no certificates, no saved config.
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	header {
+		# Invite and share links carry their token in the URL, so don't
+		# send it on to other sites.
+		Referrer-Policy same-origin
+		X-Content-Type-Options nosniff
+	}
+
+	# The API. No `encode` here: compressing the live-update stream
+	# (/api/events, Server-Sent Events) would hold events back. Caddy
+	# passes text/event-stream on as soon as each event arrives.
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# The app's JS/CSS/fonts. A missing file is a real 404 (no fallback):
+	# a tab still open on an older build then fails cleanly instead of
+	# getting index.html for a script.
+	handle /_app/* {
+		root * /srv
+		# Files under immutable/ have a content hash in their name, so they
+		# can be cached for good. Everything else is checked each time.
+		@immutable path /_app/immutable/*
+		@mutable not path /_app/immutable/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		header @mutable Cache-Control "no-cache"
+		encode zstd gzip
+		file_server
+	}
+
+	# Everything else: a real file if there is one (favicon), otherwise the
+	# app's index.html, so links opened cold (/join/<token>, /read/<token>)
+	# load the app, which then shows the right page.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		encode zstd gzip
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -17,6 +17,15 @@ How StoryTeller fits together. This document describes the **current** state of 
 - The **backend** is a JSON API built with Go Fiber. CORS allows the dev client origin with credentials. It also streams live updates (Server-Sent Events, `GET /api/events`) to open tabs, which then refetch through the JSON API.
 - The **database** is PostgreSQL, accessed with a `pgxpool` connection pool held in the global `db.DB`.
 
+### In production
+
+In production all of this sits behind one origin (the site's domain), on a single server. Docker Compose runs three containers:
+- **`web`**: Caddy serving the static client build, and passing `/api/*` to the API;
+- **`api`**: the Go binary;
+- **`db`**: PostgreSQL.
+
+The host's own Caddy terminates HTTPS in front of them. Because the client and API share the origin, the client calls relative `/api/...` paths and CORS isn't involved. The full picture, with the deploy and backup steps, is in `docs/deploy.md`.
+
 ## Backend
 
 | Package              | Responsibility                                                       |
@@ -125,7 +134,7 @@ Rules the database enforces with named `CHECK` constraints: the limit type, stat
 
 ### Local database
 
-`docker-compose.yml` at the repo root runs PostgreSQL for development (port `127.0.0.1:5432`, user/password/db `storyteller`). `docker/postgres/init.sql` also creates `storyteller_test`, which the tests use.
+`docker-compose.yml` at the repo root runs PostgreSQL for development only (production uses `deploy/compose.yaml`, see `docs/deploy.md`) (port `127.0.0.1:5432`, user/password/db `storyteller`). `docker/postgres/init.sql` also creates `storyteller_test`, which the tests use.
 
 ## Client
 
@@ -243,7 +252,7 @@ The app has one look, dark only, described in `docs/decisions.md` ("Night"). The
 
 - `api<T>(path, { method, body, fetch })` in `src/lib/api.ts` sends JSON with `credentials: 'include'` (so the cookie travels cross-origin in development) and never throws: it returns `{ ok: true, data }` or `{ ok: false, code, status }`. An unreachable backend gives the code `network_error`.
 - `errorMessage(code)` in `src/lib/errors.ts` is the one place that turns error codes into text, in the current language (each code maps to an `error_*` message). Forms keep the error *code* in state and look up the text when rendering it.
-- `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing.
+- `apiUrl(path)` builds the URL. The base comes from `PUBLIC_API_URL` in `client/.env` (copy `client/.env.example`). It's read through `$env/static/public`, so it's baked in at build time, and `npm run check` fails if it's missing. The production build sets it to an empty string, so every request goes to a relative `/api/...` path on the app's own origin.
 
 `pageTitle(name)` in `src/lib/title.ts` builds the translated browser tab title (`<svelte:head>`) for a page.
 

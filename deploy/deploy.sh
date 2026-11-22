@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Deploys the current commit to the server. Run it from anywhere in the repo:
+#
+#   ./deploy/deploy.sh           # refuses uncommitted changes
+#   ./deploy/deploy.sh --force   # deploys the working tree as it is
+#
+# The images are built *on the server* (DOCKER_HOST=ssh://...): only the
+# source (about 1-2 MB) is uploaded, and the server downloads the base images
+# and npm packages over its own connection. See docs/deploy.md.
+set -euo pipefail
+
+HOST="${DEPLOY_HOST:?set DEPLOY_HOST to the server's SSH target}"
+DIR="story-teller"                  # on the server, relative to the home dir
+
+cd "$(git rev-parse --show-toplevel)"
+
+if [[ "${1:-}" != "--force" ]] && [[ -n "$(git status --porcelain)" ]]; then
+	echo "Uncommitted changes. Commit them first, or run with --force." >&2
+	exit 1
+fi
+REV="$(git rev-parse --short HEAD)"
+[[ -n "$(git status --porcelain)" ]] && REV="$REV-dirty"
+
+echo "==> Copying the compose file to $HOST:~/$DIR"
+ssh "$HOST" "mkdir -p ~/$DIR/backups"
+scp -q deploy/compose.yaml "$HOST:$DIR/"
+if ! ssh "$HOST" "test -f ~/$DIR/.env"; then
+	echo "~/$DIR/.env is missing on the server. See docs/deploy.md (first-time setup)." >&2
+	exit 1
+fi
+
+# One build at a time, so a small server's RAM is enough.
+export DOCKER_HOST="ssh://$HOST"
+for image in api:backend web:client; do
+	name="storyteller-${image%%:*}"
+	dir="${image#*:}"
+	echo "==> Building $name ($REV) on the server"
+	docker build --label "org.opencontainers.image.revision=$REV" -t "$name:latest" "$dir"
+done
+unset DOCKER_HOST
+
+echo "==> Starting the new version"
+# Old images and week-old build cache are removed so the disk doesn't fill.
+ssh "$HOST" "cd ~/$DIR && docker compose up -d && docker image prune -f >/dev/null \
+	&& docker builder prune -f --filter until=168h >/dev/null && docker compose ps"
+echo "==> Deployed $REV"

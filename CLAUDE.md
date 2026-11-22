@@ -17,13 +17,16 @@ backend/                 Go module `storyteller` (Fiber v2, pgx v5)
   internal/db/           pgx pool + queries
   internal/handlers/     HTTP handlers
   routes/routes.go       NewApp (error handler, middleware) + route registration (`/api/...`)
+  Dockerfile             production API image (static binary on distroless)
 client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   src/routes/            pages (file-based routing)
   src/components/        shared components (`ui/`: the design system's building blocks)
   src/lib/               `$lib` alias (`src/lib/paraglide/` is generated, never edit it)
   messages/              UI translations: en.json, tr.json
   project.inlang/        Paraglide (i18n) settings
-docs/                    architecture.md, api.md, decisions.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
+  Dockerfile, Caddyfile  production web image (static build served by Caddy, /api proxied)
+deploy/                  production: compose.yaml, .env.example, deploy.sh (see docs/deploy.md)
+docs/                    architecture.md, api.md, decisions.md, deploy.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
 ```
 
 ## Commands
@@ -44,6 +47,10 @@ Client (run from `client/`):
 - Type check: `npm run check` (compiles the translations first)
 - Lint / format: `npm run lint` / `npm run format` (lint also checks the translation keys and the colour contrast)
 - Tests: `npm test` (Vitest + Testing Library, `*.test.ts` next to the code)
+
+Production (a single server; runbook in `docs/deploy.md`):
+- Deploy the current commit: `./deploy/deploy.sh` (builds on the server over SSH, then `docker compose up -d` in `~/story-teller`)
+- Never run `docker compose down -v` in `~/story-teller` on the server: it deletes every story
 
 Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installed on the host. Use `docker compose exec db psql ...` instead.
 

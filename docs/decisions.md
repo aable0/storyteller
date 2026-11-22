@@ -298,3 +298,26 @@ The layout was chosen in Phase 10 (the "Night" entry). These are the choices mad
 - **Edit requests show a word diff** (`lib/wordDiff.ts`, a longest-common-subsequence over words and punctuation), so a small change like an added ", please" is easy to spot. Removed words are struck through and added words are underlined in sage, with "removed:"/"added:" for screen readers.
 - **When a story ends while you're looking at it**, the sheet closes and focus goes to the title, because the tools that were in the sheet are gone.
 
+**2026-11-22: Host on a single small server with Docker Compose.**
+The server already runs the user's other services behind Caddy, with off-site backups. One small machine is plenty for a friend group, and the live-update hub keeps its state in memory, so the app must run as a single instance anyway. Alternatives considered: Fly.io and Railway, which would mean another account and more moving parts for no gain at this size.
+
+**2026-11-22: Images are built on the server, driven from the dev PC (`DOCKER_HOST=ssh://…`).**
+The dev PC's upload is very slow. Building on the server uploads only the source (about 1–2 MB), and the server downloads the base images and npm packages itself. Alternatives considered:
+- **Building locally and shipping the images** (`docker save | ssh docker load`): about 40–50 MB per deploy, a few minutes each time.
+- **A git clone on the server:** this would need a GitHub key on the server.
+- **A registry fed by CI:** more setup than a solo project needs.
+
+The cost is that the Node and Go builds use the server's RAM, so `deploy.sh` runs them one at a time.
+
+**2026-11-22: A Caddy container serves the client and proxies `/api`, instead of the Go server serving the files.**
+The Go API stays a pure JSON API with no code changes. The host's Caddy needs just one `reverse_proxy` line. The SPA fallback and cache headers are a few lines of Caddyfile, and the user already knows Caddy. The cost is a second proxy hop. Caddy passes Server-Sent Events through without buffering, and nothing compresses `/api`, so live updates aren't affected.
+
+**2026-11-22: `adapter-static` with `fallback: 'index.html'`.**
+Every page already renders in the browser (`ssr = false`), so a Node server would add nothing. Paths without a file of their own (`/join/<token>`, `/read/<token>`, `/stories/12`) get `index.html`, and the client router shows the right page. The exception is `/_app/*`, where a missing file is a real 404: a tab still open on an old build after a deploy then fails to load a chunk cleanly, instead of getting HTML for a script.
+- **Version:** `adapter-static` 4 needs SvelteKit 3, so the project uses version 3, the SvelteKit 2 line.
+- **Dependencies:** `npm audit fix` (non-breaking only) moved Svelte from 5.19 to 5.59 and Kit from 2.16 to 2.70. The remaining advisories are in dev tools (Vite, esbuild, Vitest) or in Kit's server and form features, which a static build doesn't use; fixing them needs major upgrades.
+- **Lint:** the old `eslint-plugin-svelte` 2 compiles every component as a custom element, so Svelte 5.5x warns about `...rest` props. `eslint.config.js` drops only that warning.
+
+**2026-11-22: The API image is a static Go binary on `distroless/static:nonroot`.**
+It has no shell and no package manager, and runs as a non-root user with a read-only filesystem. The migrations and PDF fonts are already embedded with `go:embed`, so the binary is the whole app (the image is about 27 MB).
+

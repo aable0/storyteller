@@ -33,7 +33,16 @@ export default ts.config(
 
 		languageOptions: {
 			parserOptions: {
-				parser: ts.parser
+				parser: ts.parser,
+				svelteConfig: {
+					// eslint-plugin-svelte 2 always compiles components as custom
+					// elements, so Svelte (5.5x+) warns that `...rest` props can't
+					// be exposed on one. The app has no custom elements, so drop
+					// that warning; svelte-check still reports every real one.
+					onwarn: (warning, handler) => {
+						if (warning.code !== 'custom_element_props_identifier') handler(warning);
+					}
+				}
 			}
 		}
 	}
