@@ -77,6 +77,10 @@ const (
 	codeNotYourContribution  = "not_your_contribution"
 	codeEditUnchanged        = "edit_unchanged"
 	codeEditRequestNotFound  = "edit_request_not_found"
+
+	// Push notifications (Phase 13)
+	codePushUnavailable     = "push_unavailable"
+	codeInvalidSubscription = "invalid_subscription"
 )
 
 // errorResponse sends the standard error shape:

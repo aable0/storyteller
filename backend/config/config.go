@@ -4,6 +4,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -31,6 +32,18 @@ type Config struct {
 	// RegistrationCode (REGISTRATION_CODE) is the code a new user must
 	// give to sign up, shared among the friends. Empty means anyone can.
 	RegistrationCode string
+	// VAPID identifies this server to the browsers' push services (Web
+	// Push). All three empty means push notifications are off; generate
+	// the key pair with `go run ./cmd/vapid`.
+	VAPIDPublicKey  string // VAPID_PUBLIC_KEY, base64url
+	VAPIDPrivateKey string // VAPID_PRIVATE_KEY, base64url, a secret
+	VAPIDSubject    string // VAPID_SUBJECT: how push services reach the owner, https:… or mailto:…
+}
+
+// PushEnabled reports whether the VAPID keys are set, i.e. whether the
+// server sends push notifications.
+func (c Config) PushEnabled() bool {
+	return c.VAPIDPrivateKey != ""
 }
 
 // Load reads backend/.env (if it exists) into the environment and then
@@ -89,10 +102,66 @@ func FromEnv() (Config, error) {
 	// people type, so a stray space in .env can't lock everyone out.
 	cfg.RegistrationCode = strings.TrimSpace(os.Getenv("REGISTRATION_CODE"))
 
+	cfg.VAPIDPublicKey = strings.TrimSpace(os.Getenv("VAPID_PUBLIC_KEY"))
+	cfg.VAPIDPrivateKey = strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY"))
+	cfg.VAPIDSubject = strings.TrimSpace(os.Getenv("VAPID_SUBJECT"))
+	problems = append(problems, checkVAPID(cfg)...)
+
 	if len(problems) > 0 {
 		return Config{}, errors.Join(problems...)
 	}
 	return cfg, nil
+}
+
+// The sizes of a P-256 key pair: the public key is an uncompressed point
+// (0x04, then X and Y), the private key a 32-byte number.
+const (
+	vapidPublicKeyLength  = 65
+	vapidPrivateKeyLength = 32
+)
+
+// checkVAPID checks the push settings: either none of them (push off)
+// or all three, with keys that decode to a P-256 key pair.
+func checkVAPID(cfg Config) []error {
+	set := 0
+	for _, v := range []string{cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey, cfg.VAPIDSubject} {
+		if v != "" {
+			set++
+		}
+	}
+	if set == 0 {
+		return nil
+	}
+	if set < 3 {
+		return []error{errors.New(
+			"VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT go together: set all three, or none to turn push off")}
+	}
+	var problems []error
+	if n := base64URLLength(cfg.VAPIDPublicKey); n != vapidPublicKeyLength {
+		problems = append(problems, errors.New(
+			"VAPID_PUBLIC_KEY must be a base64url P-256 public key (generate the pair with: go run ./cmd/vapid)"))
+	}
+	if n := base64URLLength(cfg.VAPIDPrivateKey); n != vapidPrivateKeyLength {
+		problems = append(problems, errors.New(
+			"VAPID_PRIVATE_KEY must be a base64url P-256 private key (generate the pair with: go run ./cmd/vapid)"))
+	}
+	// Push services (Apple's especially) reject a message whose subject
+	// isn't a contact URL.
+	if !strings.HasPrefix(cfg.VAPIDSubject, "https://") && !strings.HasPrefix(cfg.VAPIDSubject, "mailto:") {
+		problems = append(problems, fmt.Errorf(
+			"VAPID_SUBJECT must start with https:// or mailto:, got %q", cfg.VAPIDSubject))
+	}
+	return problems
+}
+
+// base64URLLength is the number of bytes s decodes to as base64url
+// (with or without padding), or -1 if it isn't base64url.
+func base64URLLength(s string) int {
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(s, "="))
+	if err != nil {
+		return -1
+	}
+	return len(b)
 }
 
 // parseOrigins splits a comma-separated list like

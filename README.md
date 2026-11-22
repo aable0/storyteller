@@ -272,6 +272,8 @@ These decisions weren't discussed explicitly and were filled in with simple defa
    ```
    The API listens on http://localhost:3000. Database migrations are applied automatically on startup. If a setting is missing or invalid, the backend lists the problem and exits.
 
+   Push notifications are off unless you set the three `VAPID_*` variables. To try them locally, run `go run ./cmd/vapid`, paste its two lines into `.env`, and set `VAPID_SUBJECT` (e.g. `mailto:you@example.com`). Chrome allows push on `localhost`.
+
 3. **Configure and run the client** (in another terminal):
    ```sh
    cd client

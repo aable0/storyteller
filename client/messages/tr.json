@@ -239,6 +239,8 @@
 	"error_not_your_contribution": "Yalnızca kendi yazdığın parçaları düzenleyebilirsin.",
 	"error_edit_unchanged": "Yeni metin eskisiyle aynı.",
 	"error_edit_request_not_found": "Bu düzenleme isteği zaten yanıtlandı, değiştirildi ya da düştü. Sayfa son hâli gösteriyor.",
+	"error_push_unavailable": "Bu sunucuda bildirimler henüz kurulmadı.",
+	"error_invalid_subscription": "Bu tarayıcının bildirim ayarları kaydedilemedi. Bildirimleri kapatıp yeniden açmayı dene.",
 	"error_passwords_dont_match": "Şifreler eşleşmiyor.",
 	"ui_loading": "Yükleniyor…",
 	"shell_skip_to_content": "İçeriğe geç",

@@ -43,6 +43,8 @@ const messages: Record<string, () => string> = {
 	not_your_contribution: m.error_not_your_contribution,
 	edit_unchanged: m.error_edit_unchanged,
 	edit_request_not_found: m.error_edit_request_not_found,
+	push_unavailable: m.error_push_unavailable,
+	invalid_subscription: m.error_invalid_subscription,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match,

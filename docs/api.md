@@ -65,6 +65,8 @@ Error:
 | `not_your_contribution` | 403  | You tried to edit someone else's part. Everyone, the host included, can only edit their own |
 | `edit_unchanged`      | 400    | The edit's text (after trimming) is the same as the current text |
 | `edit_request_not_found` | 404 | No **pending** edit request with that ID in this story: it was answered, replaced by a newer request, or dropped (blind mode, or the requester was removed). Reload the story |
+| `push_unavailable`    | 503    | The server has no VAPID keys, so push notifications can't be turned on |
+| `invalid_subscription` | 400   | The push subscription isn't usable: the endpoint isn't an `https://` URL (at most 2048 characters), the keys aren't a P-256 public key and a 16-byte secret in base64url, or `locale` isn't `en`/`tr` |
 
 ## Endpoints
 
@@ -469,3 +471,47 @@ data: {"storyId":11,"kind":"turn_written"}
 | `edit_withdrawn` | a withdrawn request | the host and the requester |
 
 Failed actions send nothing. A request dropped by blind mode or by the end of the story has no event of its own: the requester learns it from the `turn_written` or `story_finished` event's refetch.
+
+## Push notifications
+
+Web Push to the browsers where a user turned notifications on (Settings → "Notifications on this device"). Each browser is one **subscription**. The server stores it and sends encrypted messages to its push service (Google, Mozilla, Apple…). The browser's service worker shows them.
+
+### `GET /api/push/key` 🔒
+
+The server's VAPID public key, which the browser needs to subscribe (`pushManager.subscribe({ applicationServerKey })`).
+
+```json
+{ "success": true, "publicKey": "BKL6MJg7qTTvs6WYai3n…" }
+```
+
+| Status | Code | When |
+| ------ | ---- | ---- |
+| 503    | `push_unavailable` | The server has no VAPID keys (push is off, the development default) |
+
+### `POST /api/push/subscribe` 🔒
+
+Turns notifications on for this browser, for the logged-in user. The body is the browser's `PushSubscription.toJSON()` plus the app's language there, which the notifications are worded in:
+
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/…",
+  "keys": { "p256dh": "BNc…", "auth": "tBH…" },
+  "locale": "tr"
+}
+```
+
+Answers `{ "success": true }`. Sending the same endpoint again updates its keys and language. **If another user had it** (someone else used to be logged in on this browser), it moves to this user: a browser gets one account's notifications. The client re-sends it on every load, so a language change or a renewed subscription reaches the server.
+
+| Status | Code | When |
+| ------ | ---- | ---- |
+| 400    | `invalid_body` | Not JSON |
+| 400    | `invalid_subscription` | See the error table: endpoint, keys or locale |
+| 503    | `push_unavailable` | Push is off on this server |
+
+### `POST /api/push/unsubscribe` 🔒
+
+Turns notifications off for this browser: `{ "endpoint": "https://…" }`. Answers `{ "success": true }`. Only the user's own subscription is removed; an endpoint they don't have is not an error, so it can be repeated (the client also sends it when logging out).
+
+| Status | Code | When |
+| ------ | ---- | ---- |
+| 400    | `invalid_body` | Not JSON, or no `endpoint` |

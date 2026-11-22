@@ -239,6 +239,8 @@
 	"error_not_your_contribution": "You can only edit your own parts of the story.",
 	"error_edit_unchanged": "The new text is the same as the old one.",
 	"error_edit_request_not_found": "This edit request was already answered, replaced or dropped. The page shows the latest version.",
+	"error_push_unavailable": "Notifications aren't set up on this server yet.",
+	"error_invalid_subscription": "This browser's notification settings couldn't be saved. Try turning notifications off and on again.",
 	"error_passwords_dont_match": "The passwords don't match.",
 	"ui_loading": "Loading…",
 	"shell_skip_to_content": "Skip to content",

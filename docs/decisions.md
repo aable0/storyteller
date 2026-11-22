@@ -362,3 +362,13 @@ A PWA's service worker usually caches the app for offline use. StoryTeller is us
 - **What it does:** no `fetch` handler, so every request goes to the network as before. It only takes over at once and handles notification clicks (and, from Phase 13's settings work, `push`).
 - **Clicking a notification** never reloads an open window: the worker asks the page to navigate inside the app (`postMessage` → `goto`), because half-typed turns and edits live only in the page's memory. A window already on the right page is just focused.
 - **Alternative considered:** offline caching of the app shell. It would only make the app open faster when the server is unreachable, where it still couldn't do anything.
+
+**2026-11-22: Push notifications are per browser, and the browser tells the server its language.**
+Chosen with the user: the Settings switch means "notifications on **this device**". A Web Push subscription belongs to one browser anyway, so a phone can be on and a laptop off.
+- **One row per browser** (`push_subscriptions`, unique `endpoint`):
+  - turning the switch off, or logging out there, deletes it;
+  - if another user logs in on the same browser and turns it on, the row moves to them, so a browser never notifies two accounts.
+- **The language is stored with the subscription.** The app keeps its language in `localStorage`, which a service worker can't read, and the server never knew it. The page sends `locale` with the subscription and re-sends it on every load, so switching the language (which reloads the page) updates it.
+- **The server words nothing.** It sends the service worker only the kind, the story's ID and title, a name and the locale, and the worker builds the text from the normal Paraglide messages. So every user-facing string stays in `messages/*.json`, and none of it has to be duplicated in Go.
+- **Any `https://` endpoint is accepted.** There's no allowlist of push services: the server only POSTs an encrypted body to the endpoint, and only logged-in friends (behind the sign-up code) can register one. Reconsider it if the app goes public.
+- **The endpoints are POSTs** (`/api/push/subscribe`, `/unsubscribe`), like every other action in the API, so CORS and the client's `api()` needed no change.

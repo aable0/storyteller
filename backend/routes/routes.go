@@ -60,6 +60,13 @@ func Setup(app *fiber.App, cfg config.Config, hub *live.Hub) {
 	// which story changed, so the page can refetch it.
 	api.Get("/events", h.RequireAuth, h.Events)
 
+	// Push notifications: the key a browser subscribes with, and turning
+	// them on or off for that browser.
+	push := api.Group("/push", h.RequireAuth)
+	push.Get("/key", h.PushKey)
+	push.Post("/subscribe", h.SubscribePush)
+	push.Post("/unsubscribe", h.UnsubscribePush)
+
 	// Every story route needs a login: the group runs RequireAuth before
 	// each of them.
 	stories := api.Group("/stories", h.RequireAuth)

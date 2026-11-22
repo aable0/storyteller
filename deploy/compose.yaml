@@ -43,6 +43,12 @@ services:
       CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
       # The friends' shared sign-up code; empty would let anyone sign up.
       REGISTRATION_CODE: ${REGISTRATION_CODE:?set REGISTRATION_CODE in .env}
+      # Web Push (notifications). Generate the pair once with
+      # `go run ./cmd/vapid` and never change it: a new pair breaks every
+      # phone's subscription.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?set VAPID_PUBLIC_KEY in .env}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?set VAPID_PRIVATE_KEY in .env}
+      VAPID_SUBJECT: https://${DOMAIN}
     read_only: true
     cap_drop:
       - ALL

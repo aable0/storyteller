@@ -27,6 +27,13 @@ func setEnv(t *testing.T, overrides map[string]string) {
 	for k, v := range validEnv {
 		t.Setenv(k, v)
 	}
+	// The optional settings start unset, whatever the shell running the
+	// tests has.
+	for _, k := range []string{"REGISTRATION_CODE", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"} {
+		if _, ok := overrides[k]; !ok {
+			overrides = withUnset(overrides, k)
+		}
+	}
 	for k, v := range overrides {
 		t.Setenv(k, "") // registers the restore
 		if v == unset {
@@ -37,6 +44,15 @@ func setEnv(t *testing.T, overrides map[string]string) {
 		}
 		t.Setenv(k, v)
 	}
+}
+
+// withUnset returns a copy of overrides that also unsets key.
+func withUnset(overrides map[string]string, key string) map[string]string {
+	out := map[string]string{key: unset}
+	for k, v := range overrides {
+		out[k] = v
+	}
+	return out
 }
 
 func TestFromEnvValid(t *testing.T) {
@@ -148,6 +164,11 @@ func TestFromEnvInvalid(t *testing.T) {
 		{"CORS_ORIGINS wildcard", map[string]string{"CORS_ORIGINS": "*"}, `can't be "*"`},
 		{"CORS_ORIGINS no scheme", map[string]string{"CORS_ORIGINS": "localhost:5173"}, "must look like"},
 		{"CORS_ORIGINS with path", map[string]string{"CORS_ORIGINS": "http://localhost:5173/app"}, "must look like"},
+		{"VAPID only the private key", map[string]string{"VAPID_PRIVATE_KEY": testVAPIDPrivate}, "go together"},
+		{"VAPID public key not base64url", vapid(map[string]string{"VAPID_PUBLIC_KEY": "not a key!"}), "VAPID_PUBLIC_KEY must be"},
+		{"VAPID public key wrong size", vapid(map[string]string{"VAPID_PUBLIC_KEY": testVAPIDPrivate}), "VAPID_PUBLIC_KEY must be"},
+		{"VAPID private key wrong size", vapid(map[string]string{"VAPID_PRIVATE_KEY": testVAPIDPublic}), "VAPID_PRIVATE_KEY must be"},
+		{"VAPID subject not a URL", vapid(map[string]string{"VAPID_SUBJECT": "me@example.com"}), "VAPID_SUBJECT must start"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -158,6 +179,52 @@ func TestFromEnvInvalid(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.wantInErr) {
 				t.Errorf("error %q doesn't mention %q", err, tt.wantInErr)
+			}
+		})
+	}
+}
+
+// A real VAPID key pair (from go run ./cmd/vapid), only for these tests.
+const (
+	testVAPIDPublic  = "BDUNP7BR_eGkWnDGQn3ZoVXDCiPViN-l17mYzHvbBxf8mGqBR9DAuV3g59i0xJconbSlrnhzx1NEUMFqra9Cq1I"
+	testVAPIDPrivate = "c-oPxvi84gJaO0QALfiz7JQAbTAIt5uFeLgr9R61SH0"
+)
+
+// vapid returns a full, valid set of VAPID variables with the
+// overrides applied.
+func vapid(overrides map[string]string) map[string]string {
+	env := map[string]string{
+		"VAPID_PUBLIC_KEY":  testVAPIDPublic,
+		"VAPID_PRIVATE_KEY": testVAPIDPrivate,
+		"VAPID_SUBJECT":     "https://teller.example",
+	}
+	for k, v := range overrides {
+		env[k] = v
+	}
+	return env
+}
+
+func TestFromEnvVAPID(t *testing.T) {
+	t.Run("unset means push is off", func(t *testing.T) {
+		setEnv(t, nil)
+		cfg, err := FromEnv()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.PushEnabled() {
+			t.Error("PushEnabled() = true without keys")
+		}
+	})
+	for _, subject := range []string{"https://teller.example", "mailto:owner@example.com"} {
+		t.Run("all three set, subject "+subject, func(t *testing.T) {
+			setEnv(t, vapid(map[string]string{"VAPID_SUBJECT": " " + subject + " "}))
+			cfg, err := FromEnv()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !cfg.PushEnabled() || cfg.VAPIDPublicKey != testVAPIDPublic ||
+				cfg.VAPIDPrivateKey != testVAPIDPrivate || cfg.VAPIDSubject != subject {
+				t.Errorf("got %+v", cfg)
 			}
 		})
 	}
