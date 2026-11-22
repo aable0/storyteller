@@ -187,18 +187,18 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [x] **Login and signup** rebuilt on it, as the first real pages.
 - [x] **Rules written down:** which component to use when, so later UI stays consistent (`docs/ui-guide.md`).
 
-### Phase 11: UI/UX: the pages 📱
-- [ ] **Rebuild every page** on the Phase 10 system, fixing the UX problems from the audit:
+### Phase 11: UI/UX: the pages 📱 ✅
+- [x] **Rebuild every page** on the Phase 10 system, fixing the UX problems from the audit:
   - the dashboard;
   - the new-story form;
   - the story page, the most important screen (mostly used on phones): reading, writing your turn, the host's controls, edits and members;
   - the library, the reader and the public share page.
-- [ ] **Nothing that works today breaks:**
+- [x] **Nothing that works today breaks:**
   - half-typed turns and edits survive refreshes and live updates;
   - blind mode, author colours and their legend;
   - the book PDF still matches the reader. If the reader's look changes, the PDF follows.
-- [ ] **Every page is checked** at about 390 px and on desktop, in both languages, with the keyboard (visible focus, labels).
-- [ ] **Tests.**
+- [x] **Every page is checked** at about 390 px and on desktop, in both languages, with the keyboard (visible focus, labels).
+- [x] **Tests.**
 
 ### Phase 12: Deploy 🌐
 - [ ] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …).
