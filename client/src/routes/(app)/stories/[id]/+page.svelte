@@ -59,6 +59,29 @@
 	let ending = $state(false);
 
 	let textSection = $state<HTMLElement>();
+	let title = $state<HTMLElement>();
+
+	// The story ended while the page was open (the host's "End story",
+	// or a live update): the tools in Story info are gone, so the sheet
+	// closes, "Edit my parts" ends, and focus (if it was in what
+	// disappeared) goes to the title.
+	let lastStatus: string | undefined;
+	$effect(() => {
+		const status = story?.status;
+		untrack(() => {
+			const ended = lastStatus === 'active' && status === 'finished';
+			lastStatus = status;
+			if (!ended) return;
+			infoOpen = false;
+			editMode = false;
+			void tick().then(() => {
+				const active = document.activeElement;
+				if (active === null || active === document.body || active.closest('#story-info')) {
+					title?.focus();
+				}
+			});
+		});
+	});
 
 	// Reruns the page's load function to fetch the latest version of the
 	// story (after this page's own actions).
@@ -112,6 +135,7 @@
 		untrack(() => {
 			if (id === undefined || id === shownStoryId) return;
 			shownStoryId = id;
+			lastStatus = undefined;
 			editMode = false;
 			infoOpen = false;
 			sending = skipping = removing = editSending = deciding = ending = false;
@@ -195,7 +219,13 @@
 						</button>
 					{/if}
 
-					<h1 class="break-words font-serif text-title font-semibold text-ink">{story.title}</h1>
+					<h1
+						bind:this={title}
+						tabindex="-1"
+						class="break-words font-serif text-title font-semibold text-ink focus:outline-none"
+					>
+						{story.title}
+					</h1>
 				</header>
 
 				<div class="mt-4 space-y-3">

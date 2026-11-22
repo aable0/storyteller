@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
@@ -29,6 +30,16 @@
 	// The host's choice. It starts at the milder option every time.
 	let block = $state(false);
 	let errorCode = $state('');
+	let heading = $state<HTMLElement>();
+
+	// The removed member's row (with the button that had focus) is gone,
+	// so focus goes to the list's heading instead of the page's top.
+	async function focusList() {
+		await tick();
+		if (document.activeElement === document.body || document.activeElement === null) {
+			heading?.focus();
+		}
+	}
 
 	// One member's question is open at a time: opening another closes it.
 	function setRemoving(id: number, open: boolean) {
@@ -58,11 +69,17 @@
 			return;
 		}
 		await onchange();
+		await focusList();
 	}
 </script>
 
 <section aria-labelledby="members-title">
-	<h3 id="members-title" class="text-control font-semibold text-ink">
+	<h3
+		bind:this={heading}
+		id="members-title"
+		tabindex="-1"
+		class="text-control font-semibold text-ink focus:outline-none"
+	>
 		{m.story_members_title()}
 	</h3>
 	<ol class="mt-1 divide-y divide-line">

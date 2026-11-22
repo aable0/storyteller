@@ -4,6 +4,7 @@
 	// Anyone else sees how theirs were answered, and can withdraw one
 	// that's still waiting. The server only sends each user the requests
 	// they may see.
+	import { tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
@@ -51,6 +52,14 @@
 			return;
 		}
 		await onchange();
+		// The answered request's row (with the focused button) is gone:
+		// focus goes to what's left of the list, or else the turn order.
+		await tick();
+		if (document.activeElement === document.body || document.activeElement === null) {
+			(
+				document.getElementById('edit-requests-title') ?? document.getElementById('members-title')
+			)?.focus();
+		}
 	}
 </script>
 
@@ -59,7 +68,11 @@
 	     on a wide screen, where this is always in view. -->
 	<section id="edit-requests" tabindex="-1" aria-labelledby="edit-requests-title">
 		{#if isHost}
-			<h3 id="edit-requests-title" class="text-control font-semibold text-ink">
+			<h3
+				id="edit-requests-title"
+				tabindex="-1"
+				class="text-control font-semibold text-ink focus:outline-none"
+			>
 				{m.story_requests_title({ count: story.editRequests.length })}
 			</h3>
 			<ul class="mt-1 divide-y divide-line">
@@ -96,7 +109,11 @@
 				{/each}
 			</ul>
 		{:else}
-			<h3 id="edit-requests-title" class="text-control font-semibold text-ink">
+			<h3
+				id="edit-requests-title"
+				tabindex="-1"
+				class="text-control font-semibold text-ink focus:outline-none"
+			>
 				{m.story_requests_mine_title()}
 			</h3>
 			<ul class="mt-1 divide-y divide-line">
