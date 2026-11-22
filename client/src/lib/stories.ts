@@ -219,3 +219,14 @@ export function limitLabel(story: Pick<Story, 'limitType' | 'limitChars'>): stri
 export function charCount(text: string): number {
 	return [...text].length;
 }
+
+/**
+ * Whether a finished story's text gets a drop cap: only when it starts
+ * with a letter or digit, after any opening punctuation ("“Hello" →
+ * “H). Text that starts with only punctuation or an emoji gets none.
+ * The book PDF uses the same rule (splitDropCap in
+ * backend/internal/pdf/layout.go).
+ */
+export function hasDropCap(text: string): boolean {
+	return /^\p{P}*[\p{L}\p{N}]/u.test(text);
+}

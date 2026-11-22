@@ -114,29 +114,29 @@ Writing box / invite
 
 ## Library `/library`
 
-- [ ] `ux` both: cards show only the title (serif) and a finished date (mono, gray). There are no authors, length or opening line to tell stories apart.
-- [ ] `visual` both: the date format differs between pages: "Nov 21, 2026" on the cards and "November 21, 2026" in the reader. In TR both are localized ("21 Kas 2026" / "21 Kasım 2026").
+- [x] `ux` both: cards show only the title (serif) and a finished date (mono, gray). There are no authors, length or opening line to tell stories apart. *(Phase 11: the byline, the opening line and the part count too.)*
+- [x] `visual` both: the date format differs between pages: "Nov 21, 2026" on the cards and "November 21, 2026" in the reader. In TR both are localized ("21 Kas 2026" / "21 Kasım 2026"). *(Phase 11: both use the long format.)*
 - [ ] `visual` desktop 868: two columns of cards. 390: one column. No overflow.
 
 ## Reader `/library/5`
 
-- [ ] `visual` desktop 868: ticking "Show who wrote what" makes the page tall enough to scroll, the scrollbar appears, and the whole card jumps left by about 8 px (half the scrollbar width; measured from a scaled screenshot). `scrollbar-gutter: stable` would prevent this. At 390 there is no jump.
-- [ ] `ux` 390: "Show who wrote what", "Download PDF" and "Share it" are all below the card (checkbox row at y=854, Share at y=962), out of sight while reading the top.
-- [ ] `a11y` both: "← Back to the library" is a 19 px tall text link. The ⁂ ornament is 2.43:1 (decorative, minor).
-- [ ] `ux` both: the share link is shown as a raw URL in an input with a "Copy link" button, the same as invites, with the same silent failure when copying fails.
+- [x] `visual` desktop 868: ticking "Show who wrote what" makes the page tall enough to scroll, the scrollbar appears, and the whole card jumps left by about 8 px (half the scrollbar width; measured from a scaled screenshot). `scrollbar-gutter: stable` would prevent this. At 390 there is no jump. *(Phase 11: scrollbar-gutter: stable on html.)*
+- [x] `ux` 390: "Show who wrote what", "Download PDF" and "Share it" are all below the card (checkbox row at y=854, Share at y=962), out of sight while reading the top. *(Phase 11: all in a row above the card.)*
+- [x] `a11y` both: "← Back to the library" is a 19 px tall text link. The ⁂ ornament is 2.43:1 (decorative, minor). *(Phase 11: 44 px; the ⁂ stays decorative.)*
+- [x] `ux` both: the share link is shown as a raw URL in an input with a "Copy link" button, the same as invites, with the same silent failure when copying fails. *(Phase 11: behind a Share it button; CopyLink reports a failed copy.)*
 
 ## Public share `/read/4MwVcInqusBmjeL9V_qHSQ`
 
-- [ ] `ux` both: the header is only "StoryTeller" plus the language select, even when logged in. There is no Dashboard/Library link.
-- [ ] `visual` both: the footer call-to-action "Write stories together with your friends on StoryTeller." is a small underlined gray link (19 px tall).
+- [x] `ux` both: the header is only "StoryTeller" plus the language select, even when logged in. There is no Dashboard/Library link. *(Phase 11: a Dashboard link when logged in.)*
+- [x] `visual` both: the footer call-to-action "Write stories together with your friends on StoryTeller." is a small underlined gray link (19 px tall). *(Phase 11: a 44 px link in ink with a sage underline.)*
 - 390: fits on one screen (844), no overflow. Same book card as the reader.
 
 ## Error pages
 
-- [ ] `visual` both: the two not-found pages look different. `/stories/99999` keeps the full app header and shows a left-aligned red sentence ("This story doesn't exist, or you're not a member of it.") with an underlined text link. `/nope` drops the nav (logo + language only, even when logged in) and shows a centered red sentence with a gray button "Go to the start page".
-- [ ] `ux` both: `/nope` says "That page or action doesn't exist." The word "action" is odd for a mistyped URL. Both pages show "not found" in red error text with no heading. *(Phase 10: `/nope` has a heading and its own text. The in-page errors like `/stories/99999` remain, in Phase 11.)*
-- [ ] `ux` both: `/join/not-a-real-token` (bad token) shows a red sentence and a "Back to the dashboard" text link, in the same style as the story not-found page. Seen in TR ("Bu davet bağlantısı çalışmıyor. Tamamını kopyaladığından emin ol."). The EN string in `en.json` is "This invite link doesn't work. Check that you copied all of it."
-- [ ] `visual` 390: `/stories/99999` keeps the 146 px three-row header with the red sentence wrapping onto two lines. `/nope` has a slim header (logo + language), a centered red sentence over two lines and a button. No overflow on either. *(Phase 10: the header is one row everywhere. The in-page error itself remains, in Phase 11.)*
+- [x] `visual` both: the two not-found pages look different. `/stories/99999` keeps the full app header and shows a left-aligned red sentence ("This story doesn't exist, or you're not a member of it.") with an underlined text link. `/nope` drops the nav (logo + language only, even when logged in) and shows a centered red sentence with a gray button "Go to the start page". *(Phase 11: in-page errors use PageError, which looks like the error page.)*
+- [x] `ux` both: `/nope` says "That page or action doesn't exist." The word "action" is odd for a mistyped URL. Both pages show "not found" in red error text with no heading. *(Phase 10: `/nope` has a heading and its own text. The in-page errors like `/stories/99999` remain, in Phase 11.)* *(Phase 11: the in-page errors have a heading too (PageError).)*
+- [x] `ux` both: `/join/not-a-real-token` (bad token) shows a red sentence and a "Back to the dashboard" text link, in the same style as the story not-found page. Seen in TR ("Bu davet bağlantısı çalışmıyor. Tamamını kopyaladığından emin ol."). The EN string in `en.json` is "This invite link doesn't work. Check that you copied all of it." *(Phase 11: PageError with "Couldn't join the story", and Loading while joining.)*
+- [x] `visual` 390: `/stories/99999` keeps the 146 px three-row header with the red sentence wrapping onto two lines. `/nope` has a slim header (logo + language), a centered red sentence over two lines and a button. No overflow on either. *(Phase 10: the header is one row everywhere. The in-page error itself remains, in Phase 11.)* *(Phase 11: PageError, in the one-row shell.)*
 - Join page with a valid token: not opened. It POSTs a join as soon as it loads (`(app)/join/[token]/+page.svelte`), so opening it would change data.
 
 ## Login `/login` and Signup `/signup`

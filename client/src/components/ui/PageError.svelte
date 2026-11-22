@@ -15,9 +15,13 @@
 		/** Where the way-on button goes, and its text. */
 		backHref: string;
 		backLabel: string;
+		/** A heading of its own (the default is "Page not found", or "Something went wrong"). */
+		title?: string;
+		/** What "Try again" does; the default reruns the page's load functions. */
+		onretry?: () => Promise<void> | void;
 	}
 
-	let { code, backHref, backLabel }: Props = $props();
+	let { code, backHref, backLabel, title, onretry }: Props = $props();
 
 	// A server that couldn't be reached is worth trying again; a story
 	// that doesn't exist isn't.
@@ -27,7 +31,7 @@
 	async function retry() {
 		retrying = true;
 		try {
-			await invalidateAll();
+			await (onretry ? onretry() : invalidateAll());
 		} finally {
 			retrying = false;
 		}
@@ -36,7 +40,7 @@
 
 <div class="py-8">
 	<h1 class="font-serif text-title font-semibold text-ink">
-		{transient ? m.error_page_title() : m.error_page_not_found_title()}
+		{title ?? (transient ? m.error_page_title() : m.error_page_not_found_title())}
 	</h1>
 	<p role="alert" class="mt-3 max-w-prose text-muted">{errorMessage(code)}</p>
 	<div class="mt-8 flex flex-wrap gap-3">

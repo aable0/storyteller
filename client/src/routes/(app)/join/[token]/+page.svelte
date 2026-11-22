@@ -5,6 +5,8 @@
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { pageTitle } from '$lib/title';
+	import Loading from '../../../../components/ui/Loading.svelte';
+	import PageError from '../../../../components/ui/PageError.svelte';
 
 	// The invite link. It lives in (app)/, so a logged-out visitor goes
 	// through login or signup first and is sent back here afterwards.
@@ -43,8 +45,15 @@
 </svelte:head>
 
 {#if errorCode}
-	<p role="alert" class="text-red-400">{errorMessage(errorCode)}</p>
-	<a href="/" class="mt-4 inline-block text-gray-300 underline">{m.story_back()}</a>
+	<PageError
+		code={errorCode}
+		title={m.join_failed_title()}
+		backHref="/"
+		backLabel={m.story_back()}
+		onretry={() => join(page.params.token ?? '')}
+	/>
 {:else}
-	<p class="text-gray-300">{m.join_title()}</p>
+	<div class="py-8">
+		<Loading label={m.join_title()} />
+	</div>
 {/if}

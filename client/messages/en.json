@@ -286,5 +286,6 @@
 	"story_requests_withdraw_label": "Withdraw your edit request for turn {number}",
 	"story_text_label": "The story so far",
 	"story_requests_open": "Show",
-	"story_edit_continue": "Continue editing"
+	"story_edit_continue": "Continue editing",
+	"join_failed_title": "Couldn't join the story"
 }

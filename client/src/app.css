@@ -7,6 +7,10 @@
 	   select menu follow. */
 	html {
 		color-scheme: dark;
+		/* Room for the scrollbar is always kept, so the page doesn't jump
+		   sideways when it grows tall enough to scroll (e.g. "who wrote
+		   what" in the reader). */
+		scrollbar-gutter: stable;
 		-webkit-text-size-adjust: 100%;
 	}
 	body {

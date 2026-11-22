@@ -286,5 +286,6 @@
 	"story_requests_withdraw_label": "{number}. tur için düzenleme isteğini geri çek",
 	"story_text_label": "Şimdiye kadarki hikâye",
 	"story_requests_open": "Göster",
-	"story_edit_continue": "Düzenlemeye devam et"
+	"story_edit_continue": "Düzenlemeye devam et",
+	"join_failed_title": "Hikâyeye katılınamadı"
 }
