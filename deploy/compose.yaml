@@ -49,6 +49,10 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?set VAPID_PUBLIC_KEY in .env}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?set VAPID_PRIVATE_KEY in .env}
       VAPID_SUBJECT: https://${DOMAIN}
+    # On `docker stop` (every deploy), the API stops taking requests, then
+    # waits up to 30 s for push notifications still on their way. Docker's
+    # default 10 s would cut that short.
+    stop_grace_period: 40s
     read_only: true
     cap_drop:
       - ALL

@@ -4,7 +4,8 @@
 	// - not supported at all: say so;
 	// - an iPhone outside the installed app: how to install it;
 	// - blocked in the browser: how to unblock;
-	// - the server has no push keys: say so, switch disabled.
+	// - the server has no push keys: say so, switch disabled (unless it's
+	//   still on here: turning it off doesn't need the keys).
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
@@ -39,7 +40,12 @@
 		if (support !== 'ready' || userId === undefined) return;
 		const id = userId;
 		void (async () => {
-			const [key, now] = await Promise.all([api('/api/push/key'), pushState(id)]);
+			const [key, now] = await Promise.all([
+				api('/api/push/key'),
+				// If the browser can't say (a broken service worker, blocked
+				// storage), show the switch as off rather than stuck.
+				pushState(id).catch((): PushState => 'off')
+			]);
 			unavailable = !key.ok && key.code === 'push_unavailable';
 			current = now;
 		})();
@@ -99,7 +105,9 @@
 				checked={current === 'on'}
 				onchange={toggle}
 				{busy}
-				disabled={current === 'loading' || current === 'denied' || unavailable}
+				disabled={current === 'loading' ||
+					current === 'denied' ||
+					(unavailable && current !== 'on')}
 			/>
 
 			{#if unavailable}

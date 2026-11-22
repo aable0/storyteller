@@ -3,6 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"storyteller/config"
 	"storyteller/internal/db"
@@ -40,5 +44,32 @@ func main() {
 	}
 	app := routes.NewApp(cfg, live.NewHub(), pusher)
 
-	log.Fatal(app.Listen(":" + cfg.Port))
+	// Stop cleanly on Ctrl+C or `docker stop` (SIGTERM, e.g. during a
+	// deploy): stop taking requests, then let the push notifications
+	// already on their way finish, so a turn written just before a
+	// deploy still reaches the next player.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	listenErr := make(chan error, 1)
+	go func() { listenErr <- app.Listen(":" + cfg.Port) }()
+
+	select {
+	case err := <-listenErr:
+		log.Printf("Server stopped: %v", err)
+		db.DB.Close()
+		os.Exit(1)
+	case <-stop:
+	}
+
+	log.Println("Shutting down")
+	// Open live-update streams never finish by themselves, so don't wait
+	// for them for long; the tabs reconnect to the new server.
+	if err := app.ShutdownWithTimeout(shutdownTimeout); err != nil {
+		log.Printf("Shutdown: %v", err)
+	}
+	pusher.Wait() // at most push's 30 s send timeout
+	log.Println("Stopped")
 }
+
+// shutdownTimeout is how long open requests get to finish on shutdown.
+const shutdownTimeout = 5 * time.Second

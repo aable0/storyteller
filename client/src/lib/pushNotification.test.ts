@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNotification, readPushData } from './pushNotification';
+import { buildNotification, isAppPath, readPushData } from './pushNotification';
 
 const turn = (kind: string, extra: object = {}) => ({
 	kind,
@@ -89,5 +89,22 @@ describe('readPushData', () => {
 			})
 		).toBeUndefined();
 		expect(readPushData(null)).toBeUndefined();
+	});
+});
+
+describe('isAppPath', () => {
+	it('accepts paths inside the app only', () => {
+		for (const ok of ['/', '/stories/7', '/library/7?x=1']) expect(isAppPath(ok)).toBe(true);
+		for (const bad of [
+			'//evil.example/x',
+			'/\\evil.example',
+			'https://evil.example',
+			'stories/7',
+			'',
+			undefined,
+			7
+		]) {
+			expect(isAppPath(bad)).toBe(false);
+		}
 	});
 });

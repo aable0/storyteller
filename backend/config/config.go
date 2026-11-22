@@ -4,6 +4,8 @@
 package config
 
 import (
+	"bytes"
+	"crypto/ecdh"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -145,6 +147,13 @@ func checkVAPID(cfg Config) []error {
 		problems = append(problems, errors.New(
 			"VAPID_PRIVATE_KEY must be a base64url P-256 private key (generate the pair with: go run ./cmd/vapid)"))
 	}
+	// The browsers subscribe with the public key and the server signs
+	// with the private one, so a mismatched pair would make every push
+	// service refuse every message, with nothing but log lines to show.
+	if len(problems) == 0 && !vapidKeysMatch(cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey) {
+		problems = append(problems, errors.New(
+			"VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't one pair: copy both lines from the same go run ./cmd/vapid"))
+	}
 	// Push services (Apple's especially) reject a message whose subject
 	// isn't a contact URL.
 	if !strings.HasPrefix(cfg.VAPIDSubject, "https://") && !strings.HasPrefix(cfg.VAPIDSubject, "mailto:") {
@@ -152,6 +161,21 @@ func checkVAPID(cfg Config) []error {
 			"VAPID_SUBJECT must start with https:// or mailto:, got %q", cfg.VAPIDSubject))
 	}
 	return problems
+}
+
+// vapidKeysMatch reports whether the public key belongs to the private
+// one (both already checked to decode to the right sizes).
+func vapidKeysMatch(public, private string) bool {
+	pub, err1 := base64.RawURLEncoding.DecodeString(strings.TrimRight(public, "="))
+	priv, err2 := base64.RawURLEncoding.DecodeString(strings.TrimRight(private, "="))
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	key, err := ecdh.P256().NewPrivateKey(priv)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(key.PublicKey().Bytes(), pub)
 }
 
 // base64URLLength is the number of bytes s decodes to as base64url

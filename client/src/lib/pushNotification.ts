@@ -92,6 +92,14 @@ export function buildNotification(data: unknown): BuiltNotification {
 	}
 }
 
+/**
+ * Whether `url` is a path inside the app, like `/stories/7`. Not
+ * `//other.site/…` or `/\other.site`, which browsers read as another site.
+ */
+export function isAppPath(url: unknown): url is string {
+	return typeof url === 'string' && /^\/(?![/\\])/.test(url);
+}
+
 /** Reads a push event's JSON, or undefined if it isn't JSON. */
 export function readPushData(data: { json(): unknown } | null): unknown {
 	try {

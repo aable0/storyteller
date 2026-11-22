@@ -10,6 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { isAppPath } from '$lib/pushNotification';
 
 	let { children } = $props();
 
@@ -27,7 +28,7 @@
 		if (!worker) return;
 		const onMessage = (event: MessageEvent) => {
 			const url: unknown = event.data?.url;
-			if (event.data?.type === 'navigate' && typeof url === 'string' && url.startsWith('/')) {
+			if (event.data?.type === 'navigate' && isAppPath(url)) {
 				void goto(url);
 			}
 		};

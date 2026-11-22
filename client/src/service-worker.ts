@@ -12,7 +12,7 @@
 // always loaded from the server, so a deploy can never leave an old
 // version stuck on a phone (see docs/decisions.md).
 
-import { buildNotification, readPushData } from '$lib/pushNotification';
+import { buildNotification, isAppPath, readPushData } from '$lib/pushNotification';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
@@ -43,7 +43,7 @@ sw.addEventListener('notificationclick', (event) => {
 /** The app path stored with a notification, or the dashboard. */
 function notificationUrl(data: unknown): string {
 	const url = (data as { url?: unknown } | null)?.url;
-	return typeof url === 'string' && url.startsWith('/') ? url : '/';
+	return isAppPath(url) ? url : '/';
 }
 
 /**

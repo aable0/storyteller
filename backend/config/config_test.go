@@ -169,6 +169,7 @@ func TestFromEnvInvalid(t *testing.T) {
 		{"VAPID public key wrong size", vapid(map[string]string{"VAPID_PUBLIC_KEY": testVAPIDPrivate}), "VAPID_PUBLIC_KEY must be"},
 		{"VAPID private key wrong size", vapid(map[string]string{"VAPID_PRIVATE_KEY": testVAPIDPublic}), "VAPID_PRIVATE_KEY must be"},
 		{"VAPID subject not a URL", vapid(map[string]string{"VAPID_SUBJECT": "me@example.com"}), "VAPID_SUBJECT must start"},
+		{"VAPID keys from two different pairs", vapid(map[string]string{"VAPID_PUBLIC_KEY": otherVAPIDPublic}), "aren't one pair"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -186,7 +187,9 @@ func TestFromEnvInvalid(t *testing.T) {
 
 // A real VAPID key pair (from go run ./cmd/vapid), only for these tests.
 const (
-	testVAPIDPublic  = "BDUNP7BR_eGkWnDGQn3ZoVXDCiPViN-l17mYzHvbBxf8mGqBR9DAuV3g59i0xJconbSlrnhzx1NEUMFqra9Cq1I"
+	testVAPIDPublic = "BDUNP7BR_eGkWnDGQn3ZoVXDCiPViN-l17mYzHvbBxf8mGqBR9DAuV3g59i0xJconbSlrnhzx1NEUMFqra9Cq1I"
+	// The public half of another pair, which doesn't match testVAPIDPrivate.
+	otherVAPIDPublic = "BPKOtN-NhRAivwGDBW_6MiWsE0qgpF7o0IYWuw5L2Nko7elRRKHOt6mQl9dU9zwydN7j2dYBYM7DTsdrEI6hNaU"
 	testVAPIDPrivate = "c-oPxvi84gJaO0QALfiz7JQAbTAIt5uFeLgr9R61SH0"
 )
 

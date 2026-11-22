@@ -370,7 +370,7 @@ Chosen with the user: the Settings switch means "notifications on **this device*
   - if another user logs in on the same browser and turns it on, the row moves to them, so a browser never notifies two accounts.
 - **The language is stored with the subscription.** The app keeps its language in `localStorage`, which a service worker can't read, and the server never knew it. The page sends `locale` with the subscription and re-sends it on every load, so switching the language (which reloads the page) updates it.
 - **The server words nothing.** It sends the service worker only the kind, the story's ID and title, a name and the locale, and the worker builds the text from the normal Paraglide messages. So every user-facing string stays in `messages/*.json`, and none of it has to be duplicated in Go.
-- **Any `https://` endpoint is accepted.** There's no allowlist of push services: the server only POSTs an encrypted body to the endpoint, and only logged-in friends (behind the sign-up code) can register one. Reconsider it if the app goes public.
+- **Only the browsers' push services are accepted as endpoints** (Google, Mozilla, Microsoft, Apple; `pushServices` in `handlers/push.go`). *Changed after the code review:* the first version took any `https://` URL, reasoning that only friends can register one. But the server POSTs to that URL, and "Send a test notification" reports whether it answered. So any account could make the API call addresses on the server's private network and learn which ones respond. A browser on a push service not in the list can't turn notifications on; add its host if one turns up.
 - **The endpoints are POSTs** (`/api/push/subscribe`, `/unsubscribe`), like every other action in the API, so CORS and the client's `api()` needed no change.
 - **The device remembers who turned it on** (`localStorage`). If someone else logs in there later without the first user having logged out (the login simply expired), the page cancels that subscription instead of re-sending it under the new user. The new user then turns it on for themselves if they want.
 
@@ -387,3 +387,10 @@ The README's list, filled in with the user:
 - **Sending is in the background** (a goroutine per action, with its own timeout), so writing a turn doesn't wait for Google's or Apple's servers. A notification lost to a crash is acceptable: the dashboard still shows whose turn it is.
 - **Turn news and edit news replace each other only within their own kind** (`Topic`/tag `turn-<id>` and `edit-<id>`), so an "edit rejected" can't wipe out a waiting "your turn".
 - **The decisions live in the handlers** (`pushes.go`), next to the live-update calls, where the story's state after the change is known. The `push` package only sends.
+
+**2026-11-22: The API shuts down gracefully, so a deploy doesn't drop notifications.**
+Found in the code review: pushes are sent in the background, and a deploy restarts the API, which used to kill sends still on their way to Google or Apple. A turn written a moment before a deploy could then leave the next player un-notified. Now SIGTERM (`docker stop`):
+1. stops new requests (`app.ShutdownWithTimeout`, 5 s: live-update streams never end by themselves, and the tabs reconnect);
+2. waits for the pending sends (`pusher.Wait()`, at most their 30 s timeout).
+
+`deploy/compose.yaml` gives the API `stop_grace_period: 40s`, because Docker's default 10 s would cut the wait short. A deploy normally takes no longer: the wait only lasts while sends are in flight.

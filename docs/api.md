@@ -66,7 +66,7 @@ Error:
 | `edit_unchanged`      | 400    | The edit's text (after trimming) is the same as the current text |
 | `edit_request_not_found` | 404 | No **pending** edit request with that ID in this story: it was answered, replaced by a newer request, or dropped (blind mode, or the requester was removed). Reload the story |
 | `push_unavailable`    | 503    | The server has no VAPID keys, so push notifications can't be turned on |
-| `invalid_subscription` | 400   | The push subscription isn't usable: the endpoint isn't an `https://` URL (at most 2048 characters), the keys aren't a P-256 public key and a 16-byte secret in base64url, or `locale` isn't `en`/`tr` |
+| `invalid_subscription` | 400   | The push subscription isn't usable: the endpoint isn't an `https://` URL at a known push service (Google `fcm.googleapis.com`, Mozilla `*.push.services.mozilla.com`, Microsoft `*.notify.windows.com`, Apple `*.push.apple.com`; default port, at most 2048 characters), the keys aren't a P-256 public key and a 16-byte secret in base64url, or `locale` isn't `en`/`tr` |
 
 ## Endpoints
 

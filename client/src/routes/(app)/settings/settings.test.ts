@@ -96,6 +96,21 @@ describe('Settings', () => {
 		expect(screen.getByRole('switch')).toBeDisabled();
 	});
 
+	it("still lets a device that's on turn off when the server has no keys", async () => {
+		api.mockResolvedValue({ ok: false, code: 'push_unavailable', status: 503 });
+		push.pushState.mockResolvedValue('on');
+		render(Page);
+		const sw = await theSwitch();
+		expect(sw).toHaveAttribute('aria-checked', 'true');
+	});
+
+	it("shows the switch as off when the browser can't say", async () => {
+		push.pushState.mockRejectedValue(new Error('broken service worker'));
+		render(Page);
+		const sw = await theSwitch();
+		expect(sw).toHaveAttribute('aria-checked', 'false');
+	});
+
 	it('tells iPhone users to install the app first', () => {
 		push.pushSupport.mockReturnValue('needs-install');
 		render(Page);

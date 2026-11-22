@@ -58,7 +58,7 @@ func browserKeys(t *testing.T) (p256dh, auth string) {
 func subscriptionBody(t *testing.T, locale string) (body, endpoint string) {
 	t.Helper()
 	p256dh, auth := browserKeys(t)
-	endpoint = "https://push.example/send/" + testdb.UniqueName("ep")
+	endpoint = "https://fcm.googleapis.com/fcm/send/" + testdb.UniqueName("ep")
 	return fmt.Sprintf(`{"endpoint":%q,"keys":{"p256dh":%q,"auth":%q},"locale":%q}`,
 		endpoint, p256dh, auth, locale), endpoint
 }
@@ -157,11 +157,17 @@ func TestSubscribePushValidation(t *testing.T) {
 		return fmt.Sprintf(`{"endpoint":%q,"keys":{"p256dh":%q,"auth":%q},"locale":%q}`,
 			endpoint, p256dh, auth, locale)
 	}
-	ok := "https://push.example/send/abc"
+	ok := "https://fcm.googleapis.com/fcm/send/abc"
 	tests := []struct {
 		name, body string
 	}{
-		{"http endpoint", body("http://push.example/send/abc", p256dh, auth, "en")},
+		{"http endpoint", body("http://fcm.googleapis.com/fcm/send/abc", p256dh, auth, "en")},
+		{"not a push service", body("https://example.com/push", p256dh, auth, "en")},
+		{"a private address", body("https://100.100.10.1/admin", p256dh, auth, "en")},
+		{"a look-alike host", body("https://fcm.googleapis.com.evil.example/x", p256dh, auth, "en")},
+		{"a suffix without the dot", body("https://evilpush.apple.com/x", p256dh, auth, "en")},
+		{"another port", body("https://fcm.googleapis.com:8443/fcm/send/abc", p256dh, auth, "en")},
+		{"user info", body("https://me@fcm.googleapis.com/fcm/send/abc", p256dh, auth, "en")},
 		{"no endpoint", body("", p256dh, auth, "en")},
 		{"endpoint too long", body(ok+strings.Repeat("a", 2048), p256dh, auth, "en")},
 		{"p256dh not base64url", body(ok, "not a key!", auth, "en")},
@@ -182,8 +188,21 @@ func TestSubscribePushValidation(t *testing.T) {
 		t.Errorf("stored %+v", subs)
 	}
 
+	// Every browser's push service is accepted.
+	for _, endpoint := range []string{
+		"https://fcm.googleapis.com/fcm/send/",
+		"https://updates.push.services.mozilla.com/wpush/v2/",
+		"https://wns2-par02p.notify.windows.com/w/?token=",
+		"https://web.push.apple.com/",
+	} {
+		ok := body(endpoint+testdb.UniqueName("ep"), p256dh, auth, "en")
+		if r := send(t, s.app, "POST", "/api/push/subscribe", ok, p.cookie); r.status != fiber.StatusOK {
+			t.Errorf("%s: %d %s", endpoint, r.status, r.body)
+		}
+	}
+
 	// Padded base64 (some browsers' polyfills) is accepted.
-	padded := body("https://push.example/send/"+testdb.UniqueName("ep"), p256dh+"=", auth+"==", "en")
+	padded := body("https://fcm.googleapis.com/fcm/send/"+testdb.UniqueName("ep"), p256dh+"=", auth+"==", "en")
 	if r := send(t, s.app, "POST", "/api/push/subscribe", padded, p.cookie); r.status != fiber.StatusOK {
 		t.Errorf("padded keys: %d %s", r.status, r.body)
 	}

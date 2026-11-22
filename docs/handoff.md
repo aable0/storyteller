@@ -4,7 +4,7 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 13: Web Push notifications (PWA) (2026-11-22). Live (`826e1cf`).
+**Last finished:** Phase 13: Web Push notifications (PWA) (2026-11-22). Live (the last commit, "Fix the Phase 13 code review's findings").
 
 **Next:** the roadmap has **no Phase 14**. Every planned phase is done. The next session is the open items below (real phones, `/code-review`, the friends signing up), or a new phase the user adds to the README.
 
@@ -66,7 +66,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
 
 ## State of production
 
-- **The running version** is `826e1cf`.
+- **The running version** is the last commit ("Fix the Phase 13 code review's findings"). Check with `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
 - **The VAPID keys** were generated this session and appended to `~/story-teller/.env` (the private key was never printed). **Never change them:** a new pair silently breaks every subscription. `VAPID_SUBJECT` is fixed in `deploy/compose.yaml` (`https://${DOMAIN}`).
 - **Users:** none yet. Push hasn't been tried on the live site.
 
@@ -78,7 +78,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
   - **fully close and reopen the app, and check the switch is still on** (see the pitfall about a lost subscription);
   - then a real turn between two accounts;
   - the Phase 12 phone checks are still open too: the pinned writing box with the keyboard open, and the Story info sheet.
-- **`/code-review`:** not run for Phases 10–13.
+- **`/code-review`:** run for Phase 12 (fixed in `b769e05`) and for Phase 13 (fixed in the commit after the handoff; three findings were kept as known limits below). Phases 10–11 (the UI work) haven't had one.
 - **`git push`:** this session's commits haven't been pushed. Then check CI in the repo's *Actions* tab (`gh` isn't installed here).
 - **Brave users** must turn on `brave://settings/privacy` → "Use Google services for push messaging" and restart Brave. The app now says so.
 - **Earlier open items:**
@@ -118,7 +118,10 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
   - a notification lost to a server crash between the commit and the send isn't retried;
   - turn and edit notifications for one story replace each other only within their kind;
   - there's no per-kind opt-out (all or nothing per device);
-  - `syncPush` can't remove the server row of a subscription that another user turned on (it cancels the browser side; the row goes at the next 410).
+  - **from the Phase 13 code review, kept for later:**
+    - **endpoint takeover:** someone who learned another user's push endpoint could post it with their own keys, and the row would move to them until the owner's next page load re-claims it. Endpoints are effectively secret capability URLs. The fix would be to move a row only when its keys match (`SavePushSubscription`);
+    - **recipients from a later state:** `pushTurnMoved` reloads the story after the commit. If the next player writes within that moment, the first action's notifications use the later state (someone can get two "your turn"s and someone none). The fix would be to return the new holder from `db.AddContribution`/`SkipTurn`/`RemoveMember` inside the transaction;
+    - **an expired login leaves the old row:** when a session expires instead of logging out (or `onUnauthenticated` fires), `forgetPush` doesn't run. If another user then logs in, `syncPush` cancels the browser side but can't delete the first user's row, so their next notification is lost as "gone" (410) before the row is removed.
   - **a browser that loses its subscription goes off silently**: the switch shows off, and nothing tells the user. If this happens on phones, the fix is for `syncPush` to re-subscribe when the device's owner matches and permission is still granted (not built).
 - **Live updates:**
   - a stream outlives its login until the tab hides or reloads;

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/base64"
 	"log"
+	"net/url"
 	"strings"
 
 	"storyteller/internal/db"
@@ -86,13 +87,26 @@ func (h *Handler) UnsubscribePush(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true})
 }
 
+// pushServices are the hosts browsers' push services use. The server
+// POSTs to a subscription's endpoint, so it only accepts these: any
+// other address could make it call something it shouldn't, such as a
+// service on the server's private network. An entry starting with "." also
+// matches any host ending in it.
+var pushServices = []string{
+	"fcm.googleapis.com",         // Chrome, Edge on Android, Brave, Opera, Samsung Internet…
+	"android.googleapis.com",     // Chrome's older endpoints
+	".push.services.mozilla.com", // Firefox
+	".notify.windows.com",        // Edge on Windows
+	".push.apple.com",            // Safari (macOS, iOS home-screen apps)
+}
+
 // validSubscription checks a subscription before it's stored: the
 // server will POST to the endpoint, and encrypt for the keys.
-//   - The endpoint must be an https URL (every push service's is).
+//   - The endpoint must be an https URL at a known push service.
 //   - p256dh is the browser's P-256 public key: 65 bytes, uncompressed.
 //   - auth is a 16-byte secret.
 func validSubscription(req subscribeRequest) bool {
-	if !strings.HasPrefix(req.Endpoint, "https://") || len(req.Endpoint) > maxEndpointLength {
+	if len(req.Endpoint) > maxEndpointLength || !knownPushService(req.Endpoint) {
 		return false
 	}
 	key, err := decodeBase64URL(req.Keys.P256dh)
@@ -104,6 +118,22 @@ func validSubscription(req subscribeRequest) bool {
 		return false
 	}
 	return pushLocales[req.Locale]
+}
+
+// knownPushService reports whether endpoint is an https URL, on the
+// default port, at one of the pushServices.
+func knownPushService(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, service := range pushServices {
+		if host == service || (strings.HasPrefix(service, ".") && strings.HasSuffix(host, service)) {
+			return true
+		}
+	}
+	return false
 }
 
 // decodeBase64URL decodes base64url with or without padding (browsers
