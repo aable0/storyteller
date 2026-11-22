@@ -206,6 +206,7 @@ func (h *Handler) AddContribution(c *fiber.Ctx) error {
 		return internalError(c)
 	}
 	h.notifyMembers(c.UserContext(), id, live.TurnWritten)
+	h.pushTurnMoved(c.UserContext(), id, user, true)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"success":      true,
 		"contribution": contribution,
@@ -233,6 +234,7 @@ func (h *Handler) EndStory(c *fiber.Ctx) error {
 		return internalError(c)
 	}
 	h.notifyMembers(c.UserContext(), id, live.StoryFinished)
+	h.pushFinished(c.UserContext(), id, user)
 	return storyAfterChange(c, id, user, "end story")
 }
 
@@ -270,6 +272,7 @@ func (h *Handler) SkipTurn(c *fiber.Ctx) error {
 		return internalError(c)
 	}
 	h.notifyMembers(c.UserContext(), id, live.TurnSkipped)
+	h.pushTurnMoved(c.UserContext(), id, user, false)
 	return storyAfterChange(c, id, user, "skip turn")
 }
 
@@ -298,7 +301,7 @@ func (h *Handler) RemoveMember(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil || req.Block == nil {
 		return errorResponse(c, fiber.StatusBadRequest, codeInvalidBody, "Invalid request body")
 	}
-	err = db.RemoveMember(c.UserContext(), id, user.ID, int64(targetID), *req.Block)
+	heldTurn, err := db.RemoveMember(c.UserContext(), id, user.ID, int64(targetID), *req.Block)
 	switch {
 	case errors.Is(err, db.ErrStoryNotFound):
 		return storyNotFound(c)
@@ -319,6 +322,11 @@ func (h *Handler) RemoveMember(c *fiber.Ctx) error {
 	// The removed member hears it too, so their open page finds out it
 	// lost access.
 	h.notifyMembers(c.UserContext(), id, live.MemberRemoved, int64(targetID))
+	if heldTurn {
+		// Like a skip: the turn moved on. They're no longer a member, so
+		// they hear nothing.
+		h.pushTurnMoved(c.UserContext(), id, user, false)
+	}
 	return storyAfterChange(c, id, user, "remove member")
 }
 

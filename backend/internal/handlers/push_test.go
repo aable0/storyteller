@@ -19,7 +19,7 @@ import (
 )
 
 // pushConfig builds an app whose config has push turned on (a fresh
-// VAPID pair), and returns it with the public key.
+// VAPID pair), and returns it with the public key and its recorder.
 func pushConfig(t *testing.T) configWithKey {
 	t.Helper()
 	private, public, err := webpush.GenerateVAPIDKeys()
@@ -28,12 +28,14 @@ func pushConfig(t *testing.T) configWithKey {
 	}
 	c := testConfig()
 	c.VAPIDPublicKey, c.VAPIDPrivateKey, c.VAPIDSubject = public, private, "https://teller.example"
-	return configWithKey{app: routes.NewApp(c, live.NewHub()), publicKey: public}
+	rec := &pushRecorder{}
+	return configWithKey{app: routes.NewApp(c, live.NewHub(), rec), publicKey: public, pusher: rec}
 }
 
 type configWithKey struct {
 	app       *fiber.App
 	publicKey string
+	pusher    *pushRecorder
 }
 
 // browserKeys makes the keys a browser would send with its subscription:
@@ -77,6 +79,7 @@ func TestPushRoutesNeedLogin(t *testing.T) {
 		{"GET", "/api/push/key"},
 		{"POST", "/api/push/subscribe"},
 		{"POST", "/api/push/unsubscribe"},
+		{"POST", "/api/push/test"},
 	} {
 		wantError(t, send(t, app, r.method, r.path, "", ""), fiber.StatusUnauthorized, "unauthenticated")
 	}

@@ -6,6 +6,7 @@ import (
 
 	"storyteller/internal/db"
 	"storyteller/internal/live"
+	"storyteller/internal/push"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -111,6 +112,9 @@ func (h *Handler) EditContribution(c *fiber.Ctx) error {
 		// Only the host (to answer it) and the requester's other tabs see
 		// a request; nobody else's page changes.
 		h.notifyUsers(id, live.EditRequested, story.Host.ID, user.ID)
+		h.push.Notify([]int64{story.Host.ID}, push.Message{
+			Kind: push.EditRequested, StoryID: id, Title: story.Title, Name: user.Username,
+		})
 	}
 	return storyAfterChange(c, id, user, "edit contribution")
 }
@@ -160,6 +164,7 @@ func (h *Handler) decideEditRequest(c *fiber.Ctx, approve bool) error {
 	} else {
 		h.notifyUsers(id, live.EditRejected, user.ID, requesterID)
 	}
+	h.pushEditDecided(c.UserContext(), id, user, requesterID, approve)
 	return storyAfterChange(c, id, user, "decide edit request")
 }
 

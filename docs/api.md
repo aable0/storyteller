@@ -515,3 +515,45 @@ Turns notifications off for this browser: `{ "endpoint": "https://…" }`. Answe
 | Status | Code | When |
 | ------ | ---- | ---- |
 | 400    | `invalid_body` | Not JSON, or no `endpoint` |
+
+### `POST /api/push/test` 🔒
+
+Sends a test notification (kind `test`) to every browser where the logged-in user turned notifications on, and **waits** for the push services' answers:
+
+```json
+{ "success": true, "sent": 1, "gone": 0, "failed": 0 }
+```
+
+- `sent`: accepted by the push service (the phone shows it once it's online);
+- `gone`: the push service says that subscription no longer exists; it's deleted;
+- `failed`: anything else, with the reason in the server log.
+
+All zero means the user has no subscriptions.
+
+| Status | Code | When |
+| ------ | ---- | ---- |
+| 503    | `push_unavailable` | Push is off on this server |
+
+### What a push carries
+
+The message a browser's service worker receives (encrypted, RFC 8291) is JSON with **no text of its own**:
+
+```json
+{ "kind": "turn_written", "storyId": 11, "title": "Dragons", "name": "bob", "locale": "tr" }
+```
+
+`title` is the story's title and `name` a username; `locale` is the subscription's language. The service worker words the notification from the client's translations. Story text is never sent, so blind mode holds.
+
+**Kinds, and who gets them.** The person who did the action never gets one about it.
+
+| `kind` | After | Sent to | `name` |
+| ------ | ----- | ------- | ------ |
+| `your_turn` | a turn written or skipped, or the turn holder removed | the new turn holder | |
+| `turn_written` | a turn written | the other members (not the writer, not the new turn holder) | the writer |
+| `turn_passed` | a skip, or the turn holder removed | the other members (not the host, not the new turn holder; the skipped player included, the removed one not) | the new turn holder |
+| `edit_requested` | a member's edit (a new request) | the host | the requester |
+| `edit_approved` / `edit_rejected` | the host's answer | the requester | |
+| `story_finished` | `POST /api/stories/:id/end` | every member but the host | |
+| `test` | `POST /api/push/test` | the caller | |
+
+Push headers: `TTL` 3 days; `Topic` `turn-<storyId>` for the turn kinds and `story_finished`, `edit-<storyId>` for the edit kinds (a push service keeps only the newest per topic for an offline phone); `Urgency: high` for `your_turn` and `test`.

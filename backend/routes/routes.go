@@ -14,8 +14,9 @@ import (
 
 // NewApp builds the complete app: error handling, middleware and routes.
 // main.go and the handler tests both use it, so the tests run against
-// exactly what the server runs. hub carries the live updates.
-func NewApp(cfg config.Config, hub *live.Hub) *fiber.App {
+// exactly what the server runs. hub carries the live updates, and
+// pusher the push notifications.
+func NewApp(cfg config.Config, hub *live.Hub, pusher handlers.Pusher) *fiber.App {
 	app := fiber.New(fiber.Config{
 		// Every error becomes JSON with a code (see handlers.ErrorHandler).
 		ErrorHandler: handlers.ErrorHandler,
@@ -37,13 +38,13 @@ func NewApp(cfg config.Config, hub *live.Hub) *fiber.App {
 		AllowCredentials: true,
 	}))
 
-	Setup(app, cfg, hub)
+	Setup(app, cfg, hub, pusher)
 	return app
 }
 
 // Setup maps URLs to handlers and decides which ones need a login.
-func Setup(app *fiber.App, cfg config.Config, hub *live.Hub) {
-	h := handlers.New(cfg, hub)
+func Setup(app *fiber.App, cfg config.Config, hub *live.Hub, pusher handlers.Pusher) {
+	h := handlers.New(cfg, hub, pusher)
 
 	api := app.Group("/api")
 
@@ -66,6 +67,7 @@ func Setup(app *fiber.App, cfg config.Config, hub *live.Hub) {
 	push.Get("/key", h.PushKey)
 	push.Post("/subscribe", h.SubscribePush)
 	push.Post("/unsubscribe", h.UnsubscribePush)
+	push.Post("/test", h.TestPush)
 
 	// Every story route needs a login: the group runs RequireAuth before
 	// each of them.

@@ -827,12 +827,13 @@ func SkipTurn(ctx context.Context, storyID, userID int64, turn int) error {
 // target's contributions stay, under their name. If it was their turn,
 // the turn passes to the next member. With block, the invite link
 // refuses them from now on; without it, they may join again (at the end
-// of the order, like anyone).
+// of the order, like anyone). heldTurn says whether it was their turn,
+// i.e. whether the turn moved on to someone else.
 //
 // Errors: ErrStoryNotFound (no such story, or the host isn't a member),
 // ErrNotHost, ErrStoryFinished, ErrCannotRemoveHost, ErrMemberNotFound.
-func RemoveMember(ctx context.Context, storyID, userID, targetID int64, block bool) error {
-	return pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+func RemoveMember(ctx context.Context, storyID, userID, targetID int64, block bool) (heldTurn bool, err error) {
+	err = pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
 		story, err := lockStory(ctx, tx, storyID)
 		if err != nil {
 			return err
@@ -881,10 +882,15 @@ func RemoveMember(ctx context.Context, storyID, userID, targetID int64, block bo
 		// Their position is gone now; advanceTurn finds the next one
 		// after it, so the turn goes to whoever came after them.
 		if position == story.turnPosition {
+			heldTurn = true
 			return advanceTurn(ctx, tx, storyID, position)
 		}
 		return nil
 	})
+	if err != nil {
+		return false, err
+	}
+	return heldTurn, nil
 }
 
 // EndStory marks the story finished. Only the host can do it.

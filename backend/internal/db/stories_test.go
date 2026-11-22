@@ -746,11 +746,15 @@ func TestSkippedTextConstraint(t *testing.T) {
 	}
 }
 
-func remove(t *testing.T, storyID int64, host, target db.User, block bool) {
+// remove has the host remove target, and returns whether target held
+// the turn.
+func remove(t *testing.T, storyID int64, host, target db.User, block bool) bool {
 	t.Helper()
-	if err := db.RemoveMember(context.Background(), storyID, host.ID, target.ID, block); err != nil {
+	heldTurn, err := db.RemoveMember(context.Background(), storyID, host.ID, target.ID, block)
+	if err != nil {
 		t.Fatalf("remove %s: %v", target.Username, err)
 	}
+	return heldTurn
 }
 
 func TestRemoveTurnHolderPassesTheTurn(t *testing.T) {
@@ -761,12 +765,16 @@ func TestRemoveTurnHolderPassesTheTurn(t *testing.T) {
 	join(t, token, c)
 	write(t, id, a)
 
-	remove(t, id, a, b, false) // B had the turn
-	write(t, id, c)            // turn 2 goes to C
+	if !remove(t, id, a, b, false) { // B had the turn
+		t.Error("removing B: heldTurn = false, want true")
+	}
+	write(t, id, c) // turn 2 goes to C
 	write(t, id, a)
 
 	// The last position holding the turn wraps round to the first.
-	remove(t, id, a, c, false) // C has the turn now (A wrote last)
+	if !remove(t, id, a, c, false) { // C has the turn now (A wrote last)
+		t.Error("removing C: heldTurn = false, want true")
+	}
 	write(t, id, a)
 }
 
@@ -778,7 +786,9 @@ func TestRemoveOtherMemberKeepsTheTurn(t *testing.T) {
 	join(t, token, c)
 	write(t, id, a)
 
-	remove(t, id, a, c, false) // B has the turn and keeps it
+	if remove(t, id, a, c, false) { // B has the turn and keeps it
+		t.Error("removing C: heldTurn = true, want false")
+	}
 	write(t, id, b)
 	write(t, id, a)
 	write(t, id, b)
@@ -892,16 +902,16 @@ func TestRemoveMemberRules(t *testing.T) {
 	id, token := newStory(t, host)
 	join(t, token, friend)
 
-	if err := db.RemoveMember(ctx, id, friend.ID, host.ID, false); !errors.Is(err, db.ErrNotHost) {
+	if _, err := db.RemoveMember(ctx, id, friend.ID, host.ID, false); !errors.Is(err, db.ErrNotHost) {
 		t.Errorf("member removes the host: got %v, want ErrNotHost", err)
 	}
-	if err := db.RemoveMember(ctx, id, stranger.ID, friend.ID, false); !errors.Is(err, db.ErrStoryNotFound) {
+	if _, err := db.RemoveMember(ctx, id, stranger.ID, friend.ID, false); !errors.Is(err, db.ErrStoryNotFound) {
 		t.Errorf("non-member removes: got %v, want ErrStoryNotFound", err)
 	}
-	if err := db.RemoveMember(ctx, id, host.ID, host.ID, false); !errors.Is(err, db.ErrCannotRemoveHost) {
+	if _, err := db.RemoveMember(ctx, id, host.ID, host.ID, false); !errors.Is(err, db.ErrCannotRemoveHost) {
 		t.Errorf("host removes themselves: got %v, want ErrCannotRemoveHost", err)
 	}
-	if err := db.RemoveMember(ctx, id, host.ID, stranger.ID, true); !errors.Is(err, db.ErrMemberNotFound) {
+	if _, err := db.RemoveMember(ctx, id, host.ID, stranger.ID, true); !errors.Is(err, db.ErrMemberNotFound) {
 		t.Errorf("remove a non-member: got %v, want ErrMemberNotFound", err)
 	}
 	// Blocking a non-member must not have recorded a block.
@@ -910,14 +920,14 @@ func TestRemoveMemberRules(t *testing.T) {
 	}
 
 	remove(t, id, host, friend, false)
-	if err := db.RemoveMember(ctx, id, host.ID, friend.ID, false); !errors.Is(err, db.ErrMemberNotFound) {
+	if _, err := db.RemoveMember(ctx, id, host.ID, friend.ID, false); !errors.Is(err, db.ErrMemberNotFound) {
 		t.Errorf("remove twice: got %v, want ErrMemberNotFound", err)
 	}
 
 	if err := db.EndStory(ctx, id, host.ID); err != nil {
 		t.Fatalf("EndStory: %v", err)
 	}
-	if err := db.RemoveMember(ctx, id, host.ID, stranger.ID, false); !errors.Is(err, db.ErrStoryFinished) {
+	if _, err := db.RemoveMember(ctx, id, host.ID, stranger.ID, false); !errors.Is(err, db.ErrStoryFinished) {
 		t.Errorf("finished story: got %v, want ErrStoryFinished", err)
 	}
 }

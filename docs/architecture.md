@@ -30,14 +30,15 @@ The host's own Caddy terminates HTTPS in front of them. Because the client and A
 
 | Package              | Responsibility                                                       |
 | -------------------- | -------------------------------------------------------------------- |
-| `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp` and one `live.NewHub()`, listen. `vapid/main.go`: `go run ./cmd/vapid` prints a new Web Push key pair for `.env` |
+| `cmd`                | `main.go`: load config, connect DB (with a ping), apply migrations, build the app with `routes.NewApp`, one `live.NewHub()` and one `push.New(cfg, nil)`, listen. `vapid/main.go`: `go run ./cmd/vapid` prints a new Web Push key pair for `.env` |
 | `config`             | `Load()` reads `.env` (optional) and validates all settings into a `Config` struct at startup (see below) |
 | `internal/db`        | Connection pool, migrations (`Migrate`, `migrations/*.sql`) and SQL queries: users (`db.go`: `CreateUser`, `GetUserByUsername`, `GetUserByID`; lookups return `ErrUserNotFound`) and stories (`stories.go`: `CreateStory`, `ListStoriesForUser`, `GetStoryForMember`, `JoinByInvite`, `AddContribution`, `EndStory`, each returning sentinel errors such as `ErrStoryNotFound` or `ErrNotYourTurn`) |
-| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`; stories in `stories.go`, with their input rules and the invite-token generator in `story_validate.go`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg, hub)` returns a `*Handler` holding the config and the live-update hub. `events.go` has the `Events` stream handler and the `notifyMembers` / `notifyUsers` helpers. `push.go` has the push endpoints (`PushKey`, `SubscribePush`, `UnsubscribePush`) and the subscription checks |
+| `internal/handlers`  | HTTP handlers (`Register`, `Login`, `Logout`, `Me`; stories in `stories.go`, with their input rules and the invite-token generator in `story_validate.go`), the app-wide `ErrorHandler` (`errors.go`), password/JWT helpers (`auth.go`), signup validation (`validate.go`), the `RequireAuth` middleware (`middleware.go`), and the shared error response helper, error codes and auth cookie builder (`handler.go`). `handlers.New(cfg, hub, pusher)` returns a `*Handler` holding the config, the live-update hub and the push sender (a `Pusher`). `events.go` has the `Events` stream handler and the `notifyMembers` / `notifyUsers` helpers. `push.go` has the push endpoints (`PushKey`, `SubscribePush`, `UnsubscribePush`) and the subscription checks; `pushes.go` decides who gets which push notification, and has `TestPush` |
+| `internal/push`      | Web Push sending (see "Push notifications" below): `Service` (`New(cfg, httpClient)`, `Notify`, `NotifyNow`, `Wait`), the notification kinds, `Message`, `Payload` and `Topic`. Uses [webpush-go](https://github.com/SherClockHolmes/webpush-go) for the VAPID token and the RFC 8291 encryption. Its test runs a fake push service over TLS and decrypts the messages as a browser would |
 | `internal/live`      | Live updates (Server-Sent Events). A `Hub` keeps, per user ID, the channels of that user's open streams (one per browser tab): `Subscribe(userID)` opens one, `Publish(event, userIDs...)` passes an `Event{StoryID, Kind}` to every open stream of those users without ever blocking (a full 16-event buffer drops the event), and `Serve(w, userID)` writes one stream in the SSE format until the client goes away. It knows nothing about stories or HTTP; the handlers decide who hears what (see "Live updates" below) |
 | `internal/pdf`       | The book PDF (`pdf.Write(w, pdf.Book)`, with [gopdf](https://github.com/signintech/gopdf)). `layout.go` places every line on A5 pages without drawing anything (title, byline, date, ornaments, word wrap, the drop cap and the lines it indents, page breaks, page numbers), measuring through a function so the tests can pass a fake one; `book.go` loads the fonts, drops characters they can't draw (`keepDrawable`) and draws the result. The fonts, Newsreader's static "16pt" cut in Regular and SemiBold (the app's story font), are embedded from `fonts/` (`//go:embed`, OFL licence in `fonts/OFL.txt`), so the server needs no installed fonts. `capHeight` in `layout.go` must match the font (a test reads it from the file). A text that doesn't start with a letter or digit gets no drop cap (`splitDropCap`, the same rule as the reader's `hasDropCap`). Used by `handlers/pdf.go` (`StoryPDF`, `SharedStoryPDF`) |
 | `internal/testdb`    | Test helper: connects to `TEST_DATABASE_URL` and migrates, or skips the test if it isn't set |
-| `routes`             | `NewApp(cfg, hub)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg, hub)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
+| `routes`             | `NewApp(cfg, hub, pusher)` builds the whole Fiber app: the error handler, `recover` and CORS middleware, then `Setup(app, cfg, hub, pusher)`, which maps URLs to handlers and decides which ones sit behind `RequireAuth`. `main.go` and the handler tests both use `NewApp`, so the tests run the same wiring as the server |
 
 ### Errors
 
@@ -57,6 +58,26 @@ An open dashboard or story page keeps a Server-Sent Events stream open (`GET /ap
 4. The client refetches through the normal endpoints, so an event never needs to carry text and blind mode is still decided only in `loadStory`.
 
 The hub is in memory, so events only reach streams connected to the same server process (see `docs/decisions.md`). `fiber.New` sets no read, write or idle timeout, which the long-lived streams rely on.
+
+### Push notifications
+
+Phones (and closed tabs) hear about turns through Web Push, sent next to the live updates:
+
+1. **Who gets what** is decided in `handlers/pushes.go`, right after the `notifyMembers`/`notifyUsers` call, once the change is committed:
+   - `pushTurnMoved` (a write, a skip, or removing the turn holder; `db.RemoveMember` returns `heldTurn`) reloads the story as the actor sees it. `CurrentTurn()` gives the new holder, who gets `your_turn`. Everyone else gets `turn_written` (name = writer) or `turn_passed` (name = the new holder);
+   - `pushFinished`: `story_finished` to every member but the host;
+   - a member's edit request: `edit_requested` (name = requester) to the host;
+   - `pushEditDecided`: `edit_approved`/`edit_rejected` to the requester.
+
+   **The actor never gets one about their own action.** Joins, withdrawn and dropped requests, and the host's own edits send nothing. A failed reload is only logged.
+2. **`push.Service.Notify(userIDs, Message)`** (`internal/push`) returns at once and sends in a goroutine with its own 30 s context (the request's ends with the handler):
+   - it reads the users' `push_subscriptions` and, per browser, encrypts `Payload(msg, sub.Locale)`, the JSON `{kind, storyId, title, name, locale}`, with webpush-go;
+   - each message is padded to a 2 KB record, with TTL 3 days, `Topic` `turn-<id>` or `edit-<id>` (a newer one replaces an undelivered older one), and Urgency `high` for `your_turn`;
+   - a 404/410 answer deletes the subscription; other failures are logged with the push service's host name only.
+   - `NotifyNow` is the same, but waits and returns the counts (used by `POST /api/push/test`), and `Wait()` lets tests wait for the background sends.
+3. **The service worker** (`client/src/service-worker.ts`) turns the payload into the notification's text in the subscription's language (see the client's push section).
+
+`push.Message` has no field for story text, so a notification can't carry a blind story's hidden parts: only the title and a username. The `Handler` holds a `Pusher` interface (`Notify`, `NotifyNow`), threaded through `routes.NewApp(cfg, hub, pusher)`; the handler tests pass a `pushRecorder` that records `(userID, Message)` pairs. Without VAPID keys the service does nothing.
 
 ### Configuration
 

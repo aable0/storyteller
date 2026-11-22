@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"time"
 
 	"storyteller/config"
 	"storyteller/internal/live"
+	"storyteller/internal/push"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -12,16 +14,26 @@ import (
 // Handler holds what the HTTP handlers need from the outside world.
 // Passing config in (instead of reading env vars inside each handler)
 // keeps the handlers easy to test with a known configuration. The hub
-// sends live updates to open tabs; tests pass their own to listen in.
+// sends live updates to open tabs, and the pusher push notifications to
+// phones; tests pass their own to listen in.
 type Handler struct {
-	cfg config.Config
-	hub *live.Hub
+	cfg  config.Config
+	hub  *live.Hub
+	push Pusher
 }
 
-// New creates the handlers for the given configuration and live-update
-// hub.
-func New(cfg config.Config, hub *live.Hub) *Handler {
-	return &Handler{cfg: cfg, hub: hub}
+// Pusher sends push notifications. *push.Service is the real one.
+type Pusher interface {
+	// Notify sends in the background and doesn't wait.
+	Notify(userIDs []int64, msg push.Message)
+	// NotifyNow sends and waits for the push services' answers.
+	NotifyNow(ctx context.Context, userIDs []int64, msg push.Message) (push.Result, error)
+}
+
+// New creates the handlers for the given configuration, live-update hub
+// and push sender.
+func New(cfg config.Config, hub *live.Hub, pusher Pusher) *Handler {
+	return &Handler{cfg: cfg, hub: hub, push: pusher}
 }
 
 // Error codes returned in the "code" field of error responses. They are

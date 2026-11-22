@@ -7,6 +7,7 @@ import (
 	"storyteller/config"
 	"storyteller/internal/db"
 	"storyteller/internal/live"
+	"storyteller/internal/push"
 	"storyteller/routes"
 )
 
@@ -31,7 +32,13 @@ func main() {
 
 	// One hub for the whole server: it passes live updates from the
 	// request that changed a story to every open tab that should hear.
-	app := routes.NewApp(cfg, live.NewHub())
+	// The push service sends notifications to phones (off without VAPID
+	// keys).
+	pusher := push.New(cfg, nil)
+	if !cfg.PushEnabled() {
+		log.Println("Push notifications are off (no VAPID keys)")
+	}
+	app := routes.NewApp(cfg, live.NewHub(), pusher)
 
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

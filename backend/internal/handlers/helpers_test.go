@@ -32,7 +32,14 @@ func newTestApp() *fiber.App {
 // so a test can listen to the events it sends.
 func newLiveApp() (*fiber.App, *live.Hub) {
 	hub := live.NewHub()
-	return routes.NewApp(testConfig(), hub), hub
+	return routes.NewApp(testConfig(), hub, &pushRecorder{}), hub
+}
+
+// newPushApp is newTestApp that also returns what the app's push
+// notifications would have sent (see pushes_test.go).
+func newPushApp() (*fiber.App, *pushRecorder) {
+	rec := &pushRecorder{}
+	return routes.NewApp(testConfig(), live.NewHub(), rec), rec
 }
 
 // testConfig is the configuration the test apps use. A test that needs

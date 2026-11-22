@@ -372,3 +372,17 @@ Chosen with the user: the Settings switch means "notifications on **this device*
 - **The server words nothing.** It sends the service worker only the kind, the story's ID and title, a name and the locale, and the worker builds the text from the normal Paraglide messages. So every user-facing string stays in `messages/*.json`, and none of it has to be duplicated in Go.
 - **Any `https://` endpoint is accepted.** There's no allowlist of push services: the server only POSTs an encrypted body to the endpoint, and only logged-in friends (behind the sign-up code) can register one. Reconsider it if the app goes public.
 - **The endpoints are POSTs** (`/api/push/subscribe`, `/unsubscribe`), like every other action in the API, so CORS and the client's `api()` needed no change.
+
+**2026-11-22: Who gets which notification, and what it says.**
+The README's list, filled in with the user:
+- **Turns.** The new turn holder gets "your turn" and nothing else. The other members get "<writer> wrote a turn".
+- **Skips and removals.** Chosen with the user: a skip, or removing the member whose turn it was, sends "your turn" to the new holder and "the turn passed to <name>" to the others, the skipped player included. The removed member gets nothing; removing anyone else moves no turn and sends nothing.
+- **What's left out:**
+  - joins, withdrawn requests and requests dropped by blind mode (not in the roadmap);
+  - the host's own edits (nobody needs to act).
+
+  The actor never hears about their own action.
+- **The story's title is shown** (chosen with the user). It tells you which story at a glance, members know it anyway, and blind mode hides parts, not titles. A username is the only other content.
+- **Sending is in the background** (a goroutine per action, with its own timeout), so writing a turn doesn't wait for Google's or Apple's servers. A notification lost to a crash is acceptable: the dashboard still shows whose turn it is.
+- **Turn news and edit news replace each other only within their own kind** (`Topic`/tag `turn-<id>` and `edit-<id>`), so an "edit rejected" can't wipe out a waiting "your turn".
+- **The decisions live in the handlers** (`pushes.go`), next to the live-update calls, where the story's state after the change is known. The `push` package only sends.

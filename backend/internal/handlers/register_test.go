@@ -86,7 +86,7 @@ func TestRegisterWithCode(t *testing.T) {
 	testdb.Setup(t)
 	cfg := testConfig()
 	cfg.RegistrationCode = "tea party"
-	app := routes.NewApp(cfg, live.NewHub())
+	app := routes.NewApp(cfg, live.NewHub(), &pushRecorder{})
 
 	signUp := func(code string) result {
 		name := testdb.UniqueUsername()

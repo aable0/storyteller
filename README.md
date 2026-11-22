@@ -213,13 +213,13 @@ Comes after Deploy because phone push needs HTTPS, and iOS only delivers web pus
 - [ ] **Settings:**
   - a per-user on/off toggle, on a new settings page;
   - clicking a notification opens the story.
-- [ ] **When to notify:**
+- [x] **When to notify:**
   - **your turn;**
   - **turn completed:** sent to the other current members. The next player gets only "your turn", not both.
   - **edit requests:** submitted (to the host), approved or rejected (to the requester);
   - **story finished.**
 - [ ] **Content:** notifications are in the user's language and contain no story text.
-- [ ] **Keys:** VAPID keys are config. The private key is a secret and goes in `.env`.
+- [x] **Keys:** VAPID keys are config. The private key is a secret and goes in `.env`.
 - [ ] **Tests.**
 
 ### Later / if we go public
