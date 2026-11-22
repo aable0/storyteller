@@ -341,3 +341,11 @@ The site is on the public internet, and before this anyone who found it could ma
   - **A `pg_dump` sidecar container:** less visible.
   - **WAL archiving / point-in-time recovery:** far more than a friend group needs.
 
+**2026-11-22: CI runs the pre-commit checks, the DB tests and both image builds.**
+GitHub Actions runs three jobs on every push and pull request:
+- **backend:** `gofmt`, `go vet`, `go build`, and `go test` against a Postgres service container, so the DB tests run instead of being skipped;
+- **client:** `npm run check`, `lint`, `test` and `build`;
+- **docker:** the two production images.
+
+`PUBLIC_API_URL` is set to an empty string in the client job, because `client/.env` isn't in git and `$env/static/public` fails on a missing variable. CI doesn't deploy: the server isn't reachable from GitHub, and deploying stays a deliberate `./deploy/deploy.sh`.
+
