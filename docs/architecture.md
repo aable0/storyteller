@@ -174,6 +174,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | `/library`   | 🔒 Library: your finished stories (from the layout's story list), most recently finished first, as cards linking to the reader: title, byline, opening line, finished date and part count (all from the list's finished-only fields) |
 | `/library/[id]` | 🔒 The reader: the story as a book page (`StoryReader.svelte`). Above the book, in one row: "← Back to the library", the ¹² toggle, **Download PDF** (a plain link to `GET /api/stories/:id/pdf` with `data-sveltekit-reload`; the server's `Content-Disposition: attachment` makes it a download, and the auth cookie goes along because `localhost:5173` and `:3000` are the same site) and **Share it**, which opens a panel under the row: a "Create a public link" button, or, once the story is shared, the `/read/<token>` link with Copy (`CopyLink.svelte`, also used for the invite link). A story that's still active redirects to `/stories/[id]` (in `load`) |
 | `/read/[token]` | **Public**, no login: a shared story in the same book page, with a slim header (app name, a Dashboard link if you're logged in, from a `loadSession` that nothing waits for, and the language switcher). It lives outside both route groups, so no login check runs; the token in the URL is the permission. Its Download PDF link goes to `GET /api/shared/:token/pdf` |
+| `/settings`  | 🔒 Settings, reached from the account menu. For now one setting: the **"Notifications on this device"** `Switch`, with what you'll hear about. Depending on the browser (`pushSupport()`): a note that it can't do push; on an iPhone or iPad outside the installed app, how to "Add to Home Screen"; a warning when the browser blocks notifications (switch disabled); a note when the server has no push keys (`push_unavailable`, switch disabled). When on, **"Send a test notification"** (`POST /api/push/test`) says whether it went out |
 | `/login`     | Login form. Empty fields are flagged under the field. A wrong username or password shows as a `Notice` and clears the password. On success it stores the user and goes to `?redirectTo` (or `/`) |
 | `/signup`    | Signup form with the same field rules as the server, plus a "repeat password" check, with the username and password rules shown as hints. On success the user is logged in and redirected like login |
 
@@ -189,6 +190,7 @@ The client is a single-page app: `src/routes/+layout.ts` sets `ssr = false`, so 
 | `Sheet` | Extra content beside a page ("Story info"). Below `lg` a modal bottom sheet (focus moves in, Tab stays inside, Escape/Close/the dimmed page close it and focus goes back to the opener, the page doesn't scroll); from `lg` a sticky side panel. One copy in the page, hidden with CSS when closed, never unmounted, so the controls inside keep in-flight requests. An Escape already handled inside (an open `InlineConfirm`) doesn't close it. The breakpoint comes from Svelte's `MediaQuery`; `vitest-setup.ts` stubs `matchMedia`, so tests run as a phone. |
 | `RadioGroup` | A fieldset of 44 px radio rows, each named by its label and described by its own description; `extra` renders a field under an option (always, so nothing moves). Generic over the value (`string` or `boolean`). |
 | `ToggleButton` | An on/off button with `aria-pressed` (the ¹² toggle). |
+| `Switch` | A setting that takes effect at once ("Notifications on this device"): a full-width `role="switch"` row with the label, a track and knob (the knob's side says on/off without colour), and an optional description (`aria-describedby`). The parent owns `checked`: `onchange(next)` asks, and the parent sets it once it has happened; `busy` while it does. |
 | `PageError` | A page whose data couldn't load: heading, the error, "Try again" when the server couldn't be reached, and a way back. |
 | `Notice` | Tones `error` (role alert), `warning`/`success` (role status) and `info`, with an optional `action`. |
 | `Badge`, `Panel`, `EmptyState`, `Loading` | Small building blocks. |
@@ -228,6 +230,22 @@ The app can be added to a phone's home screen and then opens without the browser
   - otherwise an open window is focused and sent `{type: 'navigate', url}`, and the root `+layout.svelte` calls `goto(url)`, so half-typed text survives;
   - with no window, a new one opens.
 - **Caching:** Caddy serves `/service-worker.js` and the manifest with `no-cache` (everything outside `/_app/immutable/`), and its MIME table types `.webmanifest` as `application/manifest+json`.
+
+### Push notifications (client)
+
+Turning notifications on and off for this device lives in `src/lib/push.ts`; the server side is under "Push notifications" in the backend section.
+- **`pushSupport()`:** `ready`, `unsupported`, or `needs-install` for an iPhone/iPad outside the installed app (iOS only allows push there; iPadOS is spotted as a "Mac" with a touch screen).
+- **`enablePush(userId)`:**
+  1. `Notification.requestPermission()`, **called before anything is awaited**, so Safari still counts it as the click (a test pins this);
+  2. `GET /api/push/key`;
+  3. `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` on the worker's registration (replacing a subscription made with an old key);
+  4. `POST /api/push/subscribe` with the subscription and `getLocale()`;
+  5. it records the user ID in `localStorage` (`storyteller-push-owner`).
+
+  If the browser refuses to subscribe, the code is `push_subscribe_failed`, or `push_brave_disabled` in **Brave** (`navigator.brave`). Brave only reaches Google's push service once "Use Google services for push messaging" is on in `brave://settings/privacy`; until then every subscribe fails with `AbortError: Registration failed - push service error`.
+- **`disablePush()`** and **`forgetPush()`** (called by the `(app)` layout before logging out, while the cookie still works) tell the server and cancel the browser's subscription. They never fail, because a cancelled subscription's endpoint is dead anyway and the server drops it on its next try.
+- **`syncPush(userId)`:** run once per load by the `(app)` layout. It re-sends the subscription, so the server has the current language (switching languages reloads the page) and keys. If the device's subscription was turned on by **another user**, it's cancelled instead, so a shared device never shows someone else's notifications.
+- **The service worker** shows what arrives: `buildNotification` (`src/lib/pushNotification.ts`, tested on its own) words it with the Paraglide messages (`push_*`) in the payload's `locale`, which works in the worker because a message function given `{ locale }` never reads `localStorage`. It uses the story's title as the notification title, the 192 px icon and the monochrome badge, `tag` `turn-<id>`/`edit-<id>` with `renotify`, and `data.url`: the story, the library page for `story_finished`, Settings for the test. An unknown or broken message still shows a general one (iOS stops delivering to sites whose pushes show nothing).
 
 ### Session and route protection
 

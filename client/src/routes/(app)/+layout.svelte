@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { liveUpdates } from '$lib/liveUpdates.svelte';
 	import { m } from '$lib/paraglide/messages';
+	import { forgetPush, syncPush } from '$lib/push';
 	import { logout, session } from '$lib/session.svelte';
 	import { waitingFor } from '$lib/stories';
 	import AccountMenu from '../../components/AccountMenu.svelte';
@@ -16,6 +17,16 @@
 	// dashboard and the story page refresh when it says something changed
 	// (see autoRefresh); it closes when you log out and leave this group.
 	liveUpdates();
+
+	// Push notifications: re-send this device's subscription once per
+	// load, so the server has its current language (see $lib/push.ts).
+	let pushSynced = false;
+	$effect(() => {
+		const id = session.user?.id;
+		if (id === undefined || pushSynced) return;
+		pushSynced = true;
+		void syncPush(id);
+	});
 
 	// How many stories are waiting for this user's turn, shown on the
 	// Dashboard link. The list comes from this group's +layout.ts.
@@ -48,6 +59,8 @@
 	}
 
 	async function handleLogout() {
+		// While still logged in: this device stops notifying the account.
+		await forgetPush();
 		await logout();
 		await goto('/login');
 	}

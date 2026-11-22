@@ -54,6 +54,14 @@ for (const [bg, hex] of Object.entries(surfaces)) {
 	pairs.push([`danger edge on ${bg}`, colors.danger, hex, NON_TEXT]);
 	pairs.push([`accent underline on ${bg}`, colors.accent, hex, NON_TEXT]);
 }
+// The Switch: off is a field-coloured track with a muted knob, on a
+// sage track with a canvas knob.
+for (const [bg, hex] of Object.entries(surfaces)) {
+	pairs.push([`switch track (off) on ${bg}`, colors.field, hex, NON_TEXT]);
+	pairs.push([`switch knob (off) on ${bg}`, colors.muted, hex, NON_TEXT]);
+	pairs.push([`switch track (on) on ${bg}`, colors.accent, hex, NON_TEXT]);
+}
+pairs.push(['switch knob (on) on the sage track', colors.canvas, colors.accent, NON_TEXT]);
 
 // Author colours ("dark" palette) on the surfaces they appear on: the
 // story text (canvas), and the edit list and legend inside the Story

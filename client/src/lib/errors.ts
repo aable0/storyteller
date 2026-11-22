@@ -45,6 +45,10 @@ const messages: Record<string, () => string> = {
 	edit_request_not_found: m.error_edit_request_not_found,
 	push_unavailable: m.error_push_unavailable,
 	invalid_subscription: m.error_invalid_subscription,
+	// Client-only: the browser's push service refused to subscribe.
+	push_subscribe_failed: m.error_push_subscribe_failed,
+	// Client-only: Brave's push service is off (see $lib/push.ts).
+	push_brave_disabled: m.error_push_brave_disabled,
 	network_error: m.error_network_error,
 	// Client-side only (not from the API):
 	passwords_dont_match: m.error_passwords_dont_match,

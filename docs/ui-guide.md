@@ -71,6 +71,7 @@ Text on a filled `accent`, `danger`, `warning` or `ink` background is `text-canv
 | A number | `TextField inputmode="numeric"`, checked by the form like any other field (no `type="number"`: its native checks and spinner don't follow these rules) |
 | One choice out of a few | `RadioGroup`: each option's description sits under it; `extra` for a field that belongs to one option, always shown so nothing moves |
 | Something that turns on and off in place (the ¹² "who wrote what") | `ToggleButton` (`aria-pressed`) |
+| A setting that takes effect at once (Settings: notifications) | `Switch` (`role="switch"`): the label and description on the row, the parent sets `checked` once the change has happened |
 | A link to copy (invite, share) | `CopyLink`: says "Copied", or asks to copy by hand when the browser refuses |
 | Multi-line text | `TextArea`, with `serif` for story text and `counter` for limits |
 | A drop-down | `Select` |

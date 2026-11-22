@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The account button at the right of the header (your initial), and
-	// the small menu it opens: who you're signed in as, the language, and
-	// Log out. Keeping these out of the header row is what lets the header
+	// the small menu it opens: who you're signed in as, the language,
+	// Settings and Log out. Keeping these out of the header row is what lets the header
 	// fit in one row on a phone, in Turkish too.
 	//
 	// A disclosure (a button that shows and hides a panel), not an ARIA
@@ -88,6 +88,7 @@
 				{m.shell_signed_in_as({ username })}
 			</p>
 			<LanguageSwitcher showLabel />
+			<Button variant="ghost" wide href="/settings">{m.shell_settings()}</Button>
 			<Button variant="secondary" wide busy={loggingOut} onclick={logout}>
 				{m.shell_log_out()}
 			</Button>

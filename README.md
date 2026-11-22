@@ -22,7 +22,7 @@ It's built for a private group of friends, not as a public platform. Problems th
   - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
   - Every member can read the story so far at any time: all of it, or in a blind story only the last *N* parts.
 - **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
-- **"Your turn":** notifications are in-app only for now. The dashboard marks stories that are waiting for you, and open pages update as soon as something changes (live updates).
+- **"Your turn":** the dashboard marks stories that are waiting for you, and open pages update as soon as something changes (live updates). The app can be installed on a phone ("Add to Home Screen"), and **push notifications** (turned on per device in Settings) say when it's your turn, when someone writes, when the host answers an edit, and when a story ends. They never contain story text.
 - **Library:** finished stories can be reread by their members and shared through a public read-only link.
 - **Languages:** the interface is available in **English and Turkish**. Stories can be written in any language.
 
@@ -209,8 +209,8 @@ The app should look and feel deliberate, and new UI should be built from shared 
 
 ### Phase 13: Web Push notifications (PWA) 🔔
 Comes after Deploy because phone push needs HTTPS, and iOS only delivers web push to an app added to the home screen. So it can only be tested properly on a deployed app.
-- [ ] **PWA basics:** a web app manifest, icons and a service worker, plus a note for iOS users about "Add to Home Screen".
-- [ ] **Settings:**
+- [x] **PWA basics:** a web app manifest, icons and a service worker, plus a note for iOS users about "Add to Home Screen".
+- [x] **Settings:**
   - a per-user on/off toggle, on a new settings page;
   - clicking a notification opens the story.
 - [x] **When to notify:**
@@ -218,9 +218,9 @@ Comes after Deploy because phone push needs HTTPS, and iOS only delivers web pus
   - **turn completed:** sent to the other current members. The next player gets only "your turn", not both.
   - **edit requests:** submitted (to the host), approved or rejected (to the requester);
   - **story finished.**
-- [ ] **Content:** notifications are in the user's language and contain no story text.
+- [x] **Content:** notifications are in the user's language and contain no story text.
 - [x] **Keys:** VAPID keys are config. The private key is a secret and goes in `.env`.
-- [ ] **Tests.**
+- [x] **Tests.**
 
 ### Later / if we go public
 These were left out on purpose. Reconsider them if the app grows beyond our friend group.

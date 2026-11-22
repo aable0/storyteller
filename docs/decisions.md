@@ -372,6 +372,7 @@ Chosen with the user: the Settings switch means "notifications on **this device*
 - **The server words nothing.** It sends the service worker only the kind, the story's ID and title, a name and the locale, and the worker builds the text from the normal Paraglide messages. So every user-facing string stays in `messages/*.json`, and none of it has to be duplicated in Go.
 - **Any `https://` endpoint is accepted.** There's no allowlist of push services: the server only POSTs an encrypted body to the endpoint, and only logged-in friends (behind the sign-up code) can register one. Reconsider it if the app goes public.
 - **The endpoints are POSTs** (`/api/push/subscribe`, `/unsubscribe`), like every other action in the API, so CORS and the client's `api()` needed no change.
+- **The device remembers who turned it on** (`localStorage`). If someone else logs in there later without the first user having logged out (the login simply expired), the page cancels that subscription instead of re-sending it under the new user. The new user then turns it on for themselves if they want.
 
 **2026-11-22: Who gets which notification, and what it says.**
 The README's list, filled in with the user:

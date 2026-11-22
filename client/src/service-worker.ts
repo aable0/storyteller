@@ -5,11 +5,14 @@
 
 // The service worker: it makes the app installable ("Add to Home
 // Screen") and shows push notifications. SvelteKit builds this file to
-// /service-worker.js and registers it on every page.
+// /service-worker.js and registers it on every page. The wording of the
+// notifications is in $lib/pushNotification.ts.
 //
 // It deliberately has no `fetch` handler and caches nothing: the app is
 // always loaded from the server, so a deploy can never leave an old
 // version stuck on a phone (see docs/decisions.md).
+
+import { buildNotification, readPushData } from '$lib/pushNotification';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
@@ -20,6 +23,14 @@ sw.addEventListener('install', () => {
 });
 sw.addEventListener('activate', (event) => {
 	event.waitUntil(sw.clients.claim());
+});
+
+// A push notification arrives (see "What a push carries" in docs/api.md).
+// It is always shown: browsers expect every push to show something, and
+// iOS stops delivering to a site whose pushes don't.
+sw.addEventListener('push', (event) => {
+	const { title, options } = buildNotification(readPushData(event.data));
+	event.waitUntil(sw.registration.showNotification(title, options));
 });
 
 // Clicking a notification opens the page it is about.
