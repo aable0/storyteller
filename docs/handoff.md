@@ -4,149 +4,148 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 12: Deploy (2026-11-22). StoryTeller is live.
+**Last finished:** Phase 13: Web Push notifications (PWA) (2026-11-22). Live (`826e1cf`).
 
-**Next:** Phase 13: Web Push notifications (PWA).
+**Next:** the roadmap has **no Phase 14**. Every planned phase is done. The next session is the open items below (real phones, `/code-review`, the friends signing up), or a new phase the user adds to the README.
 
 The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the README, the README wins.
 
-## What Phase 12 built
-
-**The runbook is `docs/deploy.md`.** It covers the layout, deploying, the sign-up code, backups, restoring, first-time setup and a local production test.
+## What Phase 13 built
 
 **The user's decisions, asked at the start:**
-- **Hosting:** a single server, reached over SSH, with Docker Compose, behind the host's existing Caddy.
-- **Building:** images are built **on the server**, driven from the dev PC with `DOCKER_HOST=ssh://`. The dev PC's upload is slow.
-- **DNS:** an `A` record for the domain, pointing at the server.
-- **Backups:** a nightly `pg_dump`, plus the server's existing off-site backup job, now daily.
-- **Signup:** needs a shared code (`REGISTRATION_CODE`).
+- **The Settings switch is per device** ("Notifications on this device"). Logging out stops that device.
+- **A skip, or removing the turn holder:** "your turn" for the new holder, and "turn passed to X" for the others.
+- **Notifications show the story's title** (never text).
 
 **Commits, in order:**
-1. `70036dd` **Production images, compose and deploy script:**
-   - `adapter-static` 3 (the Kit 2 line) with `fallback: 'index.html'`;
-   - `backend/Dockerfile` (a static binary on `distroless/static:nonroot`);
-   - `client/Dockerfile` with `client/Caddyfile`: Caddy serves the build, passes `/api/*` to `api:3000`, gives `/_app/*` a real 404, and sets the cache headers, `Referrer-Policy: same-origin` and `nosniff`;
-   - `deploy/compose.yaml`: `db`, `api` and `web`, with only `web` published, on `127.0.0.1:8080`; `api` and `web` are `read_only`, `cap_drop: ALL`;
-   - `deploy/deploy.sh`;
-   - `npm audit fix` (non-breaking) moved Svelte 5.19 → 5.59 and Kit 2.16 → 2.70, and `eslint.config.js` now drops one false-positive warning (`custom_element_props_identifier`) that the old `eslint-plugin-svelte` 2 raises.
-2. `f1b21c2` **The sign-up code:**
-   - `REGISTRATION_CODE` in the config;
-   - the register handler compares the trimmed code in constant time, after the field rules and before bcrypt, and answers `403 registration_code_invalid`;
-   - the signup page has a new "Sign-up code" field (`signup_code_label`/`_hint`);
-   - the production compose **requires** the variable, while in development empty means open signup.
-3. `44b1305` **Backups:**
-   - `deploy/backup.sh`: nightly from cron, 30 days kept in `~/story-teller/backups`, written through a `.tmp` file, with an optional failure ping to `BACKUP_NOTIFY_URL`;
-   - `deploy/restore-check.sh`: restores the newest dump into a scratch DB and compares every table's row count with the live one.
-4. `c9c31bf` **CI**, `.github/workflows/ci.yml`, three jobs:
-   - **backend:** `gofmt`, vet, build, and the tests with a Postgres service;
-   - **client:** check, lint, test and build, with `PUBLIC_API_URL: ""`;
-   - **docker:** both image builds.
-5. `c53bc2d` **BuildKit:** `deploy.sh` requires `docker buildx` (now installed on the dev PC), and the Dockerfiles use cache mounts. Deploys went from 6.5 min to about 20 s unchanged and about 1 min for a code change.
+1. `5f8ddbc` **Installable app:**
+   - `static/manifest.webmanifest`;
+   - icons rendered from `client/icons/*.svg` by `client/scripts/make-icons.sh` (rsvg-convert, PNGs committed);
+   - `src/service-worker.ts` with **no fetch handler and no caching**.
+
+   A notification click focuses an open window and `postMessage`s the URL; the root layout calls `goto`, so drafts survive.
+2. `4c384ae` **Subscriptions:**
+   - migration `00009` (`push_subscriptions`, unique `endpoint`, `locale`);
+   - `internal/db/push.go`;
+   - `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` (all empty = push off);
+   - `go run ./cmd/vapid`;
+   - `GET /api/push/key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe`;
+   - the codes `push_unavailable`, `invalid_subscription`.
+3. `ea1a906` **Sending:**
+   - `internal/push` (webpush-go v1.4.0): `Notify` in a goroutine, TTL 3 days, Topic `turn-<id>`/`edit-<id>`, 2 KB records, 404/410 deletes the row;
+   - the who-gets-what rules in `handlers/pushes.go`;
+   - `db.RemoveMember` now returns `heldTurn`;
+   - `POST /api/push/test`.
+4. `826e1cf` **Client:**
+   - `/settings` (from the account menu) with the new `ui/Switch`;
+   - `src/lib/push.ts` (enable/disable/sync/forget);
+   - `src/lib/pushNotification.ts`, which words each push from Paraglide `push_*` messages in the payload's `locale`;
+   - notes for iOS-not-installed, blocked permission, no server keys, and **Brave**;
+   - client-only codes `push_subscribe_failed`, `push_brave_disabled`.
+
+The full who-gets-what table is in `docs/api.md` ("What a push carries"). The design is in `docs/architecture.md` ("Push notifications", backend and client) and `docs/decisions.md`.
 
 **Tests:**
-- **Go:** `TestRegisterWithCode` (missing, wrong and different-case codes, spaces trimmed, field errors first, open mode) and two config cases.
-- **Client:** 75 Vitest tests (`authForms` covers the code field).
+- **Go:**
+  - config VAPID cases;
+  - the subscription endpoints;
+  - `pushes_test.go`: a `pushRecorder` checks every recipient for writes, skips, removals, edits, finishing and blind stories;
+  - `internal/push`: a fake push service over TLS. The test **decrypts the messages as a browser would** and checks the VAPID JWT's `sub`;
+  - `heldTurn` in the db tests.
+- **Client:** 111 Vitest tests (`Switch`, `push`, `pushNotification`, the settings page).
 
-All pass with `TEST_DATABASE_URL`, along with `npm run check` and `lint`.
+All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, `npm run check` and `lint`.
 
-**Checked:**
-- **Locally, with the production compose** (`-p storyteller-smoke`):
-  - the cookie is `Secure; HttpOnly; SameSite=Strict`;
-  - SSE through the web container, with the 25 s ping and a turn shown in Chrome **71 ms** after it was written;
-  - the PDF on the read-only distroless image;
-  - cold `/join` and `/read`.
-- **Live:**
-  - a Let's Encrypt cert, and the http→https 308;
-  - the same results from inside and outside the home network;
-  - signup without a code or with a wrong one gets 403, shown under the field with focus there;
-  - **the user checked live updates between two devices: fast.**
-- **Backups:**
-  - `backup.sh` and `restore-check.sh` passed on the server;
-  - a real-data drill (the dev DB: 16 stories, 77 parts) restored with identical counts;
-  - the failure path leaves no `.tmp` and exits 1;
-  - the off-site backup job runs daily.
+**Checked by hand, locally (Brave on the dev PC, real FCM):**
+- the Settings page at 390 px and on desktop, in Turkish;
+- the test notification;
+- Bob writing a turn → "Kuyudaki Ses: Yazma sırası sende." for Alice with the app closed;
+- the user clicked it → the open tab moved to the story **without a reload**.
+
+**Checked live:** migration 00009 applied, push keys loaded, and the manifest served as `application/manifest+json`. `/service-worker.js` is `no-cache`.
 
 ## State of production
 
-- **Users:** none yet (the friends haven't signed up). The user has the sign-up code; it's only in `~/story-teller/.env`.
-- **The running version** is `c53bc2d`. To check: `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
-- **Host Caddy:** the site's block was added to the host's Caddyfile.
-- **Disk:** 17 GB free. The BuildKit cache is about 3 GB and is pruned to a week's use on every deploy.
+- **The running version** is `826e1cf`.
+- **The VAPID keys** were generated this session and appended to `~/story-teller/.env` (the private key was never printed). **Never change them:** a new pair silently breaks every subscription. `VAPID_SUBJECT` is fixed in `deploy/compose.yaml` (`https://${DOMAIN}`).
+- **Users:** none yet. Push hasn't been tried on the live site.
 
 ## Open items / manual steps
 
-- **`/code-review`:** the user said they'd run it after this phase. It has not been run for Phases 10–12.
-- **CI:** the push triggered the first run. Check that it's green in the repo's *Actions* tab (`gh` isn't installed here). If the client job fails on something environment-specific, start there.
-- **A real-phone check** (iOS and Android), still not done:
-  - the pinned writing box with the keyboard open;
-  - the Story info sheet;
-  - "Add to Home Screen" (Phase 13 needs it anyway).
-- **Not clicked through on the live site:** the PDF download and the share link. Both worked locally on the same images.
-- **`BACKUP_NOTIFY_URL`** is unset, so a failed nightly dump only shows in `backups/backup.log`. Set it to an ntfy topic for a ping.
-- **Once there's real data,** run the drill once more: `ssh user@server '~/story-teller/backup.sh && ~/story-teller/restore-check.sh'`.
+- **Try it on real phones** on the live site. This is the real test of the phase:
+  - **iPhone:** Safari → Share → Add to Home Screen → open from the home screen → account menu → Settings → turn on → "Send a test notification";
+  - **Android:** Chrome, same steps; installing is optional there;
+  - **fully close and reopen the app, and check the switch is still on** (see the pitfall about a lost subscription);
+  - then a real turn between two accounts;
+  - the Phase 12 phone checks are still open too: the pinned writing box with the keyboard open, and the Story info sheet.
+- **`/code-review`:** not run for Phases 10–13.
+- **`git push`:** this session's commits haven't been pushed. Then check CI in the repo's *Actions* tab (`gh` isn't installed here).
+- **Brave users** must turn on `brave://settings/privacy` → "Use Google services for push messaging" and restart Brave. The app now says so.
+- **Earlier open items:**
+  - `BACKUP_NOTIFY_URL` is unset;
+  - rerun the restore drill once there's real data: `ssh user@server '~/story-teller/backup.sh && ~/story-teller/restore-check.sh'`;
+  - click the PDF and share link on the live site.
+- **Dev DB leftovers from the test:**
+  - story 17 "Kuyudaki Ses" (P3_Bob, P3_Alice);
+  - one `push_subscriptions` row for P3_Alice (harmless: the dev backend has no keys).
+- **The dev backend on :3000 is still the old binary** (the auto-mode check blocked restarting it). Restart it before using it: `cd backend && go run ./cmd/main.go`.
 
 ## Pitfalls found this phase
 
-- **`adapter-static` 4 needs SvelteKit 3.** Stay on `^3` until Kit is upgraded.
-- **`$env/static/public` needs `PUBLIC_API_URL` to exist.** An empty string is fine (and is what production uses); unset fails `check`, `test` and `build`. CI and the client Dockerfile set it.
-- **Without buildx, `docker build` silently uses the old builder,** which ignores the cache and can't parse `--mount`. `deploy.sh` checks for it.
-- **The production compose requires `REGISTRATION_CODE`,** so `docker compose` commands in `~/story-teller` fail if it's removed from `.env`. `backup.sh` uses plain `docker exec story-teller-db-1` so backups keep working anyway.
-- **An env change in `.env` needs `docker compose up -d`** to recreate the container. A running container keeps its old environment: the code wasn't enforced until a redeploy.
-- **The secure cookie over `http://localhost`:** browsers accept it, but curl's cookie jar drops it. Pass `-H "Cookie: jwt=…"` by hand when testing with curl.
-- **zsh doesn't split `$VAR` into words.** Use arrays for curl option lists.
-- **Never `docker compose down -v`** in `~/story-teller`, which deletes every story. The local smoke test always uses `-p storyteller-smoke -f deploy/compose.yaml`.
+- **Brave doesn't reach Google's push service by default.** `pushManager.subscribe` fails with `AbortError: Registration failed - push service error`. Chrome/Edge/Android use FCM; Firefox and Safari use their own.
+- **The browser lost its subscription once, cause not confirmed.** Right after the first successful subscribe (the server had the row), a fresh tab found no subscription in Brave, so the switch showed off; turning it on again worked. It happened around a Brave restart, but nothing proves the restart caused it. Watch for it on the phones (see the open items).
+- **webpush-go v1.4.0:**
+  - it adds `mailto:` to any subject that isn't `https:` (`push.subscriber` strips ours);
+  - it pads every message to 4096 bytes by default (we use 2048);
+  - it ignores `VapidExpiration` (tokens are always 12 h).
+- **Paraglide works in the service worker** as long as every message gets `{ locale }`; then it never touches `localStorage`. The built worker was run in Node to prove it.
+- **`Notification.requestPermission()` must be the first await** in `enablePush` (Safari's user-gesture rule). A test pins it.
+- **Testing locally with push:** keep `backend/.env` untouched by passing the keys as env vars (godotenv doesn't override them). For example, a second backend on `PORT=3001` with a client started with `PUBLIC_API_URL=http://localhost:3001`. Chrome-family browsers allow push on `localhost`.
+- **Hyprland:** notifications go to **swaync** (`swaync-client -t` opens its panel).
+- **The Phase 12 pitfalls still apply:**
+  - adapter-static stays on `^3`;
+  - `PUBLIC_API_URL` must exist (empty is fine);
+  - an `.env` change needs `docker compose up -d`;
+  - curl drops the Secure cookie on `http://localhost`;
+  - zsh doesn't split `$VAR`.
 
-## Notes for Phase 13 (Web Push)
-
-- **HTTPS is in place,** which push and service workers require. iOS only delivers web push to a PWA added to the home screen, so test on a real iPhone on the live site.
-- **The service worker and manifest** are static files under `client/static/` (or SvelteKit's `src/service-worker.ts`). With `adapter-static` they end up in `/srv`. Check the caching in `client/Caddyfile`:
-  - `/service-worker.js` must **not** be cached for a long time. Everything outside `/_app/immutable/` is already `no-cache`;
-  - a manifest at the root is served by the `try_files` branch (fine);
-  - a missing `/_app/*` file is a 404, which keeps a stale worker from caching HTML as JS.
-- **The VAPID keys** go in `~/story-teller/.env` and must be passed through `deploy/compose.yaml` (`api.environment`, with `${VAPID_PRIVATE_KEY:?…}` like the others). Add them to `deploy/.env.example`, `backend/.env.example` and the config table in `docs/architecture.md`.
-- **The API container is `read_only`:** anything the push code writes must go to the database, not to files.
-- **Outgoing push requests** go from the `api` container to the push services (FCM, Mozilla, Apple). Docker's default bridge network allows that, and the distroless image has CA certificates.
-- **Earlier notes still apply:**
-  - edit notifications contain no text, in the user's language;
-  - `notifyMembers`/`notifyUsers` are the trigger points;
-  - "your turn" goes only to the next player;
-  - the icons come from `client/static/favicon.svg` and the `client/tokens.js` colours (canvas `#141312`, accent `#9DB58A`);
-  - there's also the `edit_withdrawn` event.
-- **Deploying:** `./deploy/deploy.sh`, about 1 min.
+  They're in `git show b769e05:docs/handoff.md`. The dev-data clean-up SQL is in `git show 04bb9e7:docs/handoff.md`.
+- **A variable named `state` in a Svelte component** clashes with the `$state` rune's type-checking. Use another name.
 
 ## Known limits (not fixed)
 
+- **Push:**
+  - a notification lost to a server crash between the commit and the send isn't retried;
+  - turn and edit notifications for one story replace each other only within their kind;
+  - there's no per-kind opt-out (all or nothing per device);
+  - `syncPush` can't remove the server row of a subscription that another user turned on (it cancels the browser side; the row goes at the next 410).
+  - **a browser that loses its subscription goes off silently**: the switch shows off, and nothing tells the user. If this happens on phones, the fix is for `syncPush` to re-subscribe when the device's owner matches and permission is still granted (not built).
 - **Live updates:**
   - a stream outlives its login until the tab hides or reloads;
   - there are extra refetches;
   - a hidden tab's title doesn't change;
-  - single server only, which production is.
+  - single server only.
 - **The PDF:**
   - the date is UTC;
   - it covers Latin only (Turkish included);
-  - the title and drop cap are slightly heavier than in the browser;
-  - drop caps can differ from the reader for text that starts with an emoji or Greek.
-- **Withdrawn requests:** after a withdraw, the member's list can show that part's previous answered request again.
+  - the title and drop cap are slightly heavier than in the browser.
+- **Withdrawn requests:** the member's list can show that part's previous answered request again.
 - **Removing a member renumbers and recolours** the authors after them.
 - **The skip guards the turn number, not the person.**
-- **Re-sending the same pending edit text makes a new request ID.**
-- **`/login` while logged in:** the address stays on `/login` until `/api/me` answers.
-- **The sign-up code has no rate limiting** (scope rule), so it should stay long enough not to be guessed.
-- **`npm audit`** still lists advisories that need major upgrades (Vite, Vitest, Kit 3). They're dev-only, or in Kit features a static build doesn't use.
+- **The sign-up code has no rate limiting** (scope rule).
+- **`npm audit`:** advisories that need major upgrades (Vite, Vitest, Kit 3) remain.
 
 ## Unchanged from before
 
 - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`). DB tests never delete rows.
 - **Handler test helpers:**
-  - `newTestApp`, `newLiveApp`, and the new `testConfig()` (copy it, change a field, and build an app with `routes.NewApp`);
-  - `newPlayer`, `createStory`, `writeTurn`, `decodeStory`, `wantText`;
-  - the edit helpers in `edits_test.go`;
-  - `get`/`wantPDF`/`endStory`;
+  - `newTestApp`, `newLiveApp`, and the new `newPushApp` (returns a `pushRecorder`), plus `pushConfig(t)` (an app with VAPID keys) and `testConfig()`. `routes.NewApp` now takes `(cfg, hub, pusher)`;
+  - `newPlayer`, `createStory`, `writeTurn`, `decodeStory`;
+  - the edit helpers;
   - `listen`/`want`/`none`.
 - **Never request an authenticated `/api/events`** through `send` or `app.Test`.
-- **Every new API error code** goes in four places: the constant in `handler.go`, `docs/api.md`, `errors.ts`, and en+tr.
+- **Every new API error code** goes in four places: `handler.go`, `docs/api.md`, `errors.ts`, and en+tr.
 - **Every new string** goes in both locale files.
 - **`npm run format` then `npm run lint`.**
-- **Restart the local backend after Go changes.**
-- **Dev test data** (users `P3_Alice`/`P3_Bob`/`P3_Cem`, password `password123`, stories 1–15) is still in the dev DB. The clean-up SQL is in the Phase 11 handoff (`git show 04bb9e7:docs/handoff.md`).
-- **The password manager is disabled** in Chrome. If buttons seem dead right after signup, it's been re-enabled.
+- **Deploying:** `./deploy/deploy.sh`, about 1 min. Never `docker compose down -v` in `~/story-teller`.
+- **Dev test data:** users `P3_Alice`/`P3_Bob`/`P3_Cem`, password `password123`.

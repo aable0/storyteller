@@ -200,14 +200,14 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [x] **Every page is checked** at about 390 px and on desktop, in both languages, with the keyboard (visible focus, labels).
 - [x] **Tests.**
 
-### Phase 12: Deploy 🌐
+### Phase 12: Deploy 🌐 ✅
 - [x] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …). → a single server with Docker Compose, behind Caddy (`docs/deploy.md`).
 - [x] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
-- [ ] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
+- [x] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
 - [x] Automated database backups. The stories are the whole point of the app, so don't lose them.
 - [x] CI (GitHub Actions): `go vet`, `go test`, `npm run check`, `npm run lint` and `npm test` on every push.
 
-### Phase 13: Web Push notifications (PWA) 🔔
+### Phase 13: Web Push notifications (PWA) 🔔 ✅
 Comes after Deploy because phone push needs HTTPS, and iOS only delivers web push to an app added to the home screen. So it can only be tested properly on a deployed app.
 - [x] **PWA basics:** a web app manifest, icons and a service worker, plus a note for iOS users about "Add to Home Screen".
 - [x] **Settings:**
