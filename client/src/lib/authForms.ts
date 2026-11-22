@@ -6,7 +6,9 @@
 // used here, so a message reads the same whichever side caught it.
 
 export type LoginField = 'username' | 'password';
-export type SignupField = 'username' | 'email' | 'password' | 'repeatPassword';
+// `code` is the shared sign-up code. Only the server knows whether one is
+// needed (REGISTRATION_CODE), so the form never checks it itself.
+export type SignupField = 'username' | 'email' | 'password' | 'repeatPassword' | 'code';
 
 /** Error codes per field; a field without a problem has no entry. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
@@ -59,6 +61,8 @@ export function signupErrorField(code: string): SignupField | null {
 		case 'password_too_short':
 		case 'password_too_long':
 			return 'password';
+		case 'registration_code_invalid':
+			return 'code';
 		default:
 			return null;
 	}

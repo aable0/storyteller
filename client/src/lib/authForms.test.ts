@@ -5,7 +5,8 @@ const valid = {
 	username: 'P3_Alice',
 	email: 'alice@example.com',
 	password: 'password123',
-	repeatPassword: 'password123'
+	repeatPassword: 'password123',
+	code: ''
 };
 
 describe('checkLogin', () => {
@@ -23,8 +24,14 @@ describe('checkSignup', () => {
 		expect(checkSignup(valid)).toEqual({});
 	});
 
+	it('leaves the sign-up code to the server (it may not need one)', () => {
+		expect(checkSignup({ ...valid, code: '' }).code).toBeUndefined();
+	});
+
 	it('asks for every field', () => {
-		expect(checkSignup({ username: '', email: '', password: '', repeatPassword: '' })).toEqual({
+		expect(
+			checkSignup({ username: '', email: '', password: '', repeatPassword: '', code: '' })
+		).toEqual({
 			username: 'field_required',
 			email: 'field_required',
 			password: 'field_required',
@@ -77,6 +84,7 @@ describe('signupErrorField', () => {
 		expect(signupErrorField('username_taken')).toBe('username');
 		expect(signupErrorField('email_taken')).toBe('email');
 		expect(signupErrorField('password_too_long')).toBe('password');
+		expect(signupErrorField('registration_code_invalid')).toBe('code');
 		expect(signupErrorField('network_error')).toBeNull();
 	});
 });

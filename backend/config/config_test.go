@@ -92,6 +92,24 @@ func TestFromEnvDefaults(t *testing.T) {
 			},
 		},
 		{
+			name:      "REGISTRATION_CODE unset means open signup",
+			overrides: map[string]string{"REGISTRATION_CODE": unset},
+			check: func(t *testing.T, cfg Config) {
+				if cfg.RegistrationCode != "" {
+					t.Errorf("RegistrationCode = %q, want empty", cfg.RegistrationCode)
+				}
+			},
+		},
+		{
+			name:      "REGISTRATION_CODE is trimmed",
+			overrides: map[string]string{"REGISTRATION_CODE": "  tea party \n"},
+			check: func(t *testing.T, cfg Config) {
+				if cfg.RegistrationCode != "tea party" {
+					t.Errorf("RegistrationCode = %q, want %q", cfg.RegistrationCode, "tea party")
+				}
+			},
+		},
+		{
 			name:      "CORS origins are split and trimmed",
 			overrides: map[string]string{"CORS_ORIGINS": " http://localhost:5173 , https://example.com/ ,"},
 			check: func(t *testing.T, cfg Config) {

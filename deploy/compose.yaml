@@ -41,6 +41,8 @@ services:
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
       PRODUCTION: "true" # Secure cookies (HTTPS only)
       CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
+      # The friends' shared sign-up code; empty would let anyone sign up.
+      REGISTRATION_CODE: ${REGISTRATION_CODE:?set REGISTRATION_CODE in .env}
     read_only: true
     cap_drop:
       - ALL

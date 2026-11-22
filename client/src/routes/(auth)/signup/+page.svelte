@@ -21,7 +21,8 @@
 		username: '',
 		email: '',
 		password: '',
-		repeatPassword: ''
+		repeatPassword: '',
+		code: ''
 	});
 	// Error *codes* per field, and one for the form (e.g. the server
 	// couldn't be reached); the texts are looked up when shown.
@@ -39,7 +40,8 @@
 		username: 'username',
 		email: 'email',
 		password: 'password',
-		repeatPassword: 'repeat-password'
+		repeatPassword: 'repeat-password',
+		code: 'signup-code'
 	};
 
 	function focusFirstProblem() {
@@ -63,7 +65,12 @@
 		submitting = true;
 		const result = await api<{ user: User }>('/api/register', {
 			method: 'POST',
-			body: { username: form.username, email: form.email, password: form.password }
+			body: {
+				username: form.username,
+				email: form.email,
+				password: form.password,
+				code: form.code
+			}
 		});
 		submitting = false;
 
@@ -134,6 +141,20 @@
 		bind:value={form.repeatPassword}
 		error={errorFor('repeatPassword')}
 		oninput={() => (fieldErrors.repeatPassword = undefined)}
+	/>
+	<!-- The friends share one code (REGISTRATION_CODE on the server), so
+	     strangers who find the site can't sign up. Not `required`: when the
+	     server has no code, it ignores this field. -->
+	<TextField
+		id={ids.code}
+		label={m.signup_code_label()}
+		hint={m.signup_code_hint()}
+		autocomplete="off"
+		autocapitalize="none"
+		spellcheck={false}
+		bind:value={form.code}
+		error={errorFor('code')}
+		oninput={() => (fieldErrors.code = undefined)}
 	/>
 	{#if errorCode}
 		<Notice tone="error">{errorMessage(errorCode)}</Notice>

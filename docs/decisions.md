@@ -321,3 +321,13 @@ Every page already renders in the browser (`ssr = false`), so a Node server woul
 **2026-11-22: The API image is a static Go binary on `distroless/static:nonroot`.**
 It has no shell and no package manager, and runs as a non-root user with a read-only filesystem. The migrations and PDF fonts are already embedded with `go:embed`, so the binary is the whole app (the image is about 27 MB).
 
+**2026-11-22: Signup needs a shared code (`REGISTRATION_CODE`).**
+The site is on the public internet, and before this anyone who found it could make an account. The friends share one code, typed in an extra signup field.
+- **Compose:** the production file refuses to start without a code. In development it's optional, and empty means open signup.
+- **The check:** the server compares the trimmed code in constant time, after the field checks and before bcrypt, and answers `403 registration_code_invalid`.
+- **Alternatives considered:**
+  - **Leaving signup open:** stories are members-only anyway, but anyone could create accounts.
+  - **A switch to turn signup off:** new friends would need the owner to flip it back on.
+  - **Letting an invite link stand in for the code:** neater, but more code. Reconsider it if typing the code annoys people.
+- **No rate limiting** (scope rule), so the code should be long enough not to guess: a few words beats four characters.
+

@@ -28,6 +28,9 @@ type Config struct {
 	Production  bool     // PRODUCTION; true makes cookies Secure (HTTPS only)
 	Port        string   // PORT
 	CORSOrigins []string // CORS_ORIGINS, comma-separated
+	// RegistrationCode (REGISTRATION_CODE) is the code a new user must
+	// give to sign up, shared among the friends. Empty means anyone can.
+	RegistrationCode string
 }
 
 // Load reads backend/.env (if it exists) into the environment and then
@@ -81,6 +84,10 @@ func FromEnv() (Config, error) {
 		problems = append(problems, err)
 	}
 	cfg.CORSOrigins = origins
+
+	// Optional. Surrounding spaces are dropped, as they are from the code
+	// people type, so a stray space in .env can't lock everyone out.
+	cfg.RegistrationCode = strings.TrimSpace(os.Getenv("REGISTRATION_CODE"))
 
 	if len(problems) > 0 {
 		return Config{}, errors.Join(problems...)

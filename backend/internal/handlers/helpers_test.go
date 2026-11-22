@@ -32,11 +32,17 @@ func newTestApp() *fiber.App {
 // so a test can listen to the events it sends.
 func newLiveApp() (*fiber.App, *live.Hub) {
 	hub := live.NewHub()
-	return routes.NewApp(config.Config{
+	return routes.NewApp(testConfig(), hub), hub
+}
+
+// testConfig is the configuration the test apps use. A test that needs
+// a different setting changes its copy and builds its own app.
+func testConfig() config.Config {
+	return config.Config{
 		SecretKey:   testSecret,
 		Production:  false,
 		CORSOrigins: []string{"http://localhost:5173"},
-	}, hub), hub
+	}
 }
 
 type result struct {

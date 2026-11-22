@@ -37,6 +37,7 @@ Error:
 | `unauthenticated`     | 401    | A protected endpoint was called without a valid login cookie. Log in again |
 | `username_taken`      | 409    | Another account has this username (case doesn't matter) |
 | `email_taken`         | 409    | Another account has this email (case doesn't matter) |
+| `registration_code_invalid` | 403 | Signup needs the shared code (`REGISTRATION_CODE`), and it's missing or wrong |
 | `not_found`           | 404    | No endpoint at this path |
 | `method_not_allowed`  | 405    | The path exists, but not for this HTTP method (e.g. `POST /api/me`) |
 | `body_too_large`      | 413    | The request body is over the 4 MB limit (rejected before any endpoint runs) |
@@ -73,13 +74,16 @@ Creates a user and logs them in.
 
 Request:
 ```json
-{ "username": "alice", "email": "alice@example.com", "password": "secret123" }
+{ "username": "alice", "email": "alice@example.com", "password": "secret123", "code": "tea party" }
 ```
+
+`code` is the friends' shared sign-up code. It's only checked when the server has one (`REGISTRATION_CODE`), and is ignored otherwise.
 
 | Status | Body | When |
 | ------ | ---- | ---- |
 | 200    | `{ "success": true, "message": "User alice registered successfully", "user": { "id": 1, "username": "alice", "email": "alice@example.com" } }` + sets `jwt` cookie | Created |
 | 400    | `invalid_body` / `invalid_username` / `invalid_email` / `password_too_short` / `password_too_long` | Input breaks a rule below. Only the first problem is reported |
+| 403    | `registration_code_invalid` | The server has a sign-up code and `code` doesn't match it (surrounding spaces ignored, case matters). Checked after the rules below |
 | 409    | `username_taken` / `email_taken` | Already registered, ignoring case |
 | 500    | `internal_error` | Database or token error |
 

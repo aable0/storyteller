@@ -15,6 +15,7 @@ const messages: Record<string, () => string> = {
 	password_too_long: m.error_password_too_long,
 	username_taken: m.error_username_taken,
 	email_taken: m.error_email_taken,
+	registration_code_invalid: m.error_registration_code_invalid,
 	not_found: m.error_not_found,
 	method_not_allowed: m.error_method_not_allowed,
 	body_too_large: m.error_body_too_large,

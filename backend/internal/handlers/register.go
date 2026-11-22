@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 
 	"storyteller/internal/db"
 
@@ -14,6 +16,9 @@ type registerRequest struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// Code is the shared signup code. Only checked when the server has
+	// one (REGISTRATION_CODE); otherwise it's ignored.
+	Code string `json:"code"`
 }
 
 // Register creates a user and logs them in by setting the auth cookie.
@@ -28,6 +33,12 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 	req, verr := validateRegister(req)
 	if verr != nil {
 		return errorResponse(c, fiber.StatusBadRequest, verr.code, verr.message)
+	}
+
+	// After the field checks, so the form can show those first, and
+	// before bcrypt, so a wrong code costs nothing.
+	if !h.registrationCodeOK(req.Code) {
+		return errorResponse(c, fiber.StatusForbidden, codeRegistrationCodeInvalid, "The sign-up code is wrong")
 	}
 
 	hash, err := HashPassword(req.Password)
@@ -60,4 +71,16 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 		"message": fmt.Sprintf("User %s registered successfully", user.Username),
 		"user":    user,
 	})
+}
+
+// registrationCodeOK reports whether code lets someone sign up: always
+// when the server has no code, otherwise when it matches (ignoring
+// surrounding spaces). The comparison takes the same time however much of
+// the code is right, so timing doesn't give it away letter by letter.
+func (h *Handler) registrationCodeOK(code string) bool {
+	want := h.cfg.RegistrationCode
+	if want == "" {
+		return true
+	}
+	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(want)) == 1
 }

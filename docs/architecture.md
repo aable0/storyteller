@@ -69,6 +69,7 @@ Settings come from environment variables. In development they're read from `back
 | `PRODUCTION`   | no       | `true`  | `true`/`false`. When `true`, cookies are `Secure` (HTTPS only). Unset means production, so forgetting it is the safe mistake |
 | `PORT`         | no       | `3000`  | 1–65535 |
 | `CORS_ORIGINS` | yes      |         | Comma-separated exact origins, e.g. `http://localhost:5173`. `*` is rejected because the API uses credentialed (cookie) requests |
+| `REGISTRATION_CODE` | no  | empty   | The friends' shared sign-up code. When set, `POST /api/register` needs it in `code`; empty means anyone can sign up. Surrounding spaces are trimmed |
 
 ### Authentication flow
 

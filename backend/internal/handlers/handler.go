@@ -37,11 +37,14 @@ const (
 	codePasswordTooLong    = "password_too_long"
 	codeUsernameTaken      = "username_taken"
 	codeEmailTaken         = "email_taken"
-	codeNotFound           = "not_found"
-	codeMethodNotAllowed   = "method_not_allowed"
-	codeBodyTooLarge       = "body_too_large"
-	codeBadRequest         = "bad_request"
-	codeInternal           = "internal_error"
+	// Signup needs the shared code (REGISTRATION_CODE), and it was wrong
+	// or missing (Phase 12).
+	codeRegistrationCodeInvalid = "registration_code_invalid"
+	codeNotFound                = "not_found"
+	codeMethodNotAllowed        = "method_not_allowed"
+	codeBodyTooLarge            = "body_too_large"
+	codeBadRequest              = "bad_request"
+	codeInternal                = "internal_error"
 
 	// Stories (Phase 3)
 	codeInvalidTitle               = "invalid_title"
