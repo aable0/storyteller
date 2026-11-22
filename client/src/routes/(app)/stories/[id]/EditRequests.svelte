@@ -1,12 +1,16 @@
 <script lang="ts">
-	// Edit requests, beside the story. The host sees the pending ones and
-	// answers them; anyone else sees how theirs were answered. The server
-	// only sends each user the requests they may see.
+	// Edit requests, in Story info. The host sees the pending ones, with
+	// what each would change marked word by word, and answers them.
+	// Anyone else sees how theirs were answered, and can withdraw one
+	// that's still waiting. The server only sends each user the requests
+	// they may see.
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { session } from '$lib/session.svelte';
 	import { editStatusText, type EditRequest, type Story } from '$lib/stories';
+	import { wordDiff } from '$lib/wordDiff';
+	import Button from '../../../../components/ui/Button.svelte';
 
 	interface Props {
 		story: Story;
@@ -25,7 +29,7 @@
 		return story.contributions.find((part) => part.turn === turn)?.text ?? '';
 	}
 
-	async function decide(request: EditRequest, verb: 'approve' | 'reject') {
+	async function send(request: EditRequest, verb: 'approve' | 'reject' | 'withdraw') {
 		if (busy) return;
 		busy = true;
 		errorCode = '';
@@ -50,65 +54,78 @@
 	}
 </script>
 
-{#if story.editRequests.length > 0 || errorCode}
-	<section id="edit-requests">
+{#if story.editRequests.length > 0}
+	<!-- tabindex: the "N edit requests are waiting" notice moves focus here
+	     on a wide screen, where this is always in view. -->
+	<section id="edit-requests" tabindex="-1" aria-labelledby="edit-requests-title">
 		{#if isHost}
-			<h2 class="text-lg font-semibold">
+			<h3 id="edit-requests-title" class="text-control font-semibold text-ink">
 				{m.story_requests_title({ count: story.editRequests.length })}
-			</h2>
-			<ul class="mt-2 space-y-3">
+			</h3>
+			<ul class="mt-1 divide-y divide-line">
 				{#each story.editRequests as request (request.id)}
-					<li class="space-y-2 rounded-md bg-gray-900 px-3 py-2 text-sm">
-						<p class="text-gray-400">
+					<li class="space-y-2 py-3">
+						<p class="text-sm text-muted">
 							{m.story_requests_from({
 								username: request.requester.username,
 								number: request.turn
 							})}
 						</p>
-						<p class="break-words">
-							<span class="text-gray-500">{m.story_requests_current()}</span>
-							<span class="whitespace-pre-wrap font-serif text-gray-400 line-through"
-								>{currentText(request.turn)}</span
-							>
-						</p>
-						<p class="break-words">
-							<span class="text-gray-500">{m.story_edit_proposed()}</span>
-							<span class="whitespace-pre-wrap font-serif">{request.proposedText}</span>
+						<!-- One text with the changes marked: removed words struck
+						     through, added ones underlined in sage. Screen readers
+						     hear "removed:" and "added:" before them. Written without
+						     gaps between the tags: the parts carry their own spaces. -->
+						<p class="break-words font-serif text-story text-ink">
+							{#each wordDiff(currentText(request.turn), request.proposedText ?? '') as part, i (i)}{#if part.kind === 'removed'}<del
+										class="whitespace-pre-wrap text-muted"
+										><span class="sr-only">{m.story_requests_removed() + ' '}</span>{part.text}</del
+									>{:else if part.kind === 'added'}<ins
+										class="whitespace-pre-wrap text-accent underline decoration-accent decoration-2 underline-offset-4"
+										><span class="sr-only">{m.story_requests_added() + ' '}</span>{part.text}</ins
+									>{:else}<span class="whitespace-pre-wrap">{part.text}</span>{/if}{/each}
 						</p>
 						<div class="flex flex-wrap gap-2">
-							<button
-								class="btn btn-blue text-sm"
-								onclick={() => decide(request, 'approve')}
-								disabled={busy}
-							>
+							<Button variant="primary" {busy} onclick={() => send(request, 'approve')}>
 								{m.story_requests_approve()}
-							</button>
-							<button
-								class="btn btn-secondary text-sm"
-								onclick={() => decide(request, 'reject')}
-								disabled={busy}
-							>
+							</Button>
+							<Button disabled={busy} onclick={() => send(request, 'reject')}>
 								{m.story_requests_reject()}
-							</button>
+							</Button>
 						</div>
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<h2 class="text-lg font-semibold">{m.story_requests_mine_title()}</h2>
-			<ul class="mt-2 space-y-1 text-sm">
+			<h3 id="edit-requests-title" class="text-control font-semibold text-ink">
+				{m.story_requests_mine_title()}
+			</h3>
+			<ul class="mt-1 divide-y divide-line">
 				{#each story.editRequests as request (request.id)}
-					<li class="rounded-md bg-gray-900 px-3 py-2">
-						<span class="text-gray-400">{m.story_requests_turn({ number: request.turn })}:</span>
-						<span class={request.status === 'pending' ? 'text-amber-300' : ''}>
-							{editStatusText(request.status)}
+					<li class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
+						<span class="min-w-0 flex-1">
+							<span class="text-muted">{m.story_requests_turn({ number: request.turn })}:</span>
+							<span class={request.status === 'pending' ? 'text-warning' : 'text-ink'}>
+								{editStatusText(request.status)}
+							</span>
 						</span>
+						{#if request.status === 'pending'}
+							<Button
+								variant="ghost"
+								disabled={busy}
+								aria-label={m.story_requests_withdraw_label({ number: request.turn })}
+								onclick={() => send(request, 'withdraw')}
+							>
+								{m.story_requests_withdraw()}
+							</Button>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		{/if}
-		{#if errorCode}
-			<p role="alert" class="mt-2 text-sm text-red-400">{errorMessage(errorCode)}</p>
-		{/if}
 	</section>
+{/if}
+<!-- Outside the section: after a failed answer the request may be gone,
+     and the list with it (no "Edit requests (0)" heading). -->
+{#if errorCode}
+	<p role="alert" class="text-sm text-danger">{errorMessage(errorCode)}</p>
 {/if}

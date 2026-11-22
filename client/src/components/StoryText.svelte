@@ -18,7 +18,7 @@
 		authors: { username: string }[];
 		/** Colour each part by its author, with numbers and a legend. */
 		showAuthors?: boolean;
-		/** Highlight the newest part (the story page does, to show what changed). */
+		/** Underline the newest part (the story page does, to show what changed). */
 		highlightLast?: boolean;
 		variant?: 'dark' | 'paper';
 		/** Extra classes for the prose paragraph, e.g. a drop cap. */
@@ -46,7 +46,9 @@
 	</div>
 {/if}
 
-<!-- Hovering a part shows its author. Only the spans keep line breaks
+<!-- The newest part is underlined in sage: a shape, not only a colour,
+     and it stays readable across line breaks (a background didn't).
+     Hovering a part shows its author. Only the spans keep line breaks
      (pre-wrap): on the <p> it would also show this template's
      indentation as spaces. An edited part says so in its hover title.
      A screen reader hears "alice:" instead of the visual number. -->
@@ -59,12 +61,14 @@
 				: contribution.author.username}
 			class="whitespace-pre-wrap {n ? authorColour(n, variant).text : ''} {highlightLast &&
 			i === contributions.length - 1
-				? 'rounded bg-blue-950'
+				? 'underline decoration-accent decoration-[1.5px] underline-offset-[5px]'
 				: ''}"
 			>{#if n}<sup aria-hidden="true" class="mr-0.5 font-sans text-[0.65em] font-semibold">{n}</sup
-				><span class="sr-only">{contribution.author.username}: </span>{/if}{contribution.text}</span
+				><span class="sr-only">{`${contribution.author.username}: `}</span
+				>{/if}{contribution.text}</span
 		>{#if n && showEdited && contribution.editedAt}{' '}<span
-				class="font-sans text-xs text-gray-500">({m.story_edited()})</span
+				class="font-sans text-meta {variant === 'paper' ? 'text-stone-600' : 'text-muted'}"
+				>({m.story_edited()})</span
 			>
 		{/if}{' '}
 	{/each}

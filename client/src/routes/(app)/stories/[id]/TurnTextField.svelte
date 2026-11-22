@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The text box for a story part, with the story's limit checked while
 	// typing: used for writing a turn (WriteTurn) and for editing one
-	// (EditParts). The form around it sends the text.
+	// (EditParts). The form around it sends the text. It's in the story's
+	// serif font, so what you type looks like what you're continuing.
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import {
@@ -12,6 +13,8 @@
 		trimLikeServer,
 		type Story
 	} from '$lib/stories';
+	import TextArea from '../../../../components/ui/TextArea.svelte';
+	import TextField from '../../../../components/ui/TextField.svelte';
 
 	interface Props {
 		story: Pick<Story, 'limitType' | 'limitChars'>;
@@ -34,16 +37,18 @@
 		value = $bindable(),
 		errorCode = $bindable(),
 		onsend,
-		rows = 5
+		rows = 3
 	}: Props = $props();
 
 	const count = $derived(charCount(trimLikeServer(value)));
 	const max = $derived(maxTurnLength(story));
 	const liveError = $derived(liveTurnError(story, value));
+	const error = $derived(errorCode || liveError ? errorMessage(errorCode || liveError) : '');
 	const manySentences = $derived(story.limitType === 'sentence' && looksLikeManySentences(value));
 
 	// In a sentence, line breaks aren't allowed, so Enter sends instead.
-	// Elsewhere Ctrl+Enter (or Cmd+Enter) sends.
+	// Elsewhere Ctrl+Enter (or Cmd+Enter) sends. (A one-word box is an
+	// <input>, where Enter submits the form anyway.)
 	function handleKeydown(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
 		if (event.key !== 'Enter' || event.isComposing) return;
 		const sends = story.limitType === 'sentence' ? !event.shiftKey : event.ctrlKey || event.metaKey;
@@ -54,39 +59,32 @@
 	}
 </script>
 
-<label for={id} class="block font-medium">{label}</label>
 {#if story.limitType === 'word'}
-	<input
+	<TextField
 		{id}
+		{label}
+		serif
 		bind:value
 		oninput={() => (errorCode = '')}
 		placeholder={m.story_write_placeholder_word()}
 		autocomplete="off"
-		class="block w-full rounded-md border-0 px-2 py-2 text-gray-900 ring-1 ring-inset ring-gray-300"
+		autocapitalize="off"
+		{error}
 	/>
 {:else}
-	<textarea
+	<TextArea
 		{id}
+		{label}
+		serif
 		bind:value
 		oninput={() => (errorCode = '')}
 		onkeydown={handleKeydown}
 		placeholder={m.story_write_placeholder()}
 		rows={story.limitType === 'sentence' ? 2 : rows}
-		class="block w-full rounded-md border-0 px-2 py-2 text-gray-900 ring-1 ring-inset ring-gray-300"
-	></textarea>
+		{error}
+		hint={manySentences ? m.story_write_many_sentences() : ''}
+		hintTone="warning"
+		counter={m.story_write_counter({ count, max })}
+		counterOver={count > max}
+	/>
 {/if}
-
-<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-sm">
-	<div class="min-w-0 flex-1 space-y-1">
-		{#if errorCode || liveError}
-			<p role="alert" class="text-red-400">{errorMessage(errorCode || liveError)}</p>
-		{:else if manySentences}
-			<p class="text-yellow-300">{m.story_write_many_sentences()}</p>
-		{/if}
-	</div>
-	{#if story.limitType !== 'word'}
-		<span class="shrink-0 tabular-nums {count > max ? 'text-red-400' : 'text-gray-400'}">
-			{m.story_write_counter({ count, max })}
-		</span>
-	{/if}
-</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { liveUpdates } from '$lib/liveUpdates.svelte';
 	import { m } from '$lib/paraglide/messages';
@@ -7,6 +7,7 @@
 	import { waitingFor } from '$lib/stories';
 	import AccountMenu from '../../components/AccountMenu.svelte';
 	import Badge from '../../components/ui/Badge.svelte';
+	import Button from '../../components/ui/Button.svelte';
 	import Notice from '../../components/ui/Notice.svelte';
 
 	let { children, data } = $props();
@@ -32,6 +33,18 @@
 	function isActive(href: string): boolean {
 		const path = page.url.pathname;
 		return href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+	}
+
+	// "Try again" on the out-of-date notice: the pages also retry by
+	// themselves (every 20 s and on returning to the tab).
+	let retrying = $state(false);
+	async function retry() {
+		retrying = true;
+		try {
+			await invalidateAll();
+		} finally {
+			retrying = false;
+		}
 	}
 
 	async function handleLogout() {
@@ -88,7 +101,12 @@
 	     page shows what it loaded last (see the load functions). -->
 	{#if data.storiesStale || page.data.stale}
 		<div class="mb-6">
-			<Notice tone="warning">{m.refresh_stale()}</Notice>
+			<Notice tone="warning">
+				{m.refresh_stale()}
+				{#snippet action()}
+					<Button variant="ghost" busy={retrying} onclick={retry}>{m.error_page_retry()}</Button>
+				{/snippet}
+			</Notice>
 		</div>
 	{/if}
 	{@render children()}

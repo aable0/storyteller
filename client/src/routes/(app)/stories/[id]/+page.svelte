@@ -1,20 +1,20 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
 	import { autoRefresh } from '$lib/autoRefresh.svelte';
-	import { api } from '$lib/api';
-	import { page } from '$app/state';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import { session } from '$lib/session.svelte';
-	import { limitLabel } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
-	import CopyLink from '../../../../components/CopyLink.svelte';
 	import StoryText from '../../../../components/StoryText.svelte';
+	import Button from '../../../../components/ui/Button.svelte';
+	import Notice from '../../../../components/ui/Notice.svelte';
+	import PageError from '../../../../components/ui/PageError.svelte';
+	import Sheet from '../../../../components/ui/Sheet.svelte';
+	import ToggleButton from '../../../../components/ui/ToggleButton.svelte';
 	import EditParts from './EditParts.svelte';
-	import EditRequests from './EditRequests.svelte';
-	import Members from './Members.svelte';
-	import SkipTurn from './SkipTurn.svelte';
+	import StoryInfo from './StoryInfo.svelte';
 	import WriteTurn, { type TurnDraft } from './WriteTurn.svelte';
 
 	let { data } = $props();
@@ -27,44 +27,7 @@
 	const myTurn = $derived(turn !== null && turn.userId === session.user?.id);
 	// Blind mode only hides anything while the story is being written.
 	const blindActive = $derived(story?.visibility === 'blind' && story.status === 'active');
-
-	// Only the host gets the token, and joining is only possible while
-	// the story is active.
-	const inviteUrl = $derived(
-		story?.inviteToken && story.status === 'active'
-			? `${page.url.origin}/join/${story.inviteToken}`
-			: ''
-	);
-
-	// The host's controls (skip, remove, end) only exist while the story
-	// is active.
 	const isActiveHost = $derived(story?.status === 'active' && story.host.id === session.user?.id);
-	// Ending is permanent, so it takes two clicks: "End story", then
-	// "Yes, end it". An inline step instead of confirm(), which looks out
-	// of place and blocks the whole page.
-	let confirmingEnd = $state(false);
-	let ending = $state(false);
-	let endErrorCode = $state('');
-
-	async function endStory() {
-		if (!story) return;
-		ending = true;
-		endErrorCode = '';
-		const result = await api(`/api/stories/${story.id}/end`, { method: 'POST' });
-		ending = false;
-		if (!result.ok) {
-			endErrorCode = result.code;
-			// The story changed since the page loaded (e.g. it was ended in
-			// another tab): show its current state.
-			if (['story_finished', 'not_host', 'story_not_found'].includes(result.code)) {
-				confirmingEnd = false;
-				await refresh();
-			}
-			return;
-		}
-		confirmingEnd = false;
-		await refresh();
-	}
 
 	// "Edit my parts" mode: only while the story is active and you have a
 	// part you can see. It turns itself off (without losing the choice)
@@ -78,6 +41,11 @@
 	// host the pending ones).
 	const pendingForHost = $derived(isActiveHost ? (story?.editRequests.length ?? 0) : 0);
 
+	// "Story info": a sheet on phones (open or not), a panel that's always
+	// shown from `lg` (Tailwind's breakpoint, as in ui/Sheet).
+	let infoOpen = $state(false);
+	const wide = new MediaQuery('min-width: 1024px');
+
 	let showAuthors = $state(false);
 	// Your half-written turn lives here, not in WriteTurn, so it isn't
 	// lost if the box closes (the host skipped your turn) before you send.
@@ -88,9 +56,12 @@
 	let removing = $state(false);
 	let editSending = $state(false);
 	let deciding = $state(false);
+	let ending = $state(false);
+
+	let textSection = $state<HTMLElement>();
 
 	// Reruns the page's load function to fetch the latest version of the
-	// story (after this page's own actions, and the Refresh button).
+	// story (after this page's own actions).
 	async function refresh() {
 		refreshing = true;
 		try {
@@ -102,10 +73,37 @@
 		}
 	}
 
+	function toggleEditMode() {
+		editMode = !editMode;
+		// The list replaces the story on the page: close the sheet so it
+		// can be seen (EditParts moves focus to its "Done editing" bar).
+		infoOpen = false;
+		if (!editMode) void focusText();
+	}
+
+	async function focusText() {
+		await tick();
+		textSection?.focus();
+	}
+
+	// The "N edit requests are waiting" notice: the requests are in Story
+	// info, which is a closed sheet on a phone and always shown on a wide
+	// screen.
+	async function showRequests() {
+		if (!wide.current) {
+			infoOpen = true;
+			return;
+		}
+		await tick();
+		const requests = document.getElementById('edit-requests');
+		requests?.scrollIntoView({ block: 'nearest' });
+		requests?.focus();
+	}
+
 	// SvelteKit reuses this page when you go from one story to another
 	// (e.g. with Back), so what belongs to one story must not carry over:
-	// an open "End story" confirmation or "Edit my parts" mode here, and
-	// the components' open panels (remove, skip, edit box), which the
+	// "Edit my parts" mode and the Story info sheet here, and the
+	// components' open panels (remove, skip, end, edit box), which the
 	// {#key} below recreates. The busy flags are reset too, in case a
 	// send was still running in the story you left.
 	let shownStoryId: number | undefined;
@@ -115,8 +113,7 @@
 			if (id === undefined || id === shownStoryId) return;
 			shownStoryId = id;
 			editMode = false;
-			confirmingEnd = false;
-			endErrorCode = '';
+			infoOpen = false;
 			sending = skipping = removing = editSending = deciding = ending = false;
 		});
 	});
@@ -145,73 +142,104 @@
 </svelte:head>
 
 {#if !story}
-	<p role="alert" class="text-red-400">{errorMessage(data.errorCode)}</p>
-	<a href="/" class="mt-4 inline-block text-gray-300 underline">{m.story_back()}</a>
+	<PageError code={data.errorCode} backHref="/" backLabel={m.story_back()} />
 {:else}
 	<!-- Recreated for another story (see shownStoryId above), not on a refresh. -->
 	{#key story.id}
-		<div class="flex flex-col gap-8 lg:flex-row lg:items-start">
-			<div class="min-w-0 flex-1 space-y-6">
-				<header>
-					<h1 class="break-words text-3xl font-bold">{story.title}</h1>
-					<p class="mt-1 text-sm text-gray-400">
-						{m.story_hosted_by({ username: story.host.username })} · {m.story_limit({
-							limit: limitLabel(story)
-						})}
-						<!-- Only while active: a finished blind story shows all its text. -->
-						{#if blindActive && story.blindWindow}
-							· {m.story_visibility_blind({ count: story.blindWindow })}
+		<div class="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-12">
+			<div class="mx-auto min-w-0 max-w-prose lg:mx-0">
+				<header class="space-y-3">
+					<!-- Where the story stands, and the two buttons that change
+					     the view. "Story info" only on phones: from lg it's the
+					     panel beside the story. -->
+					<div class="flex items-center gap-2">
+						<p
+							class="min-w-0 flex-1 text-control {myTurn
+								? 'font-semibold text-accent'
+								: 'text-muted'}"
+						>
+							{#if story.status === 'finished'}
+								{m.story_finished_banner()}
+							{:else if myTurn && turn}
+								{m.story_turn_yours({ number: turn.number })}
+							{:else if turn && turnHolder}
+								{m.story_waiting_for({ username: turnHolder.username, number: turn.number })}
+							{/if}
+						</p>
+						{#if story.contributions.length > 0}
+							<ToggleButton label={m.story_show_authors()} bind:pressed={showAuthors}>
+								<span aria-hidden="true" class="font-serif text-lg leading-none"
+									>A<sup class="font-sans text-[0.6em] font-semibold">12</sup></span
+								>
+							</ToggleButton>
 						{/if}
-					</p>
+						<div class="lg:hidden">
+							<Button
+								onclick={() => (infoOpen = true)}
+								aria-expanded={infoOpen}
+								aria-controls="story-info">{m.story_info()}</Button
+							>
+						</div>
+					</div>
+
+					{#if pendingForHost > 0}
+						<button
+							type="button"
+							onclick={showRequests}
+							class="flex min-h-11 w-full items-center gap-2 rounded-control text-left text-sm font-semibold text-warning hover:underline"
+						>
+							<span class="min-w-0 flex-1"
+								>{m.story_requests_waiting({ count: pendingForHost })}</span
+							>
+							<span aria-hidden="true">→</span>
+						</button>
+					{/if}
+
+					<h1 class="break-words font-serif text-title font-semibold text-ink">{story.title}</h1>
 				</header>
 
-				{#if story.status === 'finished'}
-					<p class="rounded-md border border-gray-700 bg-gray-900 px-4 py-3">
-						{m.story_finished_banner()}
-						<a href="/library/{story.id}" class="ml-1 whitespace-nowrap underline">
-							{m.story_read_in_library()}
-						</a>
-					</p>
-				{:else if myTurn}
-					<!-- A link down to the writing box, which a long story pushes far
-				     below the fold on a phone. -->
-					<p class="text-lg font-semibold text-blue-300">
-						<a href="#turn-text" class="hover:underline">{m.story_your_turn()} ↓</a>
-					</p>
-				{:else if turn && turnHolder}
-					<p class="text-gray-300">
-						{m.story_waiting_for({ username: turnHolder.username, number: turn.number })}
-					</p>
-				{/if}
+				<div class="mt-4 space-y-3">
+					{#if story.status === 'finished'}
+						<Notice tone="info">
+							<a
+								href="/library/{story.id}"
+								class="inline-flex min-h-11 items-center text-ink underline decoration-accent decoration-2 underline-offset-4"
+								>{m.story_read_in_library()} <span aria-hidden="true">&nbsp;→</span></a
+							>
+						</Notice>
+					{:else if !myTurn && turn}
+						<p class="text-sm text-muted">{m.story_waiting_note()}</p>
+					{/if}
+					{#if blindActive}
+						<Notice tone="info">
+							<span aria-hidden="true">🙈</span>
+							{m.story_blind_note()}
+						</Notice>
+					{/if}
+				</div>
 
-				{#if pendingForHost > 0}
-					<!-- The requests are in the sidebar, which a phone shows below
-				     the story. -->
-					<p class="text-amber-300">
-						<a href="#edit-requests" class="hover:underline"
-							>{m.story_requests_waiting({ count: pendingForHost })} ↓</a
-						>
-					</p>
-				{/if}
-
-				{#if blindActive}
-					<p class="text-sm text-gray-400">
-						<span aria-hidden="true">🙈</span>
-						{m.story_blind_note()}
-					</p>
-				{/if}
-
-				<section class="rounded-lg bg-gray-950 p-5 ring-1 ring-gray-800">
+				<section
+					bind:this={textSection}
+					tabindex="-1"
+					aria-label={m.story_text_label()}
+					class="mt-6 focus:outline-none"
+				>
 					{#if story.hiddenCount > 0}
-						<p class="mb-3 text-sm italic text-gray-500">
+						<p class="mb-4 text-sm italic text-muted">
 							<span aria-hidden="true">…</span>
 							{m.story_blind_hidden_count({ count: story.hiddenCount })}
 						</p>
 					{/if}
 					{#if story.contributions.length === 0}
-						<p class="italic text-gray-400">{m.story_empty()}</p>
+						<p class="font-serif text-story italic text-muted">{m.story_empty()}</p>
 					{:else if editMode && canEdit}
-						<EditParts {story} onchange={refresh} bind:busy={editSending} />
+						<EditParts
+							{story}
+							{showAuthors}
+							onchange={refresh}
+							ondone={toggleEditMode}
+							bind:busy={editSending}
+						/>
 					{:else}
 						<StoryText
 							contributions={story.contributions}
@@ -219,88 +247,31 @@
 							{showAuthors}
 							highlightLast
 							showEdited
-							proseClass="text-lg leading-relaxed"
+							proseClass="text-story text-ink"
 						/>
 					{/if}
 				</section>
 
-				{#if myTurn && turn}
+				<!-- Hidden while editing your parts, to leave the screen to the
+				     list; the half-written turn stays in `draft`. -->
+				{#if myTurn && turn && !(editMode && canEdit)}
 					<WriteTurn {story} turn={turn.number} bind:draft onchange={refresh} bind:busy={sending} />
-				{/if}
-
-				{#if story.contributions.length > 0}
-					<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-						<!-- The edit list already names every part's author. -->
-						{#if !(editMode && canEdit)}
-							<label class="flex items-center gap-2 text-sm text-gray-300">
-								<input type="checkbox" bind:checked={showAuthors} />
-								{m.story_show_authors()}
-							</label>
-						{/if}
-						{#if canEdit}
-							<button class="btn btn-secondary text-sm" onclick={() => (editMode = !editMode)}>
-								{editMode ? m.story_edit_done() : m.story_edit_toggle()}
-							</button>
-						{/if}
-					</div>
 				{/if}
 			</div>
 
-			<aside class="space-y-6 lg:w-72">
-				<Members {story} canRemove={isActiveHost} onchange={refresh} bind:busy={removing} />
-
-				<EditRequests {story} onchange={refresh} bind:busy={deciding} />
-
-				{#if inviteUrl}
-					<section>
-						<h2 class="text-lg font-semibold">{m.story_invite_title()}</h2>
-						<p class="mt-1 text-sm text-gray-400">{m.story_invite_hint()}</p>
-						<CopyLink url={inviteUrl} id="invite-link" label={m.story_invite_link_label()} />
-					</section>
-				{/if}
-
-				{#if isActiveHost && turn && turnHolder}
-					<SkipTurn
-						storyId={story.id}
-						turn={turn.number}
-						username={turnHolder.username}
-						own={myTurn}
-						onchange={refresh}
-						bind:busy={skipping}
-					/>
-				{/if}
-
-				{#if isActiveHost}
-					<section>
-						{#if confirmingEnd}
-							<p class="text-sm text-gray-300">{m.story_end_confirm()}</p>
-							<div class="mt-2 flex flex-wrap gap-2">
-								<button
-									class="btn bg-red-700 text-sm text-white hover:bg-red-800"
-									onclick={endStory}
-									disabled={ending}
-								>
-									{m.story_end_yes()}
-								</button>
-								<button class="btn btn-secondary text-sm" onclick={() => (confirmingEnd = false)}>
-									{m.story_end_cancel()}
-								</button>
-							</div>
-						{:else}
-							<button class="btn btn-secondary text-sm" onclick={() => (confirmingEnd = true)}>
-								{m.story_end_button()}
-							</button>
-						{/if}
-						{#if endErrorCode}
-							<p role="alert" class="mt-2 text-sm text-red-400">{errorMessage(endErrorCode)}</p>
-						{/if}
-					</section>
-				{/if}
-
-				<button class="btn btn-secondary text-sm" onclick={refresh} disabled={refreshing}>
-					{m.story_refresh()}
-				</button>
-			</aside>
+			<Sheet id="story-info" title={m.story_info()} closeLabel={m.ui_close()} bind:open={infoOpen}>
+				<StoryInfo
+					{story}
+					{editMode}
+					{canEdit}
+					ontoggleedit={toggleEditMode}
+					onchange={refresh}
+					bind:removing
+					bind:deciding
+					bind:skipping
+					bind:ending
+				/>
+			</Sheet>
 		</div>
 	{/key}
 {/if}

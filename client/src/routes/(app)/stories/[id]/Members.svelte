@@ -4,6 +4,9 @@
 	import { m } from '$lib/paraglide/messages';
 	import { session } from '$lib/session.svelte';
 	import type { Story } from '$lib/stories';
+	import Badge from '../../../../components/ui/Badge.svelte';
+	import InlineConfirm from '../../../../components/ui/InlineConfirm.svelte';
+	import RadioGroup from '../../../../components/ui/RadioGroup.svelte';
 
 	interface Props {
 		story: Story;
@@ -27,10 +30,10 @@
 	let block = $state(false);
 	let errorCode = $state('');
 
-	function openRemove(id: number) {
-		removingId = id;
-		block = false;
-		errorCode = '';
+	// One member's question is open at a time: opening another closes it.
+	function setRemoving(id: number, open: boolean) {
+		if (open) removingId = id;
+		else if (removingId === id) removingId = null;
 	}
 
 	async function remove() {
@@ -58,77 +61,66 @@
 	}
 </script>
 
-<section>
-	<h2 class="text-lg font-semibold">{m.story_members_title()}</h2>
-	<ol class="mt-2 space-y-1">
+<section aria-labelledby="members-title">
+	<h3 id="members-title" class="text-control font-semibold text-ink">
+		{m.story_members_title()}
+	</h3>
+	<ol class="mt-1 divide-y divide-line">
 		{#each story.members as member, index (member.id)}
 			{@const writing = turnUserId === member.id}
-			{@const removable = canRemove && member.id !== story.host.id && removingId !== member.id}
-			<li
-				class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 {writing
-					? 'bg-blue-950 ring-1 ring-blue-700'
-					: 'bg-gray-900'}"
-			>
+			{@const removable = canRemove && member.id !== story.host.id}
+			{@const open = removingId === member.id}
+			<li class="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
 				<!-- Numbered by place in the list, not by position: positions
 				     keep gaps after someone is removed (1, 3, 4). -->
-				<span class="w-5 shrink-0 text-right text-sm text-gray-500">{index + 1}.</span>
-				<span class="break-all">{member.username}</span>
+				<span class="w-5 shrink-0 text-right text-sm tabular-nums text-muted">{index + 1}</span>
+				<span class="min-w-0 break-all text-ink">{member.username}</span>
 				{#if member.id === story.host.id}
-					<span class="badge">{m.story_member_host()}</span>
+					<Badge>{m.story_member_host()}</Badge>
 				{/if}
 				{#if member.id === session.user?.id}
-					<span class="badge">{m.story_member_you()}</span>
+					<Badge>{m.story_member_you()}</Badge>
 				{/if}
-				{#if writing || removable}
-					<span class="ml-auto flex shrink-0 items-center gap-2">
-						{#if writing}
-							<span class="text-xs text-blue-300">{m.story_member_writing()}</span>
-						{/if}
-						{#if removable}
-							<button
-								class="rounded px-2 py-0.5 text-xs text-gray-400 hover:bg-gray-800 hover:text-red-300"
-								aria-label={m.story_remove_label({ username: member.username })}
-								onclick={() => openRemove(member.id)}
-							>
-								{m.story_remove_button()}
-							</button>
-						{/if}
-					</span>
+				{#if writing}
+					<span class="text-sm font-semibold text-accent">{m.story_member_writing()}</span>
 				{/if}
-
-				{#if removingId === member.id}
-					<div class="basis-full space-y-2 pt-2">
-						<p class="text-sm text-gray-300">
-							{m.story_remove_confirm({ username: member.username })}
-						</p>
-						<fieldset class="space-y-1 text-sm">
-							<label class="flex items-start gap-2">
-								<input type="radio" class="mt-1" bind:group={block} value={false} />
-								{m.story_remove_allow_rejoin()}
-							</label>
-							<label class="flex items-start gap-2">
-								<input type="radio" class="mt-1" bind:group={block} value={true} />
-								{m.story_remove_block()}
-							</label>
-						</fieldset>
-						<div class="flex flex-wrap gap-2">
-							<button
-								class="btn bg-red-700 text-sm text-white hover:bg-red-800"
-								onclick={remove}
-								disabled={busy}
-							>
-								{m.story_remove_yes()}
-							</button>
-							<button class="btn btn-secondary text-sm" onclick={() => (removingId = null)}>
-								{m.story_remove_cancel()}
-							</button>
-						</div>
+				{#if removable}
+					<!-- The question takes the row's full width when it opens. -->
+					<div class={open ? 'basis-full pt-1' : 'ml-auto'}>
+						<InlineConfirm
+							trigger={m.story_remove_button()}
+							triggerLabel={m.story_remove_label({ username: member.username })}
+							triggerVariant="ghost"
+							question={m.story_remove_confirm({ username: member.username })}
+							confirm={m.story_remove_yes()}
+							cancel={m.story_remove_cancel()}
+							bind:open={() => open, (value) => setRemoving(member.id, value)}
+							{busy}
+							onopen={() => {
+								// The milder choice every time.
+								block = false;
+								errorCode = '';
+							}}
+							onconfirm={remove}
+						>
+							<RadioGroup
+								name="remove-{member.id}"
+								legend={m.story_remove_choice_legend()}
+								options={[
+									{ value: false, label: m.story_remove_allow_rejoin() },
+									{ value: true, label: m.story_remove_block() }
+								]}
+								bind:value={block}
+							/>
+						</InlineConfirm>
 					</div>
 				{/if}
 			</li>
 		{/each}
 	</ol>
+	<!-- Here rather than in the question: after a failed removal the
+	     member may be gone from the list. -->
 	{#if errorCode}
-		<p role="alert" class="mt-2 text-sm text-red-400">{errorMessage(errorCode)}</p>
+		<p role="alert" class="mt-2 text-sm text-danger">{errorMessage(errorCode)}</p>
 	{/if}
 </section>

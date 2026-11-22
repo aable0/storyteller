@@ -60,49 +60,49 @@ Phase 11 should look at these when it gets to them:
 ## Story `/stories/11` (Alice is host, her turn, 2 edit requests)
 
 Layout / reachability
-- [ ] `ux` 390: the writing box is at the fold. The "Write turn 17" label is at y=791 and the textarea starts at about y=815 on an 844 screen, so the textarea is cut off at the bottom of the first screen and "Add to the story" (y=995) needs a scroll. Above it are the 146 px header, title, two banners and the full story, so the box moves further down as the story grows. The "It's your turn! ↓" jump link (y=284) is the only shortcut.
-- [ ] `ux` 390: the page is 2003 px tall. Turn order is at y=1127, Edit requests at y=1271, Invite at 1615, and the host controls are at the very bottom: Skip y=1815, End story y=1875, Refresh y=1935. That is more than two screens down, after the invite section.
-- [ ] `ux` desktop 868: single column. Write turn y=458, Turn order y=794, Edit requests y=938, Invite y=1282, Skip y=1442, End y=1502, Refresh y=1562. The page is 1629 px tall.
-- [ ] `ux` desktop 1742: two columns with a 288 px sidebar (Turn order, Edit requests, Invite, host buttons) that is not sticky. In an 893-tall viewport, Skip is at y=821 and End story (881) and Refresh (941) are below the fold.
-- [ ] `ux` desktop 1742: the banner "2 edit requests are waiting for your answer ↓" points down, but in this layout the requests are in the right sidebar near the top (y=257).
-- [ ] `visual` desktop 1742: the sidebar is narrow. "writing now" wraps under the "host" "you" badges, the invite URL is cut off in its input, and the proposed edit text wraps after a few words.
+- [x] `ux` 390: the writing box is at the fold. The "Write turn 17" label is at y=791 and the textarea starts at about y=815 on an 844 screen, so the textarea is cut off at the bottom of the first screen and "Add to the story" (y=995) needs a scroll. Above it are the 146 px header, title, two banners and the full story, so the box moves further down as the story grows. The "It's your turn! ↓" jump link (y=284) is the only shortcut. *(Phase 11: the writing box is pinned to the bottom of the screen.)*
+- [x] `ux` 390: the page is 2003 px tall. Turn order is at y=1127, Edit requests at y=1271, Invite at 1615, and the host controls are at the very bottom: Skip y=1815, End story y=1875, Refresh y=1935. That is more than two screens down, after the invite section. *(Phase 11: turn order, edit requests, the invite and the host tools are in the Story info sheet, one tap from the top.)*
+- [x] `ux` desktop 868: single column. Write turn y=458, Turn order y=794, Edit requests y=938, Invite y=1282, Skip y=1442, End y=1502, Refresh y=1562. The page is 1629 px tall. *(Phase 11: Story info is a panel beside the story from lg; below that, a sheet.)*
+- [x] `ux` desktop 1742: two columns with a 288 px sidebar (Turn order, Edit requests, Invite, host buttons) that is not sticky. In an 893-tall viewport, Skip is at y=821 and End story (881) and Refresh (941) are below the fold. *(Phase 11: the 320 px Story info panel is sticky, with its own scroll.)*
+- [x] `ux` desktop 1742: the banner "2 edit requests are waiting for your answer ↓" points down, but in this layout the requests are in the right sidebar near the top (y=257). *(Phase 11: the notice has a → and opens the sheet, or focuses the requests in the panel.)*
+- [x] `visual` desktop 1742: the sidebar is narrow. "writing now" wraps under the "host" "you" badges, the invite URL is cut off in its input, and the proposed edit text wraps after a few words. *(Phase 11: 320 px, and the invite link has a full-width field.)*
 
 Story text
-- [ ] `visual` both: all parts run together as one serif paragraph with no breaks. At 868 the line is 783 px wide at 18px (about 95+ characters per line), which is too long to read comfortably. At 1742 it is 632 px.
-- [ ] `a11y` both: the newest part is marked only by a dark-blue background (rgb 23,37,84) behind white text, so colour is the only cue. When the part spans two lines, the highlight breaks into ragged blocks (seen on story 12 at 390).
+- [x] `visual` both: all parts run together as one serif paragraph with no breaks. At 868 the line is 783 px wide at 18px (about 95+ characters per line), which is too long to read comfortably. At 1742 it is 632 px. *(Phase 11: max-w-prose (about 65 characters a line); still one paragraph, by design: the parts are sentences of one story.)*
+- [x] `a11y` both: the newest part is marked only by a dark-blue background (rgb 23,37,84) behind white text, so colour is the only cue. When the part spans two lines, the highlight breaks into ragged blocks (seen on story 12 at 390). *(Phase 11: a sage underline, which also reads well across line breaks.)*
 - [ ] `ux` both: in normal view, the author and "(edited)" state are only in a hover `title` (e.g. "P3_Alice (edited)"). Touch users can't see them.
-- [ ] `ux` 390: the "Show who wrote what" checkbox and "Edit my parts" sit under the writing box (y=1059), while the story they change is at about y=400–760. Ticking the box changes content that is off screen.
-- [ ] `visual` both: author mode uses light blue and pink text with superscript numbers and a legend. The "(edited)" tags are 12px gray mono inside the serif text.
+- [x] `ux` 390: the "Show who wrote what" checkbox and "Edit my parts" sit under the writing box (y=1059), while the story they change is at about y=400–760. Ticking the box changes content that is off screen. *(Phase 11: the ¹² toggle is at the top, next to the story it changes; Edit my parts is in Story info.)*
+- [x] `visual` both: author mode uses light blue and pink text with superscript numbers and a legend. The "(edited)" tags are 12px gray mono inside the serif text. *(Phase 11: the Night author colours, and "(edited)" in the UI font at the meta size.)*
 
 Edit my parts
-- [ ] `ux` 390: in edit mode the page grows from 2003 to 2757 px. The list starts at y=406 and is 1115 px tall, the writing box is pushed to y=1545, and "Done editing" is at y=1813, more than two screens below the top of the list.
-- [ ] `ux` desktop 868: "Edit my parts" swaps the story for a list of every part. The "Done editing" exit button is at the bottom (y=1644), below the writing box, which is pushed to y=1376. The page grows to 2548 px, and there is no exit or close at the top of the list.
-- [ ] `ux` both: the "Show who wrote what" checkbox disappears while edit mode is on.
-- [ ] `visual` both: other people's parts appear in the list with no card or affordance, so the list alternates between card and no card. The "Edit" buttons are small text buttons (49x24).
-- [ ] `visual` both: the inline edit box uses the mono font and a white background, unlike the serif story it edits. Save/Cancel work and the counter shows "45 / 200".
+- [x] `ux` 390: in edit mode the page grows from 2003 to 2757 px. The list starts at y=406 and is 1115 px tall, the writing box is pushed to y=1545, and "Done editing" is at y=1813, more than two screens below the top of the list. *(Phase 11: a sticky "Done editing" bar at the top; the writing box is hidden while editing.)*
+- [x] `ux` desktop 868: "Edit my parts" swaps the story for a list of every part. The "Done editing" exit button is at the bottom (y=1644), below the writing box, which is pushed to y=1376. The page grows to 2548 px, and there is no exit or close at the top of the list. *(Phase 11: the exit is at the top and stays in view.)*
+- [x] `ux` both: the "Show who wrote what" checkbox disappears while edit mode is on. *(Phase 11: the ¹² toggle stays and colours the author lines.)*
+- [x] `visual` both: other people's parts appear in the list with no card or affordance, so the list alternates between card and no card. The "Edit" buttons are small text buttons (49x24). *(Phase 11: every part has the same row, with dividers; Edit is a 44 px button.)*
+- [x] `visual` both: the inline edit box uses the mono font and a white background, unlike the serif story it edits. Save/Cancel work and the counter shows "45 / 200". *(Phase 11: the serif story box.)*
 
 Confirmations (Skip / End / Remove)
-- [ ] `a11y` both: after clicking "Skip this turn", "End story" or "Remove", focus falls to `<body>` (`document.activeElement` = BODY). Keyboard and screen-reader users lose their place and aren't told that a confirmation appeared.
-- [ ] `ux` desktop 868: "Yes, skip it" appears at y=782–818, where "Skip this turn" was at y=754–790, an 8 px overlap. "Yes, end it" appears at y=842, 28 px below "End story" (814–850), again overlapping. A double-click or a low click can land on the confirm button. At 390 there is no overlap: Skip 656–692 → Yes 704–740, End 716–752 → Yes 784–820, because the question text wraps onto more lines.
-- [ ] `ux` both: the host buttons Copy link, Skip this turn, End story and Refresh are separate stacked rows with about 24 px gaps, no "Host" heading, and identical gray styling. "End story" (irreversible) looks the same as "Refresh".
-- [ ] `ux` both: the "Refresh" button is shown even though the page updates live, and nothing says when you would need it.
-- [ ] `visual` both: the Remove confirmation expands inside the member row with two radio options (rejoin / block). It is clear, but the radios are 16 px targets. At 390 their label rows are only 20 px and 40 px tall.
+- [x] `a11y` both: after clicking "Skip this turn", "End story" or "Remove", focus falls to `<body>` (`document.activeElement` = BODY). Keyboard and screen-reader users lose their place and aren't told that a confirmation appeared. *(Phase 11: InlineConfirm moves focus to the question and back.)*
+- [x] `ux` desktop 868: "Yes, skip it" appears at y=782–818, where "Skip this turn" was at y=754–790, an 8 px overlap. "Yes, end it" appears at y=842, 28 px below "End story" (814–850), again overlapping. A double-click or a low click can land on the confirm button. At 390 there is no overlap: Skip 656–692 → Yes 704–740, End 716–752 → Yes 784–820, because the question text wraps onto more lines. *(Phase 11: InlineConfirm puts Cancel first, so a double click never lands on Yes.)*
+- [x] `ux` both: the host buttons Copy link, Skip this turn, End story and Refresh are separate stacked rows with about 24 px gaps, no "Host" heading, and identical gray styling. "End story" (irreversible) looks the same as "Refresh". *(Phase 11: a "Host tools" heading; End story is a red outline button.)*
+- [x] `ux` both: the "Refresh" button is shown even though the page updates live, and nothing says when you would need it. *(Phase 11: removed; the out-of-date notice has Try again.)*
+- [x] `visual` both: the Remove confirmation expands inside the member row with two radio options (rejoin / block). It is clear, but the radios are 16 px targets. At 390 their label rows are only 20 px and 40 px tall. *(Phase 11: 44 px radio rows in the question.)*
 
 Edit requests
-- [ ] `ux` both: the "Now:" text is struck through in gray, followed by "Proposed:". Nothing highlights what changed (e.g. the added ", please"), so small edits are hard to spot.
-- [ ] `a11y` both: the "Now:" label and struck-through text are gray-500 on gray-900 (3.67:1).
+- [x] `ux` both: the "Now:" text is struck through in gray, followed by "Proposed:". Nothing highlights what changed (e.g. the added ", please"), so small edits are hard to spot. *(Phase 11: a word diff: removed words struck through, added words underlined in sage.)*
+- [x] `a11y` both: the "Now:" label and struck-through text are gray-500 on gray-900 (3.67:1). *(Phase 11: muted on raised (4.9:1).)*
 
 Writing box / invite
-- [ ] `ux` both: "Add to the story" is enabled while the textarea is empty (`disabled=false`, no `maxlength`). The "0 / 200" counter is small, right-aligned and gray.
-- [ ] `ux` both: Copy link only changes its own label to "Copied!" for 2 s. If clipboard access fails, nothing happens: the catch in `client/src/components/CopyLink.svelte` swallows the error with no message.
-- [ ] `visual` 390: "Started by P3_Alice · Each turn: Up to 200 characters" (12px gray) wraps onto two lines.
+- [x] `ux` both: "Add to the story" is enabled while the textarea is empty (`disabled=false`, no `maxlength`). The "0 / 200" counter is small, right-aligned and gray. *(Phase 11: disabled until there is text that fits; the counter is under the box.)*
+- [x] `ux` both: Copy link only changes its own label to "Copied!" for 2 s. If clipboard access fails, nothing happens: the catch in `client/src/components/CopyLink.svelte` swallows the error with no message. *(Phase 11: it says Copied, or asks to copy by hand and selects the link.)*
+- [x] `visual` 390: "Started by P3_Alice · Each turn: Up to 200 characters" (12px gray) wraps onto two lines. *(Phase 11: moved to Story info; the limit is in the writing box label.)*
 
 ## Story `/stories/12` (blind, waiting for Bob)
 
-- [ ] `ux` both: "Waiting for P3_Bob to write turn 6." is plain text with the same weight as the other banners. Nothing says there is nothing to do now.
-- [ ] `ux` both: the host's "Skip this turn" has the same label whether it skips your own turn or Bob's. Here it skips Bob, but the button doesn't name him.
-- [ ] `a11y` both: "… 3 earlier parts are hidden" is italic gray-500 at 4.16:1.
-- [ ] `visual` 390: the title "Phase 7 blind edits" wraps onto two lines at 30px. The 2-line newest-part highlight breaks raggedly. The page is 1248 px tall and Skip is at y=1060.
+- [x] `ux` both: "Waiting for P3_Bob to write turn 6." is plain text with the same weight as the other banners. Nothing says there is nothing to do now. *(Phase 11: plus "The page updates by itself when it is written.")*
+- [x] `ux` both: the host's "Skip this turn" has the same label whether it skips your own turn or Bob's. Here it skips Bob, but the button doesn't name him. *(Phase 11: "Skip P3_Bob's turn" / "Skip my turn".)*
+- [x] `a11y` both: "… 3 earlier parts are hidden" is italic gray-500 at 4.16:1. *(Phase 11: muted (5.3:1).)*
+- [x] `visual` 390: the title "Phase 7 blind edits" wraps onto two lines at 30px. The 2-line newest-part highlight breaks raggedly. The page is 1248 px tall and Skip is at y=1060. *(Phase 11: 28 px serif title, underline instead of the highlight, host tools in Story info.)*
 
 ## Create story `/stories/new`
 
@@ -153,8 +153,8 @@ Writing box / invite
 
 - [x] `tr` desktop 868: the header wraps to two rows (106 px vs 61 px in EN). "P3_Alice olarak giriş yapıldı" + "Türkçe" + "Çıkış yap" move to a second line under the nav.
 - [x] `tr` 390: the header stays 146 px and "P3_Alice olarak giriş yapıldı" is cut to "P3_Alice olar…".
-- [ ] `tr` 390 story 11: the current-turn row "1. P3_Alice kurucu sen şu an yazıyor" fills the row exactly (status ends at x=348 in a row ending at x=360 with 12 px padding). Any longer username would wrap or clip.
-- [ ] `tr` desktop 1742: in the sidebar, "şu an yazıyor" wraps under the "kurucu" "sen" badges.
+- [x] `tr` 390 story 11: the current-turn row "1. P3_Alice kurucu sen şu an yazıyor" fills the row exactly (status ends at x=348 in a row ending at x=360 with 12 px padding). Any longer username would wrap or clip. *(Phase 11: the row wraps, and the panel is wider.)*
+- [x] `tr` desktop 1742: in the sidebar, "şu an yazıyor" wraps under the "kurucu" "sen" badges. *(Phase 11: the panel is 320 px; wrapping is allowed.)*
 - [ ] `tr` 390: "Parçalarımı düzenle" drops below the "Kimin ne yazdığını göster" checkbox, and "Hikâye başlat" wraps below the "Ana sayfa" heading. Both are acceptable, but the layout differs from EN.
 - [ ] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR). *(Phase 10: login and signup no longer use them. `/stories/new` remains.)*
 - No horizontal overflow on any TR page measured (scrollWidth = clientWidth).

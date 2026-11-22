@@ -55,14 +55,10 @@ for (const [bg, hex] of Object.entries(surfaces)) {
 	pairs.push([`accent underline on ${bg}`, colors.accent, hex, NON_TEXT]);
 }
 
-// Author colours ("dark" palette) on the new surfaces, and on the old
-// story page's backgrounds until Phase 11 rebuilds it: its text card
-// (gray-950) and the newest-part highlight (blue-950).
-const authorBackgrounds = {
-	...surfaces,
-	'gray-950 (old story page, until Phase 11)': twColors.gray[950],
-	'blue-950 (old newest-part highlight, until Phase 11)': twColors.blue[950]
-};
+// Author colours ("dark" palette) on the surfaces they appear on: the
+// story text (canvas), and the edit list and legend inside the Story
+// info panel (raised).
+const authorBackgrounds = surfaces;
 authorColors.forEach((hex, i) => {
 	for (const [bg, bgHex] of Object.entries(authorBackgrounds)) {
 		pairs.push([`author ${i + 1} on ${bg}`, hex, bgHex, TEXT]);

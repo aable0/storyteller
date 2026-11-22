@@ -2,6 +2,7 @@
 	import { api } from '$lib/api';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
+	import InlineConfirm from '../../../../components/ui/InlineConfirm.svelte';
 
 	interface Props {
 		storyId: number;
@@ -23,7 +24,6 @@
 	// while that's still the current turn: if the page refreshes and the
 	// turn has moved on meanwhile, "Yes" must not skip the next person.
 	let confirmingTurn = $state<number | null>(null);
-	const confirming = $derived(confirmingTurn === turn);
 	let errorCode = $state('');
 
 	async function skip() {
@@ -49,35 +49,17 @@
 	}
 </script>
 
-<section>
-	{#if confirming}
-		<p class="text-sm text-gray-300">
-			{own ? m.story_skip_confirm_own() : m.story_skip_confirm({ username })}
-		</p>
-		<div class="mt-2 flex flex-wrap gap-2">
-			<button
-				class="btn bg-amber-700 text-sm text-white hover:bg-amber-800"
-				onclick={skip}
-				disabled={busy}
-			>
-				{m.story_skip_yes()}
-			</button>
-			<button class="btn btn-secondary text-sm" onclick={() => (confirmingTurn = null)}>
-				{m.story_skip_cancel()}
-			</button>
-		</div>
-	{:else}
-		<button
-			class="btn btn-secondary text-sm"
-			onclick={() => {
-				errorCode = '';
-				confirmingTurn = turn;
-			}}
-		>
-			{m.story_skip_button()}
-		</button>
-	{/if}
-	{#if errorCode}
-		<p role="alert" class="mt-2 text-sm text-red-400">{errorMessage(errorCode)}</p>
-	{/if}
-</section>
+<!-- Open only while `confirmingTurn` is still the current turn (see
+     above): a refresh that moves the turn on closes the question. -->
+<InlineConfirm
+	trigger={own ? m.story_skip_button_own() : m.story_skip_button_named({ username })}
+	question={own ? m.story_skip_confirm_own() : m.story_skip_confirm({ username })}
+	confirm={m.story_skip_yes()}
+	cancel={m.story_skip_cancel()}
+	tone="primary"
+	bind:open={() => confirmingTurn === turn, (open) => (confirmingTurn = open ? turn : null)}
+	{busy}
+	error={errorCode ? errorMessage(errorCode) : ''}
+	onopen={() => (errorCode = '')}
+	onconfirm={skip}
+/>

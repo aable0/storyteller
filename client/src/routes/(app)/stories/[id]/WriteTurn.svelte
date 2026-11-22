@@ -15,7 +15,9 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { m } from '$lib/paraglide/messages';
-	import { checkTurn, liveTurnError, type Story } from '$lib/stories';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { checkTurn, limitLabel, liveTurnError, trimLikeServer, type Story } from '$lib/stories';
+	import Button from '../../../../components/ui/Button.svelte';
 	import TurnTextField from './TurnTextField.svelte';
 
 	interface Props {
@@ -46,6 +48,17 @@
 	const stale = $derived(text !== '' && draft.turn !== turn);
 
 	let errorCode = $state('');
+
+	// "Write turn 7 · one sentence": the limit is in the label, because
+	// "one word" and "one sentence" stories have no counter to show it.
+	const label = $derived(
+		m.story_write_label_limit({
+			number: turn,
+			limit: limitLabel(story).toLocaleLowerCase(getLocale())
+		})
+	);
+	// Nothing to send yet, or the text breaks the limit.
+	const cantSend = $derived(trimLikeServer(text) === '' || liveTurnError(story, text) !== '');
 
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
@@ -89,20 +102,32 @@
 	}
 </script>
 
-<form onsubmit={submit} class="space-y-2">
+<!-- Pinned to the bottom of the screen while the story scrolls above
+     it, and in its place at the end of the story once you get there, so
+     it never covers the last lines. -->
+<form
+	onsubmit={submit}
+	class="sticky bottom-0 z-20 -mx-5 mt-8 border-t border-line bg-raised px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:mx-0 lg:rounded-t-sheet lg:border-x"
+>
 	<TurnTextField
 		{story}
 		id="turn-text"
-		label={m.story_write_label({ number: turn })}
+		{label}
 		bind:value={() => text, setText}
 		bind:errorCode
 		onsend={() => void submit()}
 	/>
-	<!-- Full width on phones: easier to hit with a thumb. -->
-	<button
-		class="btn btn-blue w-full sm:w-auto"
-		disabled={busy || liveTurnError(story, text) !== ''}
-	>
-		{m.story_write_submit()}
-	</button>
+	<div class="mt-2 flex items-center justify-end gap-4">
+		<!-- The keyboard shortcut, for those with a keyboard. -->
+		{#if story.limitType !== 'word'}
+			<p class="hidden text-meta text-muted sm:block">
+				{story.limitType === 'sentence'
+					? m.story_write_hint_enter()
+					: m.story_write_hint_ctrl_enter()}
+			</p>
+		{/if}
+		<Button type="submit" variant="primary" {busy} disabled={cantSend}>
+			{m.story_write_submit()}
+		</Button>
+	</div>
 </form>
