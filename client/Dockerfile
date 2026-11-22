@@ -6,9 +6,10 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 
-# Install first, so this layer is cached until the lockfile changes.
+# Install first, so this layer is cached until the lockfile changes. The
+# cache mount (BuildKit) keeps npm's download cache for when it does.
 COPY package.json package-lock.json .npmrc ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 COPY . .
 # Empty: the API is on the same origin, so requests go to relative

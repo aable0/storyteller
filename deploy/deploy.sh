@@ -14,6 +14,13 @@ DIR="story-teller"                  # on the server, relative to the home dir
 
 cd "$(git rev-parse --show-toplevel)"
 
+# BuildKit (buildx) keeps a build cache on the server; Docker's old builder
+# rebuilds everything each time and can't read the Dockerfiles' cache mounts.
+if ! docker buildx version >/dev/null 2>&1; then
+	echo "docker buildx is missing. Install the Docker buildx plugin (often a package named docker-buildx)." >&2
+	exit 1
+fi
+
 if [[ "${1:-}" != "--force" ]] && [[ -n "$(git status --porcelain)" ]]; then
 	echo "Uncommitted changes. Commit them first, or run with --force." >&2
 	exit 1

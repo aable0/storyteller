@@ -349,3 +349,10 @@ GitHub Actions runs three jobs on every push and pull request:
 
 `PUBLIC_API_URL` is set to an empty string in the client job, because `client/.env` isn't in git and `$env/static/public` fails on a missing variable. CI doesn't deploy: the server isn't reachable from GitHub, and deploying stays a deliberate `./deploy/deploy.sh`.
 
+**2026-11-22: Deploys need `docker buildx` (BuildKit), with cache mounts for Go and npm.**
+Without buildx, the Docker CLI fell back to the old builder. Its cache lives in intermediate images, which `docker image prune` in `deploy.sh` removed, so every deploy re-downloaded all modules and packages and recompiled everything on the server: 6.5 minutes.
+- **BuildKit** keeps its cache apart from images.
+- **The `--mount=type=cache` lines** keep Go's module and build caches and npm's download cache between builds.
+- **The result:** an unchanged deploy takes about 20 s, and a code change in both Go and Svelte about 1 min.
+- **The guard:** `deploy.sh` stops with an install hint when buildx is missing.
+
