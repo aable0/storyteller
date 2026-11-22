@@ -5,14 +5,28 @@
 # database, and drops the scratch database again. See docs/deploy.md.
 #
 #   ~/story-teller/restore-check.sh                  # the newest dump
-#   ~/story-teller/restore-check.sh backups/x.dump   # a specific one
+#   ~/story-teller/restore-check.sh path/to/x.dump   # a specific one
 #
 # Rows written between the dump and the check make the counts differ, so
 # run it right after ./backup.sh, or expect small differences.
 set -eu
+
+# A path given on the command line is relative to where you ran the
+# script, so make it absolute before moving into the script's folder.
+case "${1:-}" in
+"") dump="" ;;
+/*) dump="$1" ;;
+*) dump="$PWD/$1" ;;
+esac
 cd "$(dirname "$0")"
 
-dump="${1:-$(ls -t backups/storyteller-*.dump | head -n 1)}"
+if [ -z "$dump" ]; then
+	dump="$(ls -t backups/storyteller-*.dump 2>/dev/null | head -n 1)"
+fi
+if [ -z "$dump" ] || [ ! -f "$dump" ]; then
+	echo "No dump found${dump:+ at $dump}. Run ./backup.sh first." >&2
+	exit 1
+fi
 db() { docker exec -i story-teller-db-1 "$@"; }
 
 # "table=rows table=rows ..." for every table in the public schema.

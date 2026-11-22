@@ -2,6 +2,7 @@
 # and by CI. See docs/deploy.md.
 
 # --- Build stage: compile a static binary ---
+# Keep the Go version in step with .github/workflows/ci.yml.
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 

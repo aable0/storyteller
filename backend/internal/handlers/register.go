@@ -76,7 +76,9 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 // registrationCodeOK reports whether code lets someone sign up: always
 // when the server has no code, otherwise when it matches (ignoring
 // surrounding spaces). The comparison takes the same time however much of
-// the code is right, so timing doesn't give it away letter by letter.
+// the code is right, so timing doesn't give it away letter by letter. (It
+// can still reveal the code's length, which is fine for a shared code
+// among friends: what keeps it safe is being long enough to guess.)
 func (h *Handler) registrationCodeOK(code string) bool {
 	want := h.cfg.RegistrationCode
 	if want == "" {

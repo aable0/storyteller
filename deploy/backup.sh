@@ -17,8 +17,11 @@ file="backups/storyteller-$(date +%F).dump"
 tmp="$file.tmp"
 
 # Optional: a URL to POST to when the backup fails (e.g. an ntfy topic),
-# read from .env without loading the rest of it.
-notify_url="$(sed -n 's/^BACKUP_NOTIFY_URL=//p' .env 2>/dev/null | tail -n 1)"
+# read from .env without loading the rest of it. Surrounding quotes (which
+# Compose allows in .env) and a Windows line ending are removed, or curl
+# would get them as part of the URL and the alert would silently fail.
+notify_url="$(sed -n 's/^BACKUP_NOTIFY_URL=//p' .env 2>/dev/null | tail -n 1 | tr -d '\r' |
+	sed "s/^\"\(.*\)\"$/\1/; s/^'\(.*\)'$/\1/")"
 
 fail() {
 	rm -f "$tmp"
@@ -44,6 +47,9 @@ docker exec story-teller-db-1 pg_dump -U storyteller -d storyteller -Fc > "$tmp"
 mv "$tmp" "$file"
 
 find backups -name 'storyteller-*.dump' -mtime +"$KEEP_DAYS" -delete
+# A run that was killed outright (reboot, out of memory) never reaches the
+# trap, so its .tmp file would stay forever; an hour old means it's dead.
+find backups -name 'storyteller-*.dump.tmp' -mmin +60 -delete
 
 trap - EXIT
 echo "$(date -Is) backup ok: $file ($(du -h "$file" | cut -f1))"
