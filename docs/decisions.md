@@ -248,7 +248,7 @@ It's a JS file rather than values inside the TypeScript Tailwind config so that 
 
 **Dark only means plain values,** not CSS variables. There's no theme to switch, and fixed values keep the classes simple.
 
-**Tailwind's own palette stays** while the old pages exist. Phase 11 can remove the legacy classes once nothing uses them.
+**Tailwind's own palette stays** while the old pages exist. Phase 11 can remove the legacy classes once nothing uses them. *(Done in Phase 11: only the reader's paper page still uses Tailwind's palette.)*
 
 **Fonts are self-hosted** from `@fontsource-variable/*`, imported through Vite, rather than loaded from Google Fonts. The reasons: no third-party request on every page, it works offline in development, and the files are versioned with the app. The packages split each font by character range (`unicode-range`), so the latin-ext file with ğ, ş, İ and ı is only fetched when a page shows those letters. In Chrome, both fonts loaded their latin and latin-ext files on a Turkish page. Replacing Tailwind's `font-sans` and `font-serif` means the old pages got the new fonts too, fixing the audit's "monospace-looking UI" at once.
 
@@ -278,7 +278,7 @@ Phase 10 replaced Tailwind's `font-serif` with Newsreader, so the library reader
 - **Keep Noto Serif** and say here why.
 
 *Decided in Phase 11:* **the PDF is in Newsreader too.** The user chose it on 2026-11-22, so the PDF matches the reader again (the Phase 8 rule).
-- **Files:** the static "16pt" (text) cut, Regular and SemiBold, from the official repository (`productiontype/Newsreader`, `fonts/static/ttf/`, about 125 KB each), replacing Noto Serif (about 1.2 MB).
+- **Files:** the static "16pt" (text) cut, Regular and SemiBold, from the official repository (`productiontype/Newsreader`, `fonts/static/ttf/`, about 125 KB each), replacing Noto Serif (about 1.4 MB for the two).
 - **Optical size:** the body is 11.5 pt, closest to the 16pt cut. The title and drop cap use the same cut, so they're a little heavier than the browser's (which picks a display optical size). That wasn't worth a third file.
 - **What changed with it:**
   - `capHeight` is 0.67 (1340/2000 units), and a test reads it from the file;

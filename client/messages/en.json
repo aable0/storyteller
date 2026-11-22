@@ -114,14 +114,11 @@
 	"story_member_host": "host",
 	"story_member_you": "you",
 	"story_member_writing": "writing now",
-	"story_your_turn": "It's your turn!",
 	"story_waiting_for": "Waiting for {username} to write turn {number}.",
 	"story_finished_banner": "This story is finished. No more turns can be written.",
 	"story_read_in_library": "Read it in the library",
-	"story_refresh": "Refresh",
 	"story_back": "Back to the dashboard",
 
-	"story_write_label": "Write turn {number}",
 	"story_write_placeholder_word": "One word…",
 	"story_write_placeholder": "Continue the story…",
 	"story_write_counter": "{count} / {max}",
@@ -137,7 +134,6 @@
 	"story_end_yes": "Yes, end it",
 	"story_end_cancel": "Cancel",
 
-	"story_skip_button": "Skip this turn",
 	"story_skip_confirm": "Skip {username}'s turn? It passes to the next member.",
 	"story_skip_confirm_own": "Skip your own turn? It passes to the next member.",
 	"story_skip_yes": "Yes, skip it",
@@ -180,7 +176,6 @@
 		}
 	],
 	"story_requests_from": "{username}, turn {number}",
-	"story_requests_current": "Now:",
 	"story_requests_approve": "Approve",
 	"story_requests_reject": "Reject",
 	"story_requests_mine_title": "Your edit requests",
@@ -285,7 +280,6 @@
 	"story_requests_withdraw": "Withdraw",
 	"story_requests_withdraw_label": "Withdraw your edit request for turn {number}",
 	"story_text_label": "The story so far",
-	"story_requests_open": "Show",
 	"story_edit_continue": "Continue editing",
 	"join_failed_title": "Couldn't join the story"
 }

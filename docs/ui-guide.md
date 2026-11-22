@@ -8,7 +8,7 @@ Warm charcoal page, off-white text, one sage accent for "this is yours / this is
 
 ## Colours
 
-Use the token classes. Tailwind's own palette (`gray-900`, `blue-500`…) is only for the pages not rebuilt yet; new UI never uses it.
+Use the token classes. Tailwind's own palette (`gray-900`, `stone-500`…) is only for the reader's light "paper" page (`StoryReader.svelte` and the paper author colours in `authorColours.ts`); nothing else uses it.
 
 | Token | Use it for | Don't |
 | --- | --- | --- |
@@ -114,7 +114,3 @@ Plain links in running text: `text-ink underline decoration-accent decoration-2 
    - Escape closes what opened.
 4. `npm run check`, `npm run lint` (translations and contrast), `npm test`.
 5. If it fixes something in `docs/ui-audit.md`, tick it there.
-
-## Not rebuilt yet (Phase 11)
-
-The dashboard, story page, new-story form, library, reader, public page and join page still use the legacy classes (`.btn`, `.btn-blue`, `.btn-secondary`, `.badge` in `app.css`) and Tailwind's own grays. `FormElement.svelte` is legacy too. Phase 11 rebuilds them with this guide and deletes the legacy classes once nothing uses them. The story page's planned layout (writing bar pinned to the bottom, "Story info" sheet, the ¹² toggle) is in `docs/decisions.md`, and the mockup is linked from `docs/handoff.md`.

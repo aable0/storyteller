@@ -114,14 +114,11 @@
 	"story_member_host": "kurucu",
 	"story_member_you": "sen",
 	"story_member_writing": "şu an yazıyor",
-	"story_your_turn": "Sıra sende!",
 	"story_waiting_for": "{number}. turu yazması için {username} bekleniyor.",
 	"story_finished_banner": "Bu hikâye bitti. Artık yeni tur yazılamaz.",
 	"story_read_in_library": "Kütüphanede oku",
-	"story_refresh": "Yenile",
 	"story_back": "Ana sayfaya dön",
 
-	"story_write_label": "{number}. turu yaz",
 	"story_write_placeholder_word": "Tek kelime…",
 	"story_write_placeholder": "Hikâyeyi sürdür…",
 	"story_write_counter": "{count} / {max}",
@@ -137,7 +134,6 @@
 	"story_end_yes": "Evet, bitir",
 	"story_end_cancel": "Vazgeç",
 
-	"story_skip_button": "Bu turu atla",
 	"story_skip_confirm": "Sıra {username} kullanıcısında. Bu tur atlansın mı? Sıra bir sonraki üyeye geçer.",
 	"story_skip_confirm_own": "Kendi turunu atlamak istiyor musun? Sıra bir sonraki üyeye geçer.",
 	"story_skip_yes": "Evet, atla",
@@ -180,7 +176,6 @@
 		}
 	],
 	"story_requests_from": "{username}, {number}. tur",
-	"story_requests_current": "Şu an:",
 	"story_requests_approve": "Onayla",
 	"story_requests_reject": "Reddet",
 	"story_requests_mine_title": "Düzenleme isteklerin",
@@ -285,7 +280,6 @@
 	"story_requests_withdraw": "Geri çek",
 	"story_requests_withdraw_label": "{number}. tur için düzenleme isteğini geri çek",
 	"story_text_label": "Şimdiye kadarki hikâye",
-	"story_requests_open": "Göster",
 	"story_edit_continue": "Düzenlemeye devam et",
 	"join_failed_title": "Hikâyeye katılınamadı"
 }

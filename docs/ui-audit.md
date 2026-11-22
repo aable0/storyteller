@@ -38,16 +38,16 @@ Phase 11 should look at these when it gets to them:
 
 ## Cross-cutting
 
-- [ ] `visual` both: the UI font stack (`ui-sans-serif, system-ui, sans-serif`) falls back to a monospace-looking face, while the story text is `ui-serif, Georgia…` 18px. That gives three looks: mono UI, serif story, and a mono 12px "(edited)" tag inside the serif text. The writing textarea and the edit textarea also use the mono UI font, so what you type looks different from how it will read. *(Phase 10: the UI font is Inter now. The writing and edit boxes move to the serif in Phase 11, with `TextArea serif`.)*
-- [ ] `visual` both: the page is pure black (`body bg-black`) with gray-900 cards, but text inputs are pure white (title, writing textarea, number fields, login/signup fields). The invite/share link input and the language select are dark (gray-900/800). Inputs look inconsistent, and the white boxes glare on black.
-- [ ] `a11y` both: primary buttons are white on blue-500 at 3.68:1 contrast ("Add to the story", "Start a story", "Create story", "Log in", "Approve"). They are 16px bold, which does not count as large text, so they fail the 4.5:1 AA minimum.
-- [ ] `a11y` both: gray-500 (rgb 107,114,128) secondary text is below 4.5:1. Turn-order numbers "1." on the blue active row are 3.04:1. "2." and the "Now:" label on gray-900 are 3.67:1. "(edited)" and "… 3 earlier parts are hidden" on the story card are 4.16:1.
+- [x] `visual` both: the UI font stack (`ui-sans-serif, system-ui, sans-serif`) falls back to a monospace-looking face, while the story text is `ui-serif, Georgia…` 18px. That gives three looks: mono UI, serif story, and a mono 12px "(edited)" tag inside the serif text. The writing textarea and the edit textarea also use the mono UI font, so what you type looks different from how it will read. *(Phase 10: the UI font is Inter now. The writing and edit boxes move to the serif in Phase 11, with `TextArea serif`.)* *(Phase 11: the writing and edit boxes are serif (TextArea/TextField serif), and "(edited)" is Inter at the meta size.)*
+- [x] `visual` both: the page is pure black (`body bg-black`) with gray-900 cards, but text inputs are pure white (title, writing textarea, number fields, login/signup fields). The invite/share link input and the language select are dark (gray-900/800). Inputs look inconsistent, and the white boxes glare on black. *(Phase 11: every input is the dark token field.)*
+- [x] `a11y` both: primary buttons are white on blue-500 at 3.68:1 contrast ("Add to the story", "Start a story", "Create story", "Log in", "Approve"). They are 16px bold, which does not count as large text, so they fail the 4.5:1 AA minimum. *(Phase 11: every page uses Button; the legacy classes are deleted.)*
+- [x] `a11y` both: gray-500 (rgb 107,114,128) secondary text is below 4.5:1. Turn-order numbers "1." on the blue active row are 3.04:1. "2." and the "Now:" label on gray-900 are 3.67:1. "(edited)" and "… 3 earlier parts are hidden" on the story card are 4.16:1. *(Phase 11: muted is 5.3:1 on canvas and 4.9:1 on raised, checked by the lint.)*
 - [x] `ux` 390: the header is `position: static`, 146 px tall (17% of an 844 screen), in three rows: logo / Dashboard+Library / "Signed in as P3_A…" + language select + Log out. "Signed in as P3_Alice" is truncated with an ellipsis.
 - [x] `ux` both: the language select and a full "Log out" button are always in the header. They have the same visual weight as the navigation, and on a phone they take a whole header row.
-- [ ] `a11y` both: many tap targets are under 44 px. Nav links are 33 px tall, the language select 28, Log out and all `.btn` buttons 36, checkboxes and radios 16x16 (radio label rows 24 px tall), "Remove" 60x20, "Edit" (edit mode) 49x24, and inline text links 19–21 px tall ("4 finished stories…", "← Back to the library", "Sign up").
+- [x] `a11y` both: many tap targets are under 44 px. Nav links are 33 px tall, the language select 28, Log out and all `.btn` buttons 36, checkboxes and radios 16x16 (radio label rows 24 px tall), "Remove" 60x20, "Edit" (edit mode) 49x24, and inline text links 19–21 px tall ("4 finished stories…", "← Back to the library", "Sign up"). *(Phase 11: buttons, links that act as buttons, radio rows and list rows are 44 px.)*
 - [x] `a11y` both: focus is the browser default thin (~1 px) ring. It is visible on the dark background but faint, and on the blue primary button it is just a thin white line. The select's focus only changes its border colour. There is no skip-to-content link (the first Tab goes to the logo).
-- [ ] `visual` both: buttons use `rounded` (4px) while cards use rounded-md/lg. Every secondary action (Copy link, Skip this turn, End story, Refresh, Edit my parts) uses the same gray `.btn-secondary`, so destructive actions look the same as harmless ones until their confirmation appears.
-- [ ] `ux` both: required fields use native browser validation bubbles ("Please fill out this field."), which come in the browser's language and style, not the app's. Seen in English only. In Turkish they would most likely still be in the browser language, but this wasn't tested. *(Phase 10: login and signup check their own fields now. `/stories/new` remains, in Phase 11.)*
+- [x] `visual` both: buttons use `rounded` (4px) while cards use rounded-md/lg. Every secondary action (Copy link, Skip this turn, End story, Refresh, Edit my parts) uses the same gray `.btn-secondary`, so destructive actions look the same as harmless ones until their confirmation appears. *(Phase 11: rounded-control and rounded-sheet only; End story is a red outline button.)*
+- [x] `ux` both: required fields use native browser validation bubbles ("Please fill out this field."), which come in the browser's language and style, not the app's. Seen in English only. In Turkish they would most likely still be in the browser language, but this wasn't tested. *(Phase 10: login and signup check their own fields now. `/stories/new` remains, in Phase 11.)* *(Phase 11: the new-story form checks its own fields too (lib/storyForm.ts).)*
 
 ## Dashboard `/`
 
@@ -55,7 +55,7 @@ Phase 11 should look at these when it gets to them:
 - [x] `visual` 390: the status sits right-aligned on most rows but wraps under the title on "Phase 7 blind edits" (row heights 48, 49, 49, **73**, 49, 49 px), because whether it wraps depends on title length. Rows look uneven. The same happens in TR ("Sıradaki: P3_Bob"). *(Phase 11: the status always has its own line.)*
 - [x] `visual` both: "Your turn" is a small 12px blue pill. Apart from the pill, your-turn rows look identical to waiting rows. *(Phase 11: your-turn rows get a sage edge and a sage "Your turn" line.)*
 - [x] `ux` both: the only way to finished stories on this page is an underlined text link at the bottom, "4 finished stories in the library" (21 px tall). *(Phase 11: a 44 px link with an arrow; the Library is also in the header.)*
-- [ ] `visual` desktop (868 and 1742): the content is short and the page is mostly empty black below y≈570.
+- ~~`visual` desktop (868 and 1742): the content is short and the page is mostly empty black below y≈570.~~ *(Phase 11: decided against filling it. The list is centred at `max-w-3xl` and the rows carry more, but a short list is meant to look short.)*
 
 ## Story `/stories/11` (Alice is host, her turn, 2 edit requests)
 
@@ -70,7 +70,7 @@ Layout / reachability
 Story text
 - [x] `visual` both: all parts run together as one serif paragraph with no breaks. At 868 the line is 783 px wide at 18px (about 95+ characters per line), which is too long to read comfortably. At 1742 it is 632 px. *(Phase 11: max-w-prose (about 65 characters a line); still one paragraph, by design: the parts are sentences of one story.)*
 - [x] `a11y` both: the newest part is marked only by a dark-blue background (rgb 23,37,84) behind white text, so colour is the only cue. When the part spans two lines, the highlight breaks into ragged blocks (seen on story 12 at 390). *(Phase 11: a sage underline, which also reads well across line breaks.)*
-- [ ] `ux` both: in normal view, the author and "(edited)" state are only in a hover `title` (e.g. "P3_Alice (edited)"). Touch users can't see them.
+- [x] `ux` both: in normal view, the author and "(edited)" state are only in a hover `title` (e.g. "P3_Alice (edited)"). Touch users can't see them. *(Phase 11: the ¹² toggle at the top shows authors and "(edited)" on any device.)*
 - [x] `ux` 390: the "Show who wrote what" checkbox and "Edit my parts" sit under the writing box (y=1059), while the story they change is at about y=400–760. Ticking the box changes content that is off screen. *(Phase 11: the ¹² toggle is at the top, next to the story it changes; Edit my parts is in Story info.)*
 - [x] `visual` both: author mode uses light blue and pink text with superscript numbers and a legend. The "(edited)" tags are 12px gray mono inside the serif text. *(Phase 11: the Night author colours, and "(edited)" in the UI font at the meta size.)*
 
@@ -116,7 +116,7 @@ Writing box / invite
 
 - [x] `ux` both: cards show only the title (serif) and a finished date (mono, gray). There are no authors, length or opening line to tell stories apart. *(Phase 11: the byline, the opening line and the part count too.)*
 - [x] `visual` both: the date format differs between pages: "Nov 21, 2026" on the cards and "November 21, 2026" in the reader. In TR both are localized ("21 Kas 2026" / "21 Kasım 2026"). *(Phase 11: both use the long format.)*
-- [ ] `visual` desktop 868: two columns of cards. 390: one column. No overflow.
+- [x] `visual` desktop 868: two columns of cards. 390: one column. No overflow. *(Phase 11: kept.)*
 
 ## Reader `/library/5`
 
@@ -156,7 +156,7 @@ Writing box / invite
 - [x] `tr` 390 story 11: the current-turn row "1. P3_Alice kurucu sen şu an yazıyor" fills the row exactly (status ends at x=348 in a row ending at x=360 with 12 px padding). Any longer username would wrap or clip. *(Phase 11: the row wraps, and the panel is wider.)*
 - [x] `tr` desktop 1742: in the sidebar, "şu an yazıyor" wraps under the "kurucu" "sen" badges. *(Phase 11: the panel is 320 px; wrapping is allowed.)*
 - [ ] `tr` 390: "Parçalarımı düzenle" drops below the "Kimin ne yazdığını göster" checkbox, and "Hikâye başlat" wraps below the "Ana sayfa" heading. Both are acceptable, but the layout differs from EN.
-- [ ] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR). *(Phase 10: login and signup no longer use them. `/stories/new` remains.)*
+- [x] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR). *(Phase 10: login and signup no longer use them. `/stories/new` remains.)* *(Phase 11: no form uses them any more.)*
 - No horizontal overflow on any TR page measured (scrollWidth = clientWidth).
 
 ## Good, keep

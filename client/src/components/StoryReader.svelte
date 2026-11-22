@@ -85,7 +85,7 @@
 {/if}
 
 <article
-	class="mx-auto max-w-2xl rounded-lg bg-amber-50 px-5 py-10 text-stone-900 shadow-2xl shadow-black/50 sm:px-12 sm:py-14"
+	class="mx-auto max-w-2xl rounded-sheet bg-amber-50 px-5 py-10 text-stone-900 shadow-float sm:px-12 sm:py-14"
 >
 	<header class="text-center font-serif">
 		<h1 class="break-words text-3xl font-semibold tracking-wide sm:text-4xl">{story.title}</h1>

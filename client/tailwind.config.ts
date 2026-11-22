@@ -8,8 +8,8 @@ export default {
 
 	theme: {
 		extend: {
-			// Tailwind's own palette (gray-900, blue-500…) stays for the pages
-			// not rebuilt yet; new UI uses only these (docs/ui-guide.md).
+			// Tailwind's own palette stays only for the reader's light paper
+			// page; everything else uses these (docs/ui-guide.md).
 			colors: {
 				...colors,
 				// `text-author-1` … `text-author-8`, `bg-author-1` …

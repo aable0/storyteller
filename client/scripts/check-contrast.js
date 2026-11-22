@@ -74,6 +74,13 @@ if (paperShades.length === 0) {
 	console.error('check-contrast: found no paper colours in src/lib/authorColours.ts');
 	process.exit(1);
 }
+// The reader's own text on the paper: the story, the byline and date,
+// "(edited)", "The End", and the drop cap (large text would only need
+// 3:1, but it passes 4.5:1 too).
+for (const shade of ['900', '600', '500']) {
+	pairs.push([`paper stone-${shade} on amber-50`, twColors.stone[shade], twColors.amber[50], TEXT]);
+}
+pairs.push(['paper drop cap amber-900 on amber-50', twColors.amber[900], twColors.amber[50], TEXT]);
 for (const [, hue, shade] of paperShades) {
 	pairs.push([`paper ${hue}-${shade} on amber-50`, twColors[hue][shade], twColors.amber[50], TEXT]);
 }

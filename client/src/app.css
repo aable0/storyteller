@@ -24,30 +24,6 @@
 	}
 }
 
-/* Legacy: the pages not rebuilt yet (dashboard, story, library…) still
-   use these. Delete them in Phase 11, once nothing does. */
-.btn {
-	@apply rounded px-4 py-2 font-bold;
-}
-.btn-blue {
-	@apply bg-blue-500 text-white;
-}
-.btn-blue:hover {
-	@apply bg-blue-700;
-}
-.btn:disabled {
-	@apply cursor-not-allowed opacity-50;
-}
-.btn-secondary {
-	@apply bg-gray-800 text-white ring-1 ring-inset ring-gray-700;
-}
-.btn-secondary:hover {
-	@apply bg-gray-700;
-}
-.badge {
-	@apply rounded bg-gray-800 px-1.5 py-0.5 text-xs font-medium text-gray-300;
-}
-
 /* The page-loading bar in src/routes/+layout.svelte: appears after
    150 ms, then slides across the top again and again. */
 .nav-progress {
