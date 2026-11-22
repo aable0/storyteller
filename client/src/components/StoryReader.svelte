@@ -96,7 +96,8 @@
 		{#if finished}
 			<p class="mt-1 text-sm text-stone-500">{m.reader_finished_on({ date: finished })}</p>
 		{/if}
-		<p aria-hidden="true" class="mt-6 text-stone-400">⁂</p>
+		<!-- Three asterisks, as in the PDF (Newsreader has no ⁂). -->
+		<p aria-hidden="true" class="mt-6 pl-[0.6em] tracking-[0.6em] text-stone-400">***</p>
 	</header>
 
 	<div class="mt-6 text-lg leading-8 sm:text-xl sm:leading-9">

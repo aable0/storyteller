@@ -2,6 +2,8 @@ package pdf
 
 import (
 	"bytes"
+	"encoding/binary"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,13 +61,61 @@ func TestSplitDropCap(t *testing.T) {
 		{"“Hello", "“H", "ello"}, // an opening quote goes with the letter
 		{"—Yes", "—Y", "es"},
 		{"A", "A", ""},
-		{"...", "...", ""},
+		{"7th", "7", "th"},
+		// No letter or digit first: no drop cap.
+		{"...", "", "..."},
+		{"—", "", "—"},
+		{"…and", "…a", "nd"},
+		{"“😀”", "", "“😀”"},
 	}
 	for _, tt := range tests {
 		cap, rest := splitDropCap(tt.word)
 		if cap != tt.cap || rest != tt.rest {
 			t.Errorf("splitDropCap(%q) = %q, %q; want %q, %q", tt.word, cap, rest, tt.cap, tt.rest)
 		}
+	}
+}
+
+// The drop cap's size depends on capHeight matching the embedded font.
+func TestCapHeight(t *testing.T) {
+	table := func(tag string) []byte {
+		t.Helper()
+		n := int(binary.BigEndian.Uint16(regularTTF[4:6]))
+		for i := range n {
+			entry := regularTTF[12+16*i : 28+16*i]
+			if string(entry[:4]) == tag {
+				offset := binary.BigEndian.Uint32(entry[8:12])
+				return regularTTF[offset:]
+			}
+		}
+		t.Fatalf("the font has no %q table", tag)
+		return nil
+	}
+	unitsPerEm := float64(binary.BigEndian.Uint16(table("head")[18:20]))
+	capUnits := float64(int16(binary.BigEndian.Uint16(table("OS/2")[88:90])))
+	if got := capUnits / unitsPerEm; math.Abs(got-capHeight) > 0.002 {
+		t.Errorf("the font's cap height is %.4f of the size, but capHeight is %.4f", got, capHeight)
+	}
+}
+
+// The letters a Turkish story needs are all in the font.
+func TestFontHasTurkish(t *testing.T) {
+	doc := &gopdf.GoPdf{}
+	doc.Start(gopdf.Config{PageSize: *gopdf.PageSizeA5})
+	if err := doc.AddTTFFontData(string(regular), regularTTF); err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.AddTTFFontData(string(bold), boldTTF); err != nil {
+		t.Fatal(err)
+	}
+	g := newGlyphs(doc)
+	for _, r := range "ğüşıöçĞÜŞİÖÇâî“”‘’…—*" {
+		if !g.has(r) {
+			t.Errorf("the font has no %q", r)
+		}
+	}
+	if g.err != nil {
+		t.Fatal(g.err)
 	}
 }
 
@@ -193,6 +243,18 @@ func TestLayoutEmptyAndTinyStories(t *testing.T) {
 	if texts := runTexts(runs); !contains(texts, "irst line") || !contains(texts, "second line") {
 		t.Errorf("line break: runs %q", texts)
 	}
+
+	// Text that starts with only punctuation gets no drop cap, and keeps
+	// its first word whole.
+	runs, _ = layout(Book{Title: "Dots", Parts: []string{"... and then nothing."}}, fakeMeasure)
+	for _, r := range runs {
+		if r.style == dropCapStyle {
+			t.Errorf("punctuation-only start has a drop cap %q", r.text)
+		}
+	}
+	if texts := runTexts(runs); !contains(texts, "... and then nothing.") {
+		t.Errorf("punctuation-only start: runs %q", texts)
+	}
 }
 
 // A header too tall for one page (a long title and a long byline) moves
@@ -256,7 +318,7 @@ func TestWrite(t *testing.T) {
 		Title:      "Çay Partisi 🐉",
 		Authors:    []string{"alice", "Çağrı"},
 		FinishedAt: &at,
-		Parts:      []string{turkish, "An emoji 😀 is left out.\nA new line.", "Ελληνικά και кириллица.", strings.Repeat("x", 300)},
+		Parts:      []string{turkish, "An emoji 😀 is left out.\nA new line.", "Ελληνικά και кириллица are left out.", strings.Repeat("x", 300)},
 	}
 	var out bytes.Buffer
 	if err := Write(&out, book); err != nil {
@@ -290,13 +352,17 @@ func TestWrite(t *testing.T) {
 	}
 	// Join the lines so the check doesn't depend on where they wrap.
 	got := strings.Join(strings.Fields(string(text)), " ")
-	for _, want := range []string{"Çay Partisi", "alice, Çağrı", "21.11.2026", "jderhanın çay partisi: ŞIK İstanbul ışıkları, ğüşıöç.", "An emoji is left out.", "A new line.", "Ελληνικά και кириллица."} {
+	for _, want := range []string{"Çay Partisi", "alice, Çağrı", "21.11.2026", "jderhanın çay partisi: ŞIK İstanbul ışıkları, ğüşıöç.", "An emoji is left out.", "A new line.", "are left out."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("PDF text is missing %q:\n%s", want, got)
 		}
 	}
 	if strings.ContainsAny(got, "😀🐉") {
 		t.Errorf("emoji should be left out:\n%s", got)
+	}
+	// Newsreader has no Greek or Cyrillic.
+	if strings.ContainsAny(got, "Ελкир") {
+		t.Errorf("Greek and Cyrillic should be left out:\n%s", got)
 	}
 }
 

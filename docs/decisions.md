@@ -277,5 +277,14 @@ Phase 10 replaced Tailwind's `font-serif` with Newsreader, so the library reader
 - **Embed Newsreader in the PDF.** It's OFL. gopdf needs static TTFs, so the Regular and SemiBold files would come from the Newsreader release. Newsreader has no Greek or Cyrillic, which Noto Serif covers today, so the PDF would drop those letters, or need a fallback font.
 - **Keep Noto Serif** and say here why.
 
+*Decided in Phase 11:* **the PDF is in Newsreader too.** The user chose it on 2026-11-22, so the PDF matches the reader again (the Phase 8 rule).
+- **Files:** the static "16pt" (text) cut, Regular and SemiBold, from the official repository (`productiontype/Newsreader`, `fonts/static/ttf/`, about 125 KB each), replacing Noto Serif (about 1.2 MB).
+- **Optical size:** the body is 11.5 pt, closest to the 16pt cut. The title and drop cap use the same cut, so they're a little heavier than the browser's (which picks a display optical size). That wasn't worth a third file.
+- **What changed with it:**
+  - `capHeight` is 0.67 (1340/2000 units), and a test reads it from the file;
+  - Newsreader has no ⁂ or ❦, so the ornament is `*   *   *`, and the reader's header ornament changed to match;
+  - **Greek and Cyrillic are now left out of the PDF.** This friend group writes in Turkish and English, and a Noto fallback would have meant mixing fonts inside a line.
+- **The drop cap rule** (a code-review finding) is shared: no drop cap unless the text starts with a letter or digit after any punctuation, in both the reader (`hasDropCap`) and the PDF (`splitDropCap`).
+
 **2026-11-22: A withdrawn edit request is deleted, not given a "withdrawn" status.**
 Phase 11 (a code-review finding from Phase 7: a member couldn't take back a pending request). A pending request that is replaced by a newer one is already deleted, because it was never answered and so has no history worth keeping. Withdrawing is the same situation, so it does the same, and needs no migration or new status for the client to translate. The side effect: if the member had an earlier, answered request on that part, their list shows that answer again ("The host rejected your edit"). That is still true, so it was accepted. The host and the requester get an `edit_withdrawn` live event.

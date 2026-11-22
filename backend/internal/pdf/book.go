@@ -5,11 +5,12 @@
 // it needs no translations: the server doesn't know the reader's
 // language. It never shows author colours or edit marks.
 //
-// The font, Noto Serif (SIL Open Font License, see fonts/OFL.txt), is
-// embedded in the binary, so Turkish and other Latin, Greek and Cyrillic
-// text renders the same on any server. Only the characters used are
-// written into each PDF. Characters the font lacks (emoji, for example)
-// are left out.
+// The font is Newsreader, the app's story font (SIL Open Font License,
+// see fonts/OFL.txt): its static "16pt" (text) cut, Regular and
+// SemiBold, embedded in the binary, so the PDF looks like the reader on
+// any server. It covers Latin, including Turkish, but not Greek or
+// Cyrillic. Only the characters used are written into each PDF.
+// Characters the font lacks (Greek, Cyrillic, emoji) are left out.
 package pdf
 
 import (
@@ -23,9 +24,9 @@ import (
 )
 
 var (
-	//go:embed fonts/NotoSerif-Regular.ttf
+	//go:embed fonts/Newsreader16pt-Regular.ttf
 	regularTTF []byte
-	//go:embed fonts/NotoSerif-Bold.ttf
+	//go:embed fonts/Newsreader16pt-SemiBold.ttf
 	boldTTF []byte
 )
 

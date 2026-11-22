@@ -412,7 +412,7 @@ A **finished** story as a book PDF, for its members (by ID) or for anyone with t
 - `Content-Disposition: attachment; filename="Cay Partisi.pdf"; filename*=UTF-8''%C3%87ay%20Partisi.pdf`: the title as the file name (`/`, `\` and control characters become `-`). `filename*` has the real title; `filename` is an ASCII spelling for old clients (Turkish letters lose their accents, anything else non-ASCII becomes `-`).
 - the member endpoint also sends `Cache-Control: private, no-store`.
 
-The PDF is A5, cream pages, laid out like the library reader: the title, the byline (comma-separated), the finished date as `DD.MM.YYYY` (UTC), `⁂`, the text with a drop cap, page numbers when there's more than one page, and `⁂` at the end. It has **no words of its own** (no "Written by", no "The End"), so it's the same in every language, and it never has author colours or edit marks. The font (Noto Serif) is embedded; characters it doesn't have, such as emoji, are left out.
+The PDF is A5, cream pages, laid out like the library reader: the title, the byline (comma-separated), the finished date as `DD.MM.YYYY` (UTC), `*   *   *`, the text with a drop cap (unless it starts with something other than a letter or digit), page numbers when there's more than one page, and `*   *   *` at the end. It has **no words of its own** (no "Written by", no "The End"), so it's the same in every language, and it never has author colours or edit marks. The font (Newsreader, as in the reader) is embedded; characters it doesn't have, such as Greek, Cyrillic or emoji, are left out.
 
 Errors are JSON, as everywhere:
 

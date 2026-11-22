@@ -27,19 +27,20 @@ const (
 	ornamentSize   = 16
 	pageNumberSize = 8.5
 
-	// capHeight is how tall Noto Serif's capitals are, as a share of
-	// the font size (1462/2048 units). The drop cap uses it to span
+	// capHeight is how tall Newsreader's capitals are, as a share of
+	// the font size (sCapHeight 1340 of 2000 units; TestCapHeight reads
+	// it from the embedded font). The drop cap uses it to span
 	// exactly dropCapLines lines: its top lines up with the first line's
 	// capitals and its baseline sits on the last line's baseline.
-	capHeight    = 0.714
+	capHeight    = 0.67
 	dropCapLines = 3
 	dropCapSize  = ((dropCapLines-1)*bodyLineHeight + capHeight*bodySize) / capHeight
 	dropCapGap   = 4
 
-	// The ornament under the header and after the text. The reader ends
-	// with ❦, but Noto Serif has no dingbats, so ⁂ (which it has) is used
-	// at both ends.
-	ornament = "⁂"
+	// The ornament under the header and after the text, as in the
+	// reader. Newsreader has no ornaments (no ⁂ or ❦), so it's three
+	// spaced asterisks.
+	ornament = "*   *   *"
 )
 
 type colour struct{ r, g, b uint8 }
@@ -57,7 +58,8 @@ type fontName string
 
 const (
 	regular fontName = "serif"
-	bold    fontName = "serif-bold"
+	// The SemiBold cut, as the reader's font-semibold.
+	bold fontName = "serif-bold"
 )
 
 type style struct {
@@ -186,9 +188,10 @@ func (l *layouter) needLines(n int) {
 func (l *layouter) body(parts []string) {
 	paragraphs := strings.Split(strings.Join(parts, " "), "\n")
 	measure := l.measureIn(bodyStyle)
-	line := 0        // lines laid out so far, across paragraphs
-	capLine := -1    // the line the drop cap starts on, once placed
-	capIndent := 0.0 // how far the lines beside the drop cap are indented
+	line := 0         // lines laid out so far, across paragraphs
+	capTried := false // whether the first word was looked at for a drop cap
+	capLine := -1     // the line the drop cap starts on, once placed
+	capIndent := 0.0  // how far the lines beside the drop cap are indented
 	width := func(i int) float64 {
 		if capLine >= 0 && i >= capLine && i < capLine+dropCapLines {
 			return textWidth - capIndent
@@ -205,26 +208,30 @@ func (l *layouter) body(parts []string) {
 			l.y += bodyLineHeight
 			continue
 		}
-		if capLine < 0 {
-			cap, rest := splitDropCap(words[0])
-			if rest == "" {
-				words = words[1:]
-			} else {
-				words[0] = rest
-			}
-			l.needLines(dropCapLines)
-			capLine = line
-			capIndent = l.measure(dropCapStyle, cap) + dropCapGap
-			// Its baseline is on the last line it spans.
-			l.runs = append(l.runs, run{
-				page: l.pages - 1, x: marginX, y: l.y + (dropCapLines-1)*bodyLineHeight,
-				text: cap, style: dropCapStyle,
-			})
-			if len(words) == 0 {
-				// The whole text was one letter.
-				line++
-				l.y += bodyLineHeight
-				continue
+		if !capTried {
+			capTried = true
+			// A text that doesn't start with a letter or digit gets no drop
+			// cap (see splitDropCap).
+			if cap, rest := splitDropCap(words[0]); cap != "" {
+				if rest == "" {
+					words = words[1:]
+				} else {
+					words[0] = rest
+				}
+				l.needLines(dropCapLines)
+				capLine = line
+				capIndent = l.measure(dropCapStyle, cap) + dropCapGap
+				// Its baseline is on the last line it spans.
+				l.runs = append(l.runs, run{
+					page: l.pages - 1, x: marginX, y: l.y + (dropCapLines-1)*bodyLineHeight,
+					text: cap, style: dropCapStyle,
+				})
+				if len(words) == 0 {
+					// The whole text was one letter.
+					line++
+					l.y += bodyLineHeight
+					continue
+				}
 			}
 		}
 		for _, text := range wrap(words, line, width, measure) {
@@ -246,17 +253,24 @@ func (l *layouter) body(parts []string) {
 
 // splitDropCap takes the first letter off a word, like CSS
 // ::first-letter: punctuation in front of it (an opening quote or a
-// dash) goes with it.
+// dash) goes with it. A word that doesn't have a letter or digit right
+// after that punctuation ("...", "—", an emoji) gets no drop cap: cap is
+// "" and rest is the whole word. The reader uses the same rule
+// (hasDropCap in client/src/lib/stories.ts).
 func splitDropCap(word string) (cap, rest string) {
 	i := 0
 	for i < len(word) {
 		r, size := utf8.DecodeRuneInString(word[i:])
 		i += size
-		if !unicode.IsPunct(r) {
-			break
+		if unicode.IsPunct(r) {
+			continue
 		}
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			return word[:i], word[i:]
+		}
+		break
 	}
-	return word[:i], word[i:]
+	return "", word
 }
 
 func fixedWidth(w float64) func(int) float64 {

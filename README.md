@@ -312,6 +312,6 @@ Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
 
 No license yet. This is a private project.
 
-The PDF font, [Noto Serif](https://notofonts.github.io/), is bundled in `backend/internal/pdf/fonts/` under the SIL Open Font License 1.1 (`OFL.txt` there).
+The PDF font, [Newsreader](https://github.com/productiontype/Newsreader) (its static Regular and SemiBold "16pt" files), is bundled in `backend/internal/pdf/fonts/` under the SIL Open Font License 1.1 (`OFL.txt` there).
 
 The interface fonts, [Inter](https://rsms.me/inter/) and [Newsreader](https://github.com/productiontype/Newsreader), are installed from npm (`@fontsource-variable/inter` and `@fontsource-variable/newsreader`) and bundled into the client, both under the SIL Open Font License 1.1 (the licence is in each package).
