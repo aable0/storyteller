@@ -207,12 +207,28 @@ func TestEditErrors(t *testing.T) {
 	newer := onlyRequest(t, "replace", edit(bob, "2", `{"text":"upon!"}`))
 	wantError(t, decide(t, app, host, story.ID, req.ID, "approve"), fiber.StatusNotFound, "edit_request_not_found")
 
+	// Only the requester can withdraw a request, and only a pending one.
+	wantError(t, decide(t, app, host, story.ID, newer.ID, "withdraw"), fiber.StatusNotFound, "edit_request_not_found")
+	wantError(t, decide(t, app, stranger, story.ID, newer.ID, "withdraw"), fiber.StatusNotFound, "story_not_found")
+	wantError(t, decide(t, app, bob, story.ID, req.ID, "withdraw"), fiber.StatusNotFound, "edit_request_not_found")
+	wantError(t, send(t, app, "POST", storyPath(story.ID, "/edit-requests/abc/withdraw"), "", bob.cookie),
+		fiber.StatusNotFound, "edit_request_not_found")
+	if r := decide(t, app, bob, story.ID, newer.ID, "withdraw"); r.status != fiber.StatusOK ||
+		len(decodeEdits(t, r.body).EditRequests) != 0 {
+		t.Fatalf("withdraw: %d %s, want the story without the request", r.status, r.body)
+	}
+	if reqs := decodeEdits(t, getStory(t, app, host, story.ID).body).EditRequests; len(reqs) != 0 {
+		t.Errorf("the host still sees %+v after the withdrawal", reqs)
+	}
+	newer = onlyRequest(t, "send again", edit(bob, "2", `{"text":"upon!"}`))
+
 	// Finished: everything locks, and "finished" is said before the text
 	// is looked at.
 	send(t, app, "POST", storyPath(story.ID, "/end"), "", host.cookie)
 	wantError(t, edit(bob, "2", `{"text":"two words"}`), fiber.StatusConflict, "story_finished")
 	wantError(t, edit(host, "1", `{"text":"Twice"}`), fiber.StatusConflict, "story_finished")
 	wantError(t, decide(t, app, host, story.ID, newer.ID, "approve"), fiber.StatusConflict, "story_finished")
+	wantError(t, decide(t, app, bob, story.ID, newer.ID, "withdraw"), fiber.StatusConflict, "story_finished")
 	if reqs := decodeEdits(t, getStory(t, app, bob, story.ID).body).EditRequests; len(reqs) != 0 {
 		t.Errorf("finished story shows requests: %+v", reqs)
 	}

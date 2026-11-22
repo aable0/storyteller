@@ -137,6 +137,57 @@ func TestEditRequestRejected(t *testing.T) {
 	}
 }
 
+func TestWithdrawEditRequest(t *testing.T) {
+	testdb.Setup(t)
+	ctx := context.Background()
+	a, b, c := newUser(t, "a"), newUser(t, "b"), newUser(t, "c")
+	id, token := newStory(t, a)
+	join(t, token, b)
+	join(t, token, c)
+	write(t, id, a)
+	write(t, id, b)
+
+	// An answered request first, then a pending one on the same part.
+	edit(t, id, b, 2, "first try")
+	if _, err := db.DecideEditRequest(ctx, id, a.ID, request(t, id, a, 2).ID, false); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	edit(t, id, b, 2, "second try")
+	pending := request(t, id, a, 2)
+
+	// Only the requester can take it back.
+	for _, u := range []db.User{a, c} {
+		if _, err := db.WithdrawEditRequest(ctx, id, u.ID, pending.ID); !errors.Is(err, db.ErrEditRequestNotFound) {
+			t.Errorf("withdraw by %s: %v, want ErrEditRequestNotFound", u.Username, err)
+		}
+	}
+	host, err := db.WithdrawEditRequest(ctx, id, b.ID, pending.ID)
+	if err != nil || host != a.ID {
+		t.Fatalf("withdraw: host %d, %v; want a (%d)", host, err, a.ID)
+	}
+	// The part's latest request is the earlier answer again (the
+	// handler shows it to the requester; the host only gets pending
+	// ones). The text is unchanged.
+	if r := request(t, id, b, 2); r == nil || r.ID == pending.ID || r.Status != db.EditRejected {
+		t.Errorf("latest request = %+v, want the earlier rejected one", r)
+	}
+	if got := part(t, id, b, 2); got.Text != "turn 2" {
+		t.Errorf("text = %q, want it unchanged", got.Text)
+	}
+	if _, err := db.WithdrawEditRequest(ctx, id, b.ID, pending.ID); !errors.Is(err, db.ErrEditRequestNotFound) {
+		t.Errorf("withdraw twice: %v, want ErrEditRequestNotFound", err)
+	}
+
+	edit(t, id, b, 2, "third try")
+	third := request(t, id, b, 2)
+	if err := db.EndStory(ctx, id, a.ID); err != nil {
+		t.Fatalf("EndStory: %v", err)
+	}
+	if _, err := db.WithdrawEditRequest(ctx, id, b.ID, third.ID); !errors.Is(err, db.ErrStoryFinished) {
+		t.Errorf("withdraw after the end: %v, want ErrStoryFinished", err)
+	}
+}
+
 // A second request replaces the pending one under a new ID, so a host
 // answering from a stale page can't approve text they never saw.
 func TestEditRequestReplaced(t *testing.T) {

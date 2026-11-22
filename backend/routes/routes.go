@@ -75,6 +75,7 @@ func Setup(app *fiber.App, cfg config.Config, hub *live.Hub) {
 	stories.Post("/:id/contributions/:turn/edit", h.EditContribution)
 	stories.Post("/:id/edit-requests/:requestId/approve", h.ApproveEditRequest)
 	stories.Post("/:id/edit-requests/:requestId/reject", h.RejectEditRequest)
+	stories.Post("/:id/edit-requests/:requestId/withdraw", h.WithdrawEditRequest)
 
 	// Opening an invite link joins the story. It's a POST (sent by the
 	// join page) so that merely fetching the URL changes nothing.

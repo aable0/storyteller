@@ -27,6 +27,7 @@ const (
 	EditRequested = "edit_requested"
 	EditApplied   = "edit_applied"
 	EditRejected  = "edit_rejected"
+	EditWithdrawn = "edit_withdrawn"
 	StoryFinished = "story_finished"
 )
 

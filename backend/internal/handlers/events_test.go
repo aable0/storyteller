@@ -140,6 +140,12 @@ func TestEventsForEdits(t *testing.T) {
 	decide(t, app, host, story.ID, r.ID, "reject")
 	l.want("reject", ev(live.EditRejected), host, bob)
 
+	editPart(t, app, bob, story.ID, 2, "two, maybe")
+	l.want("request to withdraw", ev(live.EditRequested), host, bob)
+	r = onlyRequest(t, "host's view", getStory(t, app, host, story.ID))
+	decide(t, app, bob, story.ID, r.ID, "withdraw")
+	l.want("withdraw", ev(live.EditWithdrawn), host, bob)
+
 	editPart(t, app, bob, story.ID, 2, "two, best")
 	l.want("request again", ev(live.EditRequested), host, bob)
 	r = onlyRequest(t, "host's view", getStory(t, app, host, story.ID))

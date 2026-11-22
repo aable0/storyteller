@@ -288,3 +288,46 @@ func DecideEditRequest(ctx context.Context, storyID, userID, requestID int64, ap
 	}
 	return requesterID, nil
 }
+
+// WithdrawEditRequest lets a member take back their own pending edit
+// request before the host answers it. The request is deleted, the same
+// way a newer request for the same part replaces it: it was never
+// answered, so there's nothing to keep. The requester then sees the
+// part's previous (answered) request again, if it had one.
+//
+// It returns the host's ID, so the host's page can be told.
+//
+// Errors: ErrStoryNotFound (no such story, or not a member),
+// ErrStoryFinished, ErrEditRequestNotFound (no pending request with that
+// ID in this story that this user sent).
+func WithdrawEditRequest(ctx context.Context, storyID, userID, requestID int64) (hostID int64, err error) {
+	err = pgx.BeginFunc(ctx, DB, func(tx pgx.Tx) error {
+		story, err := lockStory(ctx, tx, storyID)
+		if err != nil {
+			return err
+		}
+		if _, err := memberPosition(ctx, tx, storyID, userID); err != nil {
+			return err
+		}
+		if story.status != StatusActive {
+			return ErrStoryFinished
+		}
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM edit_requests r USING contributions c
+			 WHERE r.id = $1 AND r.contribution_id = c.id AND c.story_id = $2
+			   AND r.requester_id = $3 AND r.status = 'pending'`,
+			requestID, storyID, userID)
+		if err != nil {
+			return fmt.Errorf("withdraw edit request: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrEditRequestNotFound
+		}
+		hostID = story.hostID
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return hostID, nil
+}

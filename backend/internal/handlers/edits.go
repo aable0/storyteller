@@ -163,6 +163,36 @@ func (h *Handler) decideEditRequest(c *fiber.Ctx, approve bool) error {
 	return storyAfterChange(c, id, user, "decide edit request")
 }
 
+// WithdrawEditRequest lets a member take back their own pending edit
+// request. It answers with the story.
+func (h *Handler) WithdrawEditRequest(c *fiber.Ctx) error {
+	id, ok := storyID(c)
+	if !ok {
+		return storyNotFound(c)
+	}
+	requestID, err := c.ParamsInt("requestId")
+	if err != nil {
+		requestID = 0
+	}
+	user := currentUser(c)
+	hostID, err := db.WithdrawEditRequest(c.UserContext(), id, user.ID, int64(requestID))
+	switch {
+	case errors.Is(err, db.ErrStoryNotFound):
+		return storyNotFound(c)
+	case errors.Is(err, db.ErrStoryFinished):
+		return storyFinished(c)
+	case errors.Is(err, db.ErrEditRequestNotFound):
+		return errorResponse(c, fiber.StatusNotFound, codeEditRequestNotFound,
+			"No such pending edit request of yours: it was answered, replaced or dropped")
+	case err != nil:
+		log.Printf("withdraw edit request: %v", err)
+		return internalError(c)
+	}
+	// The host's list loses the request; the requester's other tabs too.
+	h.notifyUsers(id, live.EditWithdrawn, hostID, user.ID)
+	return storyAfterChange(c, id, user, "withdraw edit request")
+}
+
 func contributionNotFound(c *fiber.Ctx) error {
 	return errorResponse(c, fiber.StatusNotFound, codeContributionNotFound,
 		"No part of the story you can see has that turn number")

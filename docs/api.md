@@ -316,6 +316,7 @@ An edit request in `editRequests`:
 - **Who sees what:** the **host** gets the **pending** requests (to answer them). **Everyone else** gets only **their own** requests, the latest one per part, whatever its status (to see how it was answered). Nobody gets another member's request.
 - **One pending request per part.** Sending a new edit for a part that already has a pending request replaces it, under a **new `id`**. Answering the old ID then fails with `edit_request_not_found`, so a host can't approve text they haven't seen.
 - **Blind mode:** only visible parts can be edited. If a part leaves the window while its request is pending, the request becomes `dropped`. A request whose part is hidden has `"proposedText": null` (that covers answered ones too: an approved request's text *is* the hidden part), and the host never gets it.
+- **Withdrawing:** the requester can take back a pending request (`…/withdraw`, below); it's deleted.
 - **Clean-up:** when the story ends, pending requests are dropped (and finished stories have no `editRequests`). When the host removes a member, that member's pending requests are deleted.
 
 ### `POST /api/stories/:id/contributions/:turn/edit` 🔒
@@ -340,6 +341,17 @@ The text is cleaned and checked exactly like a new turn (see `POST /api/stories/
 The checks run in this order: membership, finished, the part (exists and visible), whose part it is, and only then the text. They run again under the story's row lock when the edit is saved.
 
 ### `POST /api/stories/:id/edit-requests/:requestId/approve` 🔒
+
+### `POST /api/stories/:id/edit-requests/:requestId/withdraw` 🔒
+
+The requester takes back their own **pending** edit request before the host answers it. The request is deleted, the same way a newer request for the same part replaces it, so the host no longer sees it. If the requester had an earlier, answered request on that part, their `editRequests` shows that one again. No body needed.
+
+| Status | Body | When |
+| ------ | ---- | ---- |
+| 200    | `{ "success": true, "story": { … } }` (the updated story) | Withdrawn |
+| 404    | `story_not_found` / `edit_request_not_found` | No such story or not a member; or no pending request with that ID in this story that you sent (also for a non-numeric `:requestId`) |
+| 409    | `story_finished` | The story has ended |
+
 ### `POST /api/stories/:id/edit-requests/:requestId/reject` 🔒
 
 The host answers a pending edit request. Approving replaces the part's text with the proposed text and sets its `editedAt`. Rejecting leaves the part as it is. Either way the requester sees the answer in their `editRequests`. No body needed.
@@ -450,5 +462,6 @@ data: {"storyId":11,"kind":"turn_written"}
 | `edit_applied` | the host's own edit, or an approved request | all members |
 | `edit_requested` | a member's edit (a new request) | the host and the requester |
 | `edit_rejected` | a rejected request | the host and the requester |
+| `edit_withdrawn` | a withdrawn request | the host and the requester |
 
 Failed actions send nothing. A request dropped by blind mode or by the end of the story has no event of its own: the requester learns it from the `turn_written` or `story_finished` event's refetch.
