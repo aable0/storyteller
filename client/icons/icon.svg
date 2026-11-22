@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<!-- The app icon: favicon.svg's open book, on a full-bleed square.
+	     The phone rounds the corners itself (iOS fills transparent ones
+	     with black), so there is no rx here. -->
+	<rect width="32" height="32" fill="#141312"/>
+	<path d="M5 9.2c3.9-1.4 7.6-1 11 1.2v14c-3.4-2.2-7.1-2.6-11-1.2z" fill="#E6E1D6"/>
+	<path d="M27 9.2c-3.9-1.4-7.6-1-11 1.2v14c3.4-2.2 7.1-2.6 11-1.2z" fill="#C8C2B5"/>
+	<path d="M19.5 8.6h3.6v9.6l-1.8-1.5-1.8 1.5z" fill="#9DB58A"/>
+</svg>

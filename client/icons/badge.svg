@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<!-- Android's status-bar icon for a notification: it uses only the
+	     shape (the alpha channel), drawn in white. Just the open book. -->
+	<path d="M3 8.4c4.5-1.6 8.8-1.2 12.5 1.3v16.1c-3.7-2.5-8-2.9-12.5-1.3z" fill="#fff"/>
+	<path d="M29 8.4c-4.5-1.6-8.8-1.2-12.5 1.3v16.1c3.7-2.5 8-2.9 12.5-1.3z" fill="#fff"/>
+</svg>

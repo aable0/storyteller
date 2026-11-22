@@ -7,6 +7,7 @@
 	import '@fontsource-variable/newsreader/opsz.css';
 	import '@fontsource-variable/newsreader/opsz-italic.css';
 	import '../app.css';
+	import { goto } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import { getLocale } from '$lib/paraglide/runtime';
 
@@ -16,6 +17,23 @@
 	// language the page is in. app.html says "en" until this runs; the
 	// language only changes through a page reload, so once is enough.
 	document.documentElement.lang = getLocale();
+
+	// Clicking a notification while the app is open: the service worker
+	// (src/service-worker.ts) focuses this window and asks it to show the
+	// story. Navigating here, inside the app, keeps any half-typed text in
+	// memory, which a full page load would lose.
+	$effect(() => {
+		const worker = navigator.serviceWorker;
+		if (!worker) return;
+		const onMessage = (event: MessageEvent) => {
+			const url: unknown = event.data?.url;
+			if (event.data?.type === 'navigate' && typeof url === 'string' && url.startsWith('/')) {
+				void goto(url);
+			}
+		};
+		worker.addEventListener('message', onMessage);
+		return () => worker.removeEventListener('message', onMessage);
+	});
 </script>
 
 <!-- A thin bar at the top while the next page loads (e.g. on a slow

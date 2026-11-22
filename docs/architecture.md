@@ -191,6 +191,20 @@ The form starts at a fixed height, so an error appearing doesn't make it jump.
 
 Unit tests are in `authForms.test.ts`.
 
+### Installing the app (PWA)
+
+The app can be added to a phone's home screen and then opens without the browser's bars.
+- **`static/manifest.webmanifest`:** the name, `display: standalone`, the canvas colour and the icons. Linked from `src/app.html`, along with iOS's own `apple-touch-icon` and `apple-mobile-web-app-title`.
+- **The icons:** `static/icons/*.png`, rendered from the SVGs in `client/icons/` by `scripts/make-icons.sh` (run by hand, needs `rsvg-convert`; the PNGs are committed). They are:
+  - `icon.svg` (192 and 512 px, and the 180 px `apple-touch-icon`): `favicon.svg`'s book on a full-bleed square;
+  - `maskable.svg`: the same book shrunk into the safe zone, for Android's shaped icons;
+  - `badge.svg`: a white silhouette for Android's status bar.
+- **`src/service-worker.ts`:** SvelteKit builds it to `/service-worker.js` and registers it on every page. It **caches nothing and has no `fetch` handler** (see `docs/decisions.md`). It takes over at once (`skipWaiting` + `clients.claim`), and it handles notification clicks:
+  - a window already on the notification's page is focused;
+  - otherwise an open window is focused and sent `{type: 'navigate', url}`, and the root `+layout.svelte` calls `goto(url)`, so half-typed text survives;
+  - with no window, a new one opens.
+- **Caching:** Caddy serves `/service-worker.js` and the manifest with `no-cache` (everything outside `/_app/immutable/`), and its MIME table types `.webmanifest` as `application/manifest+json`.
+
 ### Session and route protection
 
 - `src/lib/session.svelte.ts` holds `session` (`{ user, loaded }`, a `$state` object). `loadSession(fetch)` fills it from `GET /api/me` once; `setUser(user)` is called after login/signup and `logout()` calls `POST /api/logout`. Components read `session.user` and update automatically.

@@ -356,3 +356,9 @@ Without buildx, the Docker CLI fell back to the old builder. Its cache lives in 
 - **The result:** an unchanged deploy takes about 20 s, and a code change in both Go and Svelte about 1 min.
 - **The guard:** `deploy.sh` stops with an install hint when buildx is missing.
 
+
+**2026-11-22: The service worker caches nothing; it exists for installing the app and for push.**
+A PWA's service worker usually caches the app for offline use. StoryTeller is useless offline (every page needs the API), and a caching worker is the classic way to leave an old version stuck on a phone after a deploy.
+- **What it does:** no `fetch` handler, so every request goes to the network as before. It only takes over at once and handles notification clicks (and, from Phase 13's settings work, `push`).
+- **Clicking a notification** never reloads an open window: the worker asks the page to navigate inside the app (`postMessage` → `goto`), because half-typed turns and edits live only in the page's memory. A window already on the right page is just focused.
+- **Alternative considered:** offline caching of the app shell. It would only make the app open faster when the server is unreachable, where it still couldn't do anything.

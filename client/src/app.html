@@ -4,6 +4,12 @@
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.png" type="image/png" />
+		<!-- Installing the app ("Add to Home Screen"): the manifest names it
+		     and lists its icons; iOS reads its own tags instead. -->
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/icons/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="StoryTeller" />
+		<meta name="mobile-web-app-capable" content="yes" />
 		<!-- The browser's own bars match the page (tokens.js: canvas). -->
 		<meta name="theme-color" content="#141312" />
 		<!-- resizes-content: when the phone keyboard opens, the page gets
