@@ -146,7 +146,7 @@ Writing box / invite
 - [x] `a11y` both: the error has `role="alert"`, red-400 text under the password field, and focus stays in the password field. The inputs don't get `aria-invalid`, and the wrong password stays in the field.
 - [x] `ux` both: submitting empty fields shows the browser's native bubble ("Please fill out this field."), which is not in the app's style or language.
 - [x] `ux` both (signup): the rules (username 3–20 characters, `[A-Za-z0-9_]`, password at least 8 characters) are only HTML attributes, with no visible hints. A rule-breaking username will get the browser's generic "match the requested format" message.
-- [ ] `ux` desktop: opening `/login` while logged in, the URL stays on `/login` for under a second before the client redirects to `/` (whether the form flashes wasn't checked).
+- ~~`ux` desktop: opening `/login` while logged in, the URL stays on `/login` for under a second before the client redirects to `/` (whether the form flashes wasn't checked).~~ *(Phase 11: checked, nothing to fix. `(auth)/+layout.ts` waits for `/api/me` before rendering, so the form never shows; the address changes once that answers.)*
 - 390: the login form starts at y=326 and the signup form spans y=242–618. No overflow.
 
 ## Turkish (length)
@@ -155,7 +155,7 @@ Writing box / invite
 - [x] `tr` 390: the header stays 146 px and "P3_Alice olarak giriş yapıldı" is cut to "P3_Alice olar…".
 - [x] `tr` 390 story 11: the current-turn row "1. P3_Alice kurucu sen şu an yazıyor" fills the row exactly (status ends at x=348 in a row ending at x=360 with 12 px padding). Any longer username would wrap or clip. *(Phase 11: the row wraps, and the panel is wider.)*
 - [x] `tr` desktop 1742: in the sidebar, "şu an yazıyor" wraps under the "kurucu" "sen" badges. *(Phase 11: the panel is 320 px; wrapping is allowed.)*
-- [ ] `tr` 390: "Parçalarımı düzenle" drops below the "Kimin ne yazdığını göster" checkbox, and "Hikâye başlat" wraps below the "Ana sayfa" heading. Both are acceptable, but the layout differs from EN.
+- [x] `tr` 390: "Parçalarımı düzenle" drops below the "Kimin ne yazdığını göster" checkbox, and "Hikâye başlat" wraps below the "Ana sayfa" heading. Both are acceptable, but the layout differs from EN. *(Phase 11: it is in Story info now; "Hikâye başlat" fits next to the heading at 390 px in TR.)*
 - [x] `tr` both: browser validation bubbles are probably not translated (see Cross-cutting; not tested in TR). *(Phase 10: login and signup no longer use them. `/stories/new` remains.)* *(Phase 11: no form uses them any more.)*
 - No horizontal overflow on any TR page measured (scrollWidth = clientWidth).
 
