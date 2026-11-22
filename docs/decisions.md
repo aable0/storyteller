@@ -331,3 +331,13 @@ The site is on the public internet, and before this anyone who found it could ma
   - **Letting an invite link stand in for the code:** neater, but more code. Reconsider it if typing the code annoys people.
 - **No rate limiting** (scope rule), so the code should be long enough not to guess: a few words beats four characters.
 
+**2026-11-22: Backups are nightly `pg_dump`s, copied off the server by its existing backup job.**
+`backup.sh` dumps the database every night at 03:30 into `~/story-teller/backups` and keeps 30 days. The server's existing off-site backup job (now daily) copies the home folder, these dumps included, to another place.
+- **What's backed up:** dumps, not the volume's files, which aren't safe to copy while Postgres runs.
+- **How it runs:** plain cron, not a backup container, so it's easy to see and run by hand.
+- **The worst case:** the server disk dying loses at most a day.
+- **The restore drill** (`restore-check.sh`) restores into a scratch database and compares row counts, so "we have backups" is something checked, not assumed.
+- **Alternatives considered:**
+  - **A `pg_dump` sidecar container:** less visible.
+  - **WAL archiving / point-in-time recovery:** far more than a friend group needs.
+

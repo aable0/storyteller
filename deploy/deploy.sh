@@ -21,9 +21,9 @@ fi
 REV="$(git rev-parse --short HEAD)"
 [[ -n "$(git status --porcelain)" ]] && REV="$REV-dirty"
 
-echo "==> Copying the compose file to $HOST:~/$DIR"
+echo "==> Copying compose.yaml and the backup scripts to $HOST:~/$DIR"
 ssh "$HOST" "mkdir -p ~/$DIR/backups"
-scp -q deploy/compose.yaml "$HOST:$DIR/"
+scp -q deploy/compose.yaml deploy/backup.sh deploy/restore-check.sh "$HOST:$DIR/"
 if ! ssh "$HOST" "test -f ~/$DIR/.env"; then
 	echo "~/$DIR/.env is missing on the server. See docs/deploy.md (first-time setup)." >&2
 	exit 1

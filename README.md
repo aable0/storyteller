@@ -204,7 +204,7 @@ The app should look and feel deliberate, and new UI should be built from shared 
 - [x] Decide on hosting (a small VPS with Docker Compose, Fly.io, Railway, …). → a single server with Docker Compose, behind Caddy (`docs/deploy.md`).
 - [x] Production Dockerfiles for the backend and frontend. Switch SvelteKit from `adapter-auto` to an explicit adapter.
 - [ ] HTTPS, secure cookies, and production CORS settings. SSE must pass through the proxy: no response buffering, and long-lived connections allowed.
-- [ ] Automated database backups. The stories are the whole point of the app, so don't lose them.
+- [x] Automated database backups. The stories are the whole point of the app, so don't lose them.
 - [ ] CI (GitHub Actions): `go vet`, `go test`, `npm run check`, `npm run lint` and `npm test` on every push.
 
 ### Phase 13: Web Push notifications (PWA) 🔔

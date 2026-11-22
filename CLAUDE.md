@@ -25,7 +25,7 @@ client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   messages/              UI translations: en.json, tr.json
   project.inlang/        Paraglide (i18n) settings
   Dockerfile, Caddyfile  production web image (static build served by Caddy, /api proxied)
-deploy/                  production: compose.yaml, .env.example, deploy.sh (see docs/deploy.md)
+deploy/                  production: compose.yaml, .env.example, deploy.sh, backup.sh, restore-check.sh (see docs/deploy.md)
 docs/                    architecture.md, api.md, decisions.md, deploy.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
 ```
 
