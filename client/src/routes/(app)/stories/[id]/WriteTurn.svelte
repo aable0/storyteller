@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { m } from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -85,6 +86,13 @@
 		if (result.ok) {
 			draft = { storyId: story.id, turn, text: '' };
 			await onchange();
+			// The turn passed on, so this box is gone: focus goes to the
+			// story, which now ends with what was just written.
+			await tick();
+			const active = document.activeElement;
+			if (active === null || active === document.body) {
+				document.getElementById('story-text')?.focus();
+			}
 			return;
 		}
 		errorCode = result.code;

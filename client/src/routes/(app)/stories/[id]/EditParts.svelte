@@ -4,7 +4,7 @@
 	// else's go to the host as a request, which they can withdraw while
 	// it waits. A bar at the top (it stays in view while scrolling) says
 	// how edits work and has "Done editing".
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { authorColour, authorNumbers } from '$lib/authorColours';
 	import { errorMessage } from '$lib/errors';
@@ -88,6 +88,16 @@
 		if (editingTurn === turn) editingTurn = null;
 	}
 
+	// After Save, Cancel or Withdraw the focused button is gone: focus
+	// goes back to that part's Edit button.
+	async function focusEditButton(turn: number) {
+		await tick();
+		const active = document.activeElement;
+		if (active === null || active === document.body) {
+			document.getElementById(`edit-button-${turn}`)?.focus();
+		}
+	}
+
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
 		if (busy || !editing) return;
@@ -105,6 +115,7 @@
 		if (result.ok) {
 			close(turn);
 			await onchange();
+			await focusEditButton(turn);
 			return;
 		}
 		errorCode = result.code;
@@ -126,6 +137,7 @@
 		busy = false;
 		if (!result.ok) withdrawErrorCode = result.code;
 		await onchange();
+		await focusEditButton(request.turn);
 	}
 </script>
 
@@ -201,7 +213,12 @@
 							onsend={() => void submit()}
 						/>
 						<div class="flex flex-wrap gap-2">
-							<Button onclick={() => close(part.turn)}>{m.story_edit_cancel()}</Button>
+							<Button
+								onclick={() => {
+									close(part.turn);
+									void focusEditButton(part.turn);
+								}}>{m.story_edit_cancel()}</Button
+							>
 							<Button
 								type="submit"
 								variant="primary"
@@ -214,7 +231,11 @@
 					</form>
 				{:else if mine}
 					<div class="mt-1">
-						<Button variant="ghost" onclick={() => open(part.turn, part.text)}>
+						<Button
+							id="edit-button-{part.turn}"
+							variant="ghost"
+							onclick={() => open(part.turn, part.text)}
+						>
 							<!-- A part you started editing and left keeps its text. The
 							     turn is for screen readers, which hear the buttons out of
 							     context. -->

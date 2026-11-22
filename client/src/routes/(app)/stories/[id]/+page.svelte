@@ -250,6 +250,7 @@
 
 				<section
 					bind:this={textSection}
+					id="story-text"
 					tabindex="-1"
 					aria-label={m.story_text_label()}
 					class="mt-6 focus:outline-none"

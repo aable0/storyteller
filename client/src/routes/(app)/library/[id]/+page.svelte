@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, apiUrl } from '$lib/api';
@@ -36,6 +37,11 @@
 		if (result.ok) await invalidateAll();
 		else shareErrorCode = result.code;
 		sharing = false;
+		// The button is replaced by the link: focus moves to it.
+		if (result.ok) {
+			await tick();
+			document.getElementById('share-link')?.focus();
+		}
 	}
 </script>
 
