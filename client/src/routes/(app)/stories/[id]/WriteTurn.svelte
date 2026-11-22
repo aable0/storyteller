@@ -115,7 +115,7 @@
      it never covers the last lines. -->
 <form
 	onsubmit={submit}
-	class="sticky bottom-0 z-20 -mx-5 mt-8 border-t border-line bg-raised px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:mx-0 lg:rounded-t-sheet lg:border-x"
+	class="sticky bottom-0 z-20 -mx-5 mt-8 border-t border-line bg-raised px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-t-sheet sm:border-x"
 >
 	<TurnTextField
 		{story}

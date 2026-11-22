@@ -143,7 +143,7 @@
 
 <div>
 	<div
-		class="sticky top-0 z-10 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-5 py-3 lg:mx-0 lg:px-0"
+		class="sticky top-0 z-10 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-5 py-3 sm:mx-0 sm:px-0"
 	>
 		<p class="min-w-0 flex-1 basis-56 text-sm text-muted">
 			{isHost ? m.story_edit_hint_host() : m.story_edit_hint_member()}
