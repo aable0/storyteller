@@ -4,189 +4,115 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 11: UI/UX: the pages (2026-11-22). It was done in one unattended session while the user slept; they asked for the phase to be finished and the app polished, with no questions.
+**Last finished:** Phase 12: Deploy (2026-11-22). StoryTeller is live.
 
-**Next:** Phase 12: Deploy.
+**Next:** Phase 13: Web Push notifications (PWA).
 
 The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the README, the README wins.
 
-## What Phase 11 built
+## What Phase 12 built
 
-Every page is rebuilt on the Phase 10 design system, and `docs/ui-audit.md` is fully worked through: every item is ticked, or struck out with a reason.
+**The runbook is `docs/deploy.md`.** It covers the layout, deploying, the sign-up code, backups, restoring, first-time setup and a local production test.
 
 **The user's decisions, asked at the start:**
-- the book PDF moves to **Newsreader** (Greek and Cyrillic are dropped);
-- `GET /api/stories` is **extended** for richer dashboard and library rows;
-- **all four old code-review findings are fixed**, including a new withdraw endpoint;
-- the Phase 10 `/code-review` was **skipped**.
+- **Hosting:** a single server, reached over SSH, with Docker Compose, behind the host's existing Caddy.
+- **Building:** images are built **on the server**, driven from the dev PC with `DOCKER_HOST=ssh://`. The dev PC's upload is slow.
+- **DNS:** an `A` record for the domain, pointing at the server.
+- **Backups:** a nightly `pg_dump`, plus the server's existing off-site backup job, now daily.
+- **Signup:** needs a shared code (`REGISTRATION_CODE`).
 
 **Commits, in order:**
-1. `634c1ba` **New `ui/` parts:**
-   - `Sheet` (a bottom sheet on phones, a sticky panel from `lg`; one copy, hidden rather than removed);
-   - `ToggleButton`, `RadioGroup` and `PageError`;
-   - `TextField serif`, and `Button variant="danger-outline"`;
-   - `CopyLink` rebuilt: it says "Copied", or asks to copy by hand.
-
-   Tests and guide rows for each. ESLint's `no-undef` is off, since TypeScript checks names and it didn't know `generics="T"`.
-2. `a04582e` **The story list:** `GET /api/stories` now has `members`, `partCount` and `lastActivityAt`. Finished stories also get `authors` and `opening`; active stories never carry text.
-3. `6dbd3bf` **Dashboard and new-story form:**
-   - **dashboard:** rows with members, part count and relative time (`lib/relativeTime.ts`), and a sage edge on your-turn rows;
-   - **new-story form:** `novalidate` with `lib/storyForm.ts`, `RadioGroup`s, and the number fields always shown under their option (nothing moves).
-4. `c5b7236` **Withdraw:** `POST /api/stories/:id/edit-requests/:requestId/withdraw` (requester only, pending only, the row is deleted) and an `edit_withdrawn` live event.
-5. `f4fa0ee` **Story page:**
-   - **top:** a turn line, the ¹² toggle, "Story info" and the requests notice;
-   - **text and writing box:** `max-w-prose` text with the newest part underlined in sage, and a sticky writing box with the limit in its label;
-   - **Story info** (`StoryInfo.svelte` in `Sheet`): the rules, edit requests as a word diff (`lib/wordDiff.ts`), the turn order, Edit my parts, the invite and host tools (`SkipTurn`, `EndStory`, Remove on `InlineConfirm`);
-   - **removed:** the Refresh button; the stale notice has Try again instead.
-6. `377e614` **Library, reader, public page and join page:**
-   - library cards show the byline and the opening line;
-   - the reader's controls are in a row above the book, and the share link sits behind "Share it";
-   - `PageError` everywhere, and `Loading` while joining;
-   - the drop cap rule is `hasDropCap`.
-7. `c35b708` **The PDF in Newsreader:**
-   - the static 16pt Regular and SemiBold;
-   - `capHeight` 0.67, checked by a test;
-   - the ornament is `*   *   *`;
-   - no drop cap without a letter.
-8. `913a176` **Clean-up:**
-   - removed the legacy `.btn`/`.badge` and `FormElement.svelte`;
-   - Tailwind's palette is now only on the reader's paper;
-   - six unused messages removed.
-9. `4218bee`, `d01096e` **Focus:** when the clicked control disappears (approve/reject, remove, end, save, cancel, withdraw, send, share), focus moves to something nearby instead of `<body>`.
-10. `9bfbe2a` **Icon and phone settings:**
-    - a favicon (an open book with a sage bookmark, `static/favicon.svg` plus a PNG);
-    - `theme-color`;
-    - `interactive-widget=resizes-content` in the viewport tag.
-11. `6b0c111` **Clearer number errors:** "Enter a whole number from 10 to 2000." These are client-only codes `limit_chars_range` and `blind_window_range`.
-12. `ffe3a83` **Writing box width:** edge to edge on phones only, and in line with the text from 640 px.
-13. `ff7e4fa` and `7464204`: decisions.md, the UI guide's new rules, and the README ticks.
-
-**The old review findings, all fixed:**
-- the edit box keeping each part's text;
-- no "Edit requests (0)";
-- withdraw;
-- the drop cap with punctuation only.
+1. `70036dd` **Production images, compose and deploy script:**
+   - `adapter-static` 3 (the Kit 2 line) with `fallback: 'index.html'`;
+   - `backend/Dockerfile` (a static binary on `distroless/static:nonroot`);
+   - `client/Dockerfile` with `client/Caddyfile`: Caddy serves the build, passes `/api/*` to `api:3000`, gives `/_app/*` a real 404, and sets the cache headers, `Referrer-Policy: same-origin` and `nosniff`;
+   - `deploy/compose.yaml`: `db`, `api` and `web`, with only `web` published, on `127.0.0.1:8080`; `api` and `web` are `read_only`, `cap_drop: ALL`;
+   - `deploy/deploy.sh`;
+   - `npm audit fix` (non-breaking) moved Svelte 5.19 → 5.59 and Kit 2.16 → 2.70, and `eslint.config.js` now drops one false-positive warning (`custom_element_props_identifier`) that the old `eslint-plugin-svelte` 2 raises.
+2. `f1b21c2` **The sign-up code:**
+   - `REGISTRATION_CODE` in the config;
+   - the register handler compares the trimmed code in constant time, after the field rules and before bcrypt, and answers `403 registration_code_invalid`;
+   - the signup page has a new "Sign-up code" field (`signup_code_label`/`_hint`);
+   - the production compose **requires** the variable, while in development empty means open signup.
+3. `44b1305` **Backups:**
+   - `deploy/backup.sh`: nightly from cron, 30 days kept in `~/story-teller/backups`, written through a `.tmp` file, with an optional failure ping to `BACKUP_NOTIFY_URL`;
+   - `deploy/restore-check.sh`: restores the newest dump into a scratch DB and compares every table's row count with the live one.
+4. `c9c31bf` **CI**, `.github/workflows/ci.yml`, three jobs:
+   - **backend:** `gofmt`, vet, build, and the tests with a Postgres service;
+   - **client:** check, lint, test and build, with `PUBLIC_API_URL: ""`;
+   - **docker:** both image builds.
+5. `c53bc2d` **BuildKit:** `deploy.sh` requires `docker buildx` (now installed on the dev PC), and the Dockerfiles use cache mounts. Deploys went from 6.5 min to about 20 s unchanged and about 1 min for a code change.
 
 **Tests:**
-- **client:** 74 Vitest tests (`npm test`), new this phase:
-  - `Sheet`, `ToggleButton`, `RadioGroup` and `CopyLink`;
-  - `storyForm`, `relativeTime`, `wordDiff` and `dropCap`;
-  - `SkipTurn`, `WriteTurn` (through `WriteTurnHarness.test.svelte`), `EditParts` and `EditRequests`.
-- **Go:**
-  - the list fields and `shorten`;
-  - withdraw (DB, handler, event);
-  - the PDF's `capHeight`, Turkish glyphs and the no-drop-cap cases.
+- **Go:** `TestRegisterWithCode` (missing, wrong and different-case codes, spaces trimmed, field errors first, open mode) and two config cases.
+- **Client:** 75 Vitest tests (`authForms` covers the code field).
 
-  All pass with `TEST_DATABASE_URL`.
+All pass with `TEST_DATABASE_URL`, along with `npm run check` and `lint`.
 
-**Checked in Chrome:**
-- **Every page** at 390 px (iframe) and on desktop, in EN and TR: no sideways scroll, every input labelled. A JS sweep found no control under 44 px at 390 on the dashboard, the new-story form, story 11, the library and the reader.
-- **Story page, host** (test story 13):
-  - sending with Ctrl+Enter;
-  - a live update with a half-typed turn, and another with a half-typed edit (both kept, focus kept);
-  - approve and reject;
-  - skip own turn with a draft, then `turn_moved` when it came back;
-  - remove with block (rejoin refused);
-  - end (focus on the title);
-  - share;
-  - the PDF (fetched; checked with `pdftotext`/`pdftoppm`).
-- **Story page, member** (story 14):
-  - joining through `/join/<token>`;
-  - the one-word box with Enter;
-  - requesting an edit, and withdrawing it from Edit my parts and from Story info.
-- **Story page, phone sheet:** opening it, nested Escape (closes Remove first, then the sheet), focus back to "Story info", and Edit my parts from the sheet.
-- **New-story form:** empty title and a number out of range (focus on the field), then a real blind story (story 15).
-- **Keyboard on story 11:** the Tab order, the visible focus, and the requests notice, which focuses the panel's requests.
+**Checked:**
+- **Locally, with the production compose** (`-p storyteller-smoke`):
+  - the cookie is `Secure; HttpOnly; SameSite=Strict`;
+  - SSE through the web container, with the 25 s ping and a turn shown in Chrome **71 ms** after it was written;
+  - the PDF on the read-only distroless image;
+  - cold `/join` and `/read`.
+- **Live:**
+  - a Let's Encrypt cert, and the http→https 308;
+  - the same results from inside and outside the home network;
+  - signup without a code or with a wrong one gets 403, shown under the field with focus there;
+  - **the user checked live updates between two devices: fast.**
+- **Backups:**
+  - `backup.sh` and `restore-check.sh` passed on the server;
+  - a real-data drill (the dev DB: 16 stories, 77 parts) restored with identical counts;
+  - the failure path leaves no `.tmp` and exits 1;
+  - the off-site backup job runs daily.
 
-## Choices made while the user was away (please review)
+## State of production
 
-These were judgement calls, recorded in `docs/decisions.md` where they matter. Change any you don't like:
-- **The favicon:** an open book with a sage bookmark (`client/static/favicon.svg`).
-- **The reader's ornament:** the header ornament changed from ⁂ to `***`, because Newsreader has no ⁂ and the PDF needed something it can draw. "❦ The End" stays (the ❦ comes from a fallback font).
-- **Sharing:** the share link is behind a "Share it" button above the book, not shown open.
-- **Edit my parts:** the writing box is hidden while it's on (the half-written turn is kept).
-- **The Story info button** is a secondary button labelled "Story info", not the mockup's flat text.
-- **Story page header:** the app header stays on the story page (the mockup had its own "‹ Dashboard" bar).
-- **The edit-requests notice** is in the warning colour, so it isn't confused with the sage "your turn".
-- **Removed and changed messages:** six unused translation keys are gone (e.g. "It's your turn!", "Refresh"), and the Edit button reads "Edit" / "Continue editing" (`story_edit_continue`). For screen readers the turn number is in brackets.
+- **Users:** none yet (the friends haven't signed up). The user has the sign-up code; it's only in `~/story-teller/.env`.
+- **The running version** is `c53bc2d`. To check: `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
+- **Host Caddy:** the site's block was added to the host's Caddyfile.
+- **Disk:** 17 GB free. The BuildKit cache is about 3 GB and is pruned to a week's use on every deploy.
 
 ## Open items / manual steps
 
-- **Run `/code-review`.** It hasn't been run for Phase 10 or Phase 11.
-- **Not clicked through:**
-  - **The real "Download PDF" click in Chrome:** the click saved no file to `~/Downloads`. Chrome may have shown a save dialog that screenshots can't see. The link itself answers 200 `application/pdf` with `Content-Disposition: attachment`. Please click it once.
-  - **Logged-out views:** the public page and `/login` at 390 px in English (Chrome stays logged in as Alice).
-  - **The empty dashboard and empty library** (no empty account was available). They use `EmptyState`.
-  - **Remove with "Let them rejoin"** (block was clicked through; rejoin is the default and unchanged on the server).
-  - **The pinned writing box with a real phone keyboard,** iOS especially. Check this on a real phone after deploying.
-- **The backend was restarted by Claude** and runs in the background (log in the session's scratchpad). If `go run ./cmd/main.go` says "address already in use":
-  ```sh
-  kill $(ss -ltnpH 'sport = :3000' | grep -o 'pid=[0-9]*' | cut -d= -f2)
-  ```
-- **Test data** in the dev DB (users `P3_Alice`, `P3_Bob`, `P3_Cem`, password `password123`):
-  - **stories 1–12 as before:**
-    - story 5 is finished and shared (token `4MwVcInqusBmjeL9V_qHSQ`);
-    - story 11 is active, on Alice's turn 17, with Bob's two pending edit requests (left untouched on purpose);
-  - **new this phase:**
-    - story 13 "Phase 11 check" (finished and shared; Cem was removed and blocked);
-    - story 14 "Phase 11 member view" (Bob hosts, one word, Bob's turn 3);
-    - story 15 "Phase 11 form check" (blind, Alice's turn 1).
-
-  The Phase 10 clean-up command still removes them all:
-  ```sh
-  docker compose exec db psql -U storyteller -c "
-    WITH t AS (SELECT id FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester'))
-    DELETE FROM stories WHERE host_id IN (SELECT id FROM t)
-       OR id IN (SELECT story_id FROM story_members WHERE user_id IN (SELECT id FROM t))
-       OR id IN (SELECT story_id FROM contributions WHERE author_id IN (SELECT id FROM t))
-       OR id IN (SELECT story_id FROM story_blocks WHERE user_id IN (SELECT id FROM t));
-    DELETE FROM users WHERE lower(username) IN ('p3_alice','p3_bob','p3_cem','curl_25031','browser_tester','phase2_tester');"
-  ```
-- **Browser:** Chrome is logged in as `P3_Alice`, interface in English.
-- **No new npm or Go packages.** The PDF fonts are now `backend/internal/pdf/fonts/Newsreader16pt-{Regular,SemiBold}.ttf` (from `productiontype/Newsreader`, OFL).
+- **`/code-review`:** the user said they'd run it after this phase. It has not been run for Phases 10–12.
+- **CI:** the push triggered the first run. Check that it's green in the repo's *Actions* tab (`gh` isn't installed here). If the client job fails on something environment-specific, start there.
+- **A real-phone check** (iOS and Android), still not done:
+  - the pinned writing box with the keyboard open;
+  - the Story info sheet;
+  - "Add to Home Screen" (Phase 13 needs it anyway).
+- **Not clicked through on the live site:** the PDF download and the share link. Both worked locally on the same images.
+- **`BACKUP_NOTIFY_URL`** is unset, so a failed nightly dump only shows in `backups/backup.log`. Set it to an ntfy topic for a ping.
+- **Once there's real data,** run the drill once more: `ssh user@server '~/story-teller/backup.sh && ~/story-teller/restore-check.sh'`.
 
 ## Pitfalls found this phase
 
-- **Svelte drops a space at the end of an element:** `<span class="sr-only">added: </span>` renders "added:". Write `{label + ' '}` (now in the UI guide).
-- **`whitespace-pre-wrap` shows template indentation.** Put the text right against the tags (`>{text}</p`), as `StoryText` and `EditParts` do.
-- **Mocking `$lib/api` in tests:** keep the real exports, because the session needs `onUnauthenticated`:
-  ```ts
-  vi.mock('$lib/api', async (original) => ({ ...(await original<object>()), api }));
-  ```
-- **A bound prop** (like `WriteTurn`'s `draft`) must be tested through a harness that binds it; `rerender` on the component alone loses local changes.
-- **jsdom has no `matchMedia`.** `vitest-setup.ts` stubs it (no query matches, so tests run as a phone).
-- **Testing in Chrome:**
-  - `element.click()` from a script doesn't move focus, so call `.focus()` first when checking where focus returns;
-  - a hot reload after an edit removes injected iframes;
-  - the first load after starting the dev server can be blank while Vite compiles.
-- **Restart the backend after Go changes:** the running one is the old binary (the PDF check showed ⁂ until a restart).
-- **`npm run format` then `npm run lint`**, as before. The locale files are edited as text: the session used a small script that inserts and deletes keys without reformatting the plural entries.
-
-## Notes for Phase 12 (Deploy)
-
-Unchanged from Phase 10 (SSE through the proxy, the static adapter's SPA fallback, links from the client's origin, the `SameSite=Strict` cookie, the embedded PDF fonts, CI including `npm test`, the polling load, killing the backend by port, font weight, `npm audit`), plus:
-- **The PDF link has `data-sveltekit-reload`,** so SvelteKit's router won't intercept it if the API ends up on the app's origin.
-- **After deploying, check on a real phone (iOS and Android):**
-  - the pinned writing box with the keyboard open;
-  - the Story info sheet;
-  - "Add to Home Screen" later, for Phase 13.
-- **The favicon is static** (`favicon.svg`/`.png`). Phase 13's PWA icons can be drawn from the same SVG.
-- **SSE details** (from Phase 9):
-  - no response buffering (the API sends `X-Accel-Buffering: no`);
-  - no compression on `/api/events`;
-  - proxy timeouts longer than the 25 s heartbeat;
-  - no `ReadTimeout`/`WriteTimeout`/`IdleTimeout` in `fiber.New`;
-  - one backend instance.
-
-  After deploying, check that a turn shows in another browser within a second.
-- **`adapter-static` needs `fallback`,** especially for `/read/<token>` and `/join/<token>`, which people open cold from a chat message.
-- **The cookie:** it's `SameSite=Strict`, so the client and API must share a registrable domain (the PDF link and `EventSource` depend on it).
+- **`adapter-static` 4 needs SvelteKit 3.** Stay on `^3` until Kit is upgraded.
+- **`$env/static/public` needs `PUBLIC_API_URL` to exist.** An empty string is fine (and is what production uses); unset fails `check`, `test` and `build`. CI and the client Dockerfile set it.
+- **Without buildx, `docker build` silently uses the old builder,** which ignores the cache and can't parse `--mount`. `deploy.sh` checks for it.
+- **The production compose requires `REGISTRATION_CODE`,** so `docker compose` commands in `~/story-teller` fail if it's removed from `.env`. `backup.sh` uses plain `docker exec story-teller-db-1` so backups keep working anyway.
+- **An env change in `.env` needs `docker compose up -d`** to recreate the container. A running container keeps its old environment: the code wasn't enforced until a redeploy.
+- **The secure cookie over `http://localhost`:** browsers accept it, but curl's cookie jar drops it. Pass `-H "Cookie: jwt=…"` by hand when testing with curl.
+- **zsh doesn't split `$VAR` into words.** Use arrays for curl option lists.
+- **Never `docker compose down -v`** in `~/story-teller`, which deletes every story. The local smoke test always uses `-p storyteller-smoke -f deploy/compose.yaml`.
 
 ## Notes for Phase 13 (Web Push)
 
-- Notifications for edits must contain no text, in the user's language. There is a new event kind, `edit_withdrawn` (host and requester).
-- `notifyMembers` / `notifyUsers` in the handlers are where most pushes will be triggered. "Your turn" goes to the next player only, and "turn completed" to the others.
-- The PWA icons and manifest colours should come from `client/tokens.js` (canvas `#141312`, accent `#9DB58A`) and `client/static/favicon.svg`.
+- **HTTPS is in place,** which push and service workers require. iOS only delivers web push to a PWA added to the home screen, so test on a real iPhone on the live site.
+- **The service worker and manifest** are static files under `client/static/` (or SvelteKit's `src/service-worker.ts`). With `adapter-static` they end up in `/srv`. Check the caching in `client/Caddyfile`:
+  - `/service-worker.js` must **not** be cached for a long time. Everything outside `/_app/immutable/` is already `no-cache`;
+  - a manifest at the root is served by the `try_files` branch (fine);
+  - a missing `/_app/*` file is a 404, which keeps a stale worker from caching HTML as JS.
+- **The VAPID keys** go in `~/story-teller/.env` and must be passed through `deploy/compose.yaml` (`api.environment`, with `${VAPID_PRIVATE_KEY:?…}` like the others). Add them to `deploy/.env.example`, `backend/.env.example` and the config table in `docs/architecture.md`.
+- **The API container is `read_only`:** anything the push code writes must go to the database, not to files.
+- **Outgoing push requests** go from the `api` container to the push services (FCM, Mozilla, Apple). Docker's default bridge network allows that, and the distroless image has CA certificates.
+- **Earlier notes still apply:**
+  - edit notifications contain no text, in the user's language;
+  - `notifyMembers`/`notifyUsers` are the trigger points;
+  - "your turn" goes only to the next player;
+  - the icons come from `client/static/favicon.svg` and the `client/tokens.js` colours (canvas `#141312`, accent `#9DB58A`);
+  - there's also the `edit_withdrawn` event.
+- **Deploying:** `./deploy/deploy.sh`, about 1 min.
 
 ## Known limits (not fixed)
 
@@ -194,34 +120,33 @@ Unchanged from Phase 10 (SSE through the proxy, the static adapter's SPA fallbac
   - a stream outlives its login until the tab hides or reloads;
   - there are extra refetches;
   - a hidden tab's title doesn't change;
-  - single server only.
+  - single server only, which production is.
 - **The PDF:**
   - the date is UTC;
-  - it keeps only what Newsreader covers: Latin (Turkish included), no Greek, Cyrillic or emoji;
-  - the title and drop cap use the text optical size, so they're slightly heavier than in the browser;
-  - **drop caps can differ:** the PDF checks its rule after dropping characters the font lacks, while the reader checks the raw text. A story that starts with an emoji or a Greek word gets a drop cap in the PDF but not in the reader.
-- **Withdrawn requests:** after a withdraw, the member's list shows that part's previous answered request again, if it had one (decisions.md).
+  - it covers Latin only (Turkish included);
+  - the title and drop cap are slightly heavier than in the browser;
+  - drop caps can differ from the reader for text that starts with an emoji or Greek.
+- **Withdrawn requests:** after a withdraw, the member's list can show that part's previous answered request again.
 - **Removing a member renumbers and recolours** the authors after them.
 - **The skip guards the turn number, not the person.**
 - **Re-sending the same pending edit text makes a new request ID.**
-- **`/login` while logged in:** the address stays on `/login` until `/api/me` answers (the form never shows).
+- **`/login` while logged in:** the address stays on `/login` until `/api/me` answers.
+- **The sign-up code has no rate limiting** (scope rule), so it should stay long enough not to be guessed.
+- **`npm audit`** still lists advisories that need major upgrades (Vite, Vitest, Kit 3). They're dev-only, or in Kit features a static build doesn't use.
 
 ## Unchanged from before
 
 - Plain `go test ./...` **skips** the DB tests; set `TEST_DATABASE_URL` (see `CLAUDE.md`). DB tests never delete rows.
 - **Handler test helpers:**
-  - `newTestApp`, `newLiveApp`;
+  - `newTestApp`, `newLiveApp`, and the new `testConfig()` (copy it, change a field, and build an app with `routes.NewApp`);
   - `newPlayer`, `createStory`, `writeTurn`, `decodeStory`, `wantText`;
-  - the edit helpers in `edits_test.go` (`decide` also does `withdraw`);
-  - `get`/`wantPDF`/`endStory` in `pdf_test.go`;
-  - `listen`/`want`/`none` in `events_test.go`.
+  - the edit helpers in `edits_test.go`;
+  - `get`/`wantPDF`/`endStory`;
+  - `listen`/`want`/`none`.
 - **Never request an authenticated `/api/events`** through `send` or `app.Test`.
-- **`db.CreateStory` needs `Visibility` set.**
+- **Every new API error code** goes in four places: the constant in `handler.go`, `docs/api.md`, `errors.ts`, and en+tr.
 - **Every new string** goes in both locale files.
-- **Every new API error code** goes in four places: the constant in `handler.go`, `docs/api.md`, `errors.ts`, and en+tr. Client-only codes only go in `errors.ts` and the locale files:
-  - `passwords_dont_match`, `turn_moved`, `field_required`;
-  - `limit_chars_range`, `blind_window_range`.
-- **Tailwind class names appear in full** in the source, one class per CSS property (`ui/styles.ts`).
-- **`db.DB` is a package global.** Fiber v2 is kept on purpose.
-- **npm 11** blocks esbuild's postinstall, which is harmless.
-- **The password manager is disabled.** If buttons seem dead right after signup, it's been re-enabled.
+- **`npm run format` then `npm run lint`.**
+- **Restart the local backend after Go changes.**
+- **Dev test data** (users `P3_Alice`/`P3_Bob`/`P3_Cem`, password `password123`, stories 1–15) is still in the dev DB. The clean-up SQL is in the Phase 11 handoff (`git show 04bb9e7:docs/handoff.md`).
+- **The password manager is disabled** in Chrome. If buttons seem dead right after signup, it's been re-enabled.
