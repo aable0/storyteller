@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import FormElement from '../../../../components/FormElement.svelte';
 	import { api } from '$lib/api';
+	import type { FieldErrors } from '$lib/authForms';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
 	import {
@@ -14,47 +14,100 @@
 		type Story,
 		type Visibility
 	} from '$lib/stories';
+	import {
+		checkNewStory,
+		newStoryBody,
+		newStoryErrorField,
+		type NewStoryField,
+		type NewStoryForm
+	} from '$lib/storyForm';
 	import { pageTitle } from '$lib/title';
+	import Button from '../../../../components/ui/Button.svelte';
+	import Notice from '../../../../components/ui/Notice.svelte';
+	import RadioGroup from '../../../../components/ui/RadioGroup.svelte';
+	import TextField from '../../../../components/ui/TextField.svelte';
 
-	let title = $state('');
-	let limitType = $state<LimitType>('sentence');
-	let limitChars = $state(280);
-	let visibility = $state<Visibility>('full');
-	let blindWindow = $state(3);
+	const form = $state<NewStoryForm>({
+		title: '',
+		limitType: 'sentence',
+		limitChars: '280',
+		visibility: 'full',
+		blindWindow: '3'
+	});
+	// Error *codes* per field, and one for the form (e.g. the server
+	// couldn't be reached); the texts are looked up when shown.
+	let fieldErrors = $state<FieldErrors<NewStoryField>>({});
 	let errorCode = $state('');
 	let submitting = $state(false);
 
-	// `label` is a message function, called when rendering.
-	const options: { value: LimitType; label: () => string }[] = [
-		{ value: 'word', label: m.story_limit_word },
-		{ value: 'sentence', label: m.story_limit_sentence },
-		{ value: 'chars', label: m.story_new_limit_chars_option }
-	];
-	const visibilityOptions: { value: Visibility; label: () => string }[] = [
-		{ value: 'full', label: m.story_new_visibility_full },
-		{ value: 'blind', label: m.story_new_visibility_blind }
-	];
+	// The field ids, in the order they appear (focus goes to the first problem).
+	const ids: Record<NewStoryField, string> = {
+		title: 'title',
+		limitChars: 'limit-chars',
+		blindWindow: 'blind-window'
+	};
+
+	// Read when rendering, so they follow the interface language.
+	const limitOptions = $derived<{ value: LimitType; label: string; description?: string }[]>([
+		{ value: 'word', label: m.story_limit_word(), description: m.story_new_word_hint() },
+		{
+			value: 'sentence',
+			label: m.story_limit_sentence(),
+			description: m.story_new_sentence_hint()
+		},
+		{
+			value: 'chars',
+			label: m.story_new_limit_chars_option(),
+			description: m.story_new_chars_hint()
+		}
+	]);
+	const visibilityOptions = $derived<{ value: Visibility; label: string; description?: string }[]>([
+		{
+			value: 'full',
+			label: m.story_new_visibility_full(),
+			description: m.story_new_full_hint()
+		},
+		{
+			value: 'blind',
+			label: m.story_new_visibility_blind(),
+			description: m.story_new_blind_hint()
+		}
+	]);
+
+	function errorFor(field: NewStoryField): string {
+		const code = fieldErrors[field];
+		return code ? errorMessage(code) : '';
+	}
+
+	function focusFirstProblem() {
+		const first = (Object.keys(ids) as NewStoryField[]).find((field) => fieldErrors[field]);
+		if (first) document.getElementById(ids[first])?.focus();
+		return first !== undefined;
+	}
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
+		if (submitting) return;
 		errorCode = '';
+		// Quick feedback with the server's rules; the server checks again.
+		fieldErrors = checkNewStory(form);
+		if (focusFirstProblem()) return;
+
 		submitting = true;
-		// limitChars is only allowed with "chars", and blindWindow only
-		// with "blind".
 		const result = await api<{ story: Story }>('/api/stories', {
 			method: 'POST',
-			body: {
-				title,
-				limitType,
-				...(limitType === 'chars' && { limitChars }),
-				visibility,
-				...(visibility === 'blind' && { blindWindow })
-			}
+			body: newStoryBody(form)
 		});
 		submitting = false;
 
 		if (!result.ok) {
-			errorCode = result.code;
+			const field = newStoryErrorField(result.code, form);
+			if (field) {
+				fieldErrors = { [field]: result.code };
+				focusFirstProblem();
+			} else {
+				errorCode = result.code;
+			}
 			return;
 		}
 		await goto(`/stories/${result.data.story.id}`);
@@ -63,78 +116,82 @@
 
 <svelte:head><title>{pageTitle(m.story_new_title())}</title></svelte:head>
 
-<h1 class="text-3xl font-bold">{m.story_new_title()}</h1>
+<div class="mx-auto max-w-xl">
+	<h1 class="font-serif text-title font-semibold text-ink">{m.story_new_title()}</h1>
 
-<form onsubmit={handleSubmit} class="mt-6 flex max-w-md flex-col space-y-6">
-	<FormElement
-		label={m.story_new_field_title()}
-		id="title"
-		required
-		maxLength={TITLE_MAX}
-		bind:value={title}
-	/>
+	<!-- novalidate: the page checks the fields itself (lib/storyForm.ts),
+	     with the same rules as the server. -->
+	<form onsubmit={handleSubmit} novalidate class="mt-6 space-y-8">
+		<TextField
+			id={ids.title}
+			label={m.story_new_field_title()}
+			required
+			maxlength={TITLE_MAX}
+			bind:value={form.title}
+			error={errorFor('title')}
+			oninput={() => (fieldErrors.title = undefined)}
+		/>
 
-	<fieldset>
-		<legend class="text-sm font-medium leading-6">{m.story_new_limit_legend()}</legend>
-		<div class="mt-2 space-y-2">
-			{#each options as option (option.value)}
-				<label class="flex items-center gap-2">
-					<input type="radio" name="limitType" value={option.value} bind:group={limitType} />
-					{option.label()}
-				</label>
-			{/each}
+		<!-- The number fields are always there, under their option, and only
+		     enabled when it's picked: picking an option never moves what's
+		     below it. -->
+		<RadioGroup
+			name="limit-type"
+			legend={m.story_new_limit_legend()}
+			options={limitOptions}
+			bind:value={form.limitType}
+		>
+			{#snippet extra(value)}
+				{#if value === 'chars'}
+					<div class="max-w-xs pb-2 pl-8">
+						<TextField
+							id={ids.limitChars}
+							label={m.story_new_chars_label({ min: LIMIT_CHARS_MIN, max: LIMIT_CHARS_MAX })}
+							inputmode="numeric"
+							autocomplete="off"
+							disabled={form.limitType !== 'chars'}
+							bind:value={form.limitChars}
+							error={form.limitType === 'chars' ? errorFor('limitChars') : ''}
+							oninput={() => (fieldErrors.limitChars = undefined)}
+						/>
+					</div>
+				{/if}
+			{/snippet}
+		</RadioGroup>
+
+		<RadioGroup
+			name="visibility"
+			legend={m.story_new_visibility_legend()}
+			hint={m.story_new_visibility_fixed()}
+			options={visibilityOptions}
+			bind:value={form.visibility}
+		>
+			{#snippet extra(value)}
+				{#if value === 'blind'}
+					<div class="max-w-xs pb-2 pl-8">
+						<TextField
+							id={ids.blindWindow}
+							label={m.story_new_blind_label({ min: BLIND_WINDOW_MIN, max: BLIND_WINDOW_MAX })}
+							inputmode="numeric"
+							autocomplete="off"
+							disabled={form.visibility !== 'blind'}
+							bind:value={form.blindWindow}
+							error={form.visibility === 'blind' ? errorFor('blindWindow') : ''}
+							oninput={() => (fieldErrors.blindWindow = undefined)}
+						/>
+					</div>
+				{/if}
+			{/snippet}
+		</RadioGroup>
+
+		{#if errorCode}
+			<Notice tone="error">{errorMessage(errorCode)}</Notice>
+		{/if}
+
+		<!-- On a phone, the main action is on top and full width. -->
+		<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+			<Button href="/">{m.story_new_cancel()}</Button>
+			<Button type="submit" variant="primary" busy={submitting}>{m.story_new_submit()}</Button>
 		</div>
-		{#if limitType === 'sentence'}
-			<p class="mt-2 text-sm text-gray-400">{m.story_new_sentence_hint()}</p>
-		{/if}
-		{#if limitType === 'chars'}
-			<label for="limitChars" class="mt-4 block text-sm font-medium leading-6">
-				{m.story_new_chars_label({ min: LIMIT_CHARS_MIN, max: LIMIT_CHARS_MAX })}
-			</label>
-			<input
-				id="limitChars"
-				type="number"
-				required
-				min={LIMIT_CHARS_MIN}
-				max={LIMIT_CHARS_MAX}
-				bind:value={limitChars}
-				class="mt-2 block w-32 rounded-md border-0 px-1.5 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300"
-			/>
-		{/if}
-	</fieldset>
-
-	<fieldset>
-		<legend class="text-sm font-medium leading-6">{m.story_new_visibility_legend()}</legend>
-		<p class="text-sm text-gray-400">{m.story_new_visibility_fixed()}</p>
-		<div class="mt-2 space-y-2">
-			{#each visibilityOptions as option (option.value)}
-				<label class="flex items-center gap-2">
-					<input type="radio" name="visibility" value={option.value} bind:group={visibility} />
-					{option.label()}
-				</label>
-			{/each}
-		</div>
-		{#if visibility === 'blind'}
-			<p class="mt-2 text-sm text-gray-400">{m.story_new_blind_hint()}</p>
-			<label for="blindWindow" class="mt-4 block text-sm font-medium leading-6">
-				{m.story_new_blind_label({ min: BLIND_WINDOW_MIN, max: BLIND_WINDOW_MAX })}
-			</label>
-			<input
-				id="blindWindow"
-				type="number"
-				required
-				min={BLIND_WINDOW_MIN}
-				max={BLIND_WINDOW_MAX}
-				bind:value={blindWindow}
-				class="mt-2 block w-32 rounded-md border-0 px-1.5 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300"
-			/>
-		{/if}
-	</fieldset>
-
-	{#if errorCode}
-		<p role="alert" class="text-sm text-red-400">{errorMessage(errorCode)}</p>
-	{/if}
-	<div>
-		<button class="btn btn-blue" disabled={submitting}>{m.story_new_submit()}</button>
-	</div>
-</form>
+	</form>
+</div>

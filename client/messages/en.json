@@ -256,5 +256,19 @@
 	"error_page_not_found": "There's nothing at this address. Check the link, or go to the start page.",
 	"error_field_required": "Fill in this field.",
 	"copy_link_failed": "Couldn't copy it. The link is selected: copy it by hand.",
-	"ui_close": "Close"
+	"ui_close": "Close",
+	"dashboard_parts": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} part",
+				"countPlural=*": "{count} parts"
+			}
+		}
+	],
+	"story_new_word_hint": "No spaces, up to 50 characters. Quick and chaotic.",
+	"story_new_chars_hint": "Line breaks are allowed.",
+	"story_new_full_hint": "Everyone sees the whole story as it grows.",
+	"story_new_cancel": "Cancel"
 }

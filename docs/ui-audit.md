@@ -51,10 +51,10 @@ Phase 11 should look at these when it gets to them:
 
 ## Dashboard `/`
 
-- [ ] `ux` both: each story row shows only the title and a status ("Your turn" / "Waiting for P3_Bob"). There are no members, turn count or last-activity time, so you can't tell which stories are stalled.
-- [ ] `visual` 390: the status sits right-aligned on most rows but wraps under the title on "Phase 7 blind edits" (row heights 48, 49, 49, **73**, 49, 49 px), because whether it wraps depends on title length. Rows look uneven. The same happens in TR ("Sıradaki: P3_Bob").
-- [ ] `visual` both: "Your turn" is a small 12px blue pill. Apart from the pill, your-turn rows look identical to waiting rows.
-- [ ] `ux` both: the only way to finished stories on this page is an underlined text link at the bottom, "4 finished stories in the library" (21 px tall).
+- [x] `ux` both: each story row shows only the title and a status ("Your turn" / "Waiting for P3_Bob"). There are no members, turn count or last-activity time, so you can't tell which stories are stalled. *(Phase 11: each row also lists the members, the part count and the last activity.)*
+- [x] `visual` 390: the status sits right-aligned on most rows but wraps under the title on "Phase 7 blind edits" (row heights 48, 49, 49, **73**, 49, 49 px), because whether it wraps depends on title length. Rows look uneven. The same happens in TR ("Sıradaki: P3_Bob"). *(Phase 11: the status always has its own line.)*
+- [x] `visual` both: "Your turn" is a small 12px blue pill. Apart from the pill, your-turn rows look identical to waiting rows. *(Phase 11: your-turn rows get a sage edge and a sage "Your turn" line.)*
+- [x] `ux` both: the only way to finished stories on this page is an underlined text link at the bottom, "4 finished stories in the library" (21 px tall). *(Phase 11: a 44 px link with an arrow; the Library is also in the header.)*
 - [ ] `visual` desktop (868 and 1742): the content is short and the page is mostly empty black below y≈570.
 
 ## Story `/stories/11` (Alice is host, her turn, 2 edit requests)
@@ -106,10 +106,10 @@ Writing box / invite
 
 ## Create story `/stories/new`
 
-- [ ] `ux` both: the hint "A soft rule: the app only stops line breaks and very long texts." sits under the third radio ("A number of characters") but describes the selected "One sentence" option, so it reads as if it belongs to the wrong option.
-- [ ] `ux` both: choosing "A number of characters" replaces that hint with a "Characters per turn (10–2000)" field and pushes the visibility section down about 37 px. A click aimed at "Blind" during the audit landed on "Full".
-- [ ] `visual` desktop: the form is a narrow 448 px column on the left, with white inputs and a small left-aligned "Create story" button. There is no Cancel/Back link.
-- [ ] `a11y` 390: the radio rows are clickable (they are wrapped in labels) but only 24 px tall.
+- [x] `ux` both: the hint "A soft rule: the app only stops line breaks and very long texts." sits under the third radio ("A number of characters") but describes the selected "One sentence" option, so it reads as if it belongs to the wrong option. *(Phase 11: each option has its own description under it.)*
+- [x] `ux` both: choosing "A number of characters" replaces that hint with a "Characters per turn (10–2000)" field and pushes the visibility section down about 37 px. A click aimed at "Blind" during the audit landed on "Full". *(Phase 11: the number fields are always shown under their option, enabled only when it is picked, so nothing moves.)*
+- [x] `visual` desktop: the form is a narrow 448 px column on the left, with white inputs and a small left-aligned "Create story" button. There is no Cancel/Back link. *(Phase 11: dark inputs, a Cancel link, the main button on the right (on top and full width on a phone).)*
+- [x] `a11y` 390: the radio rows are clickable (they are wrapped in labels) but only 24 px tall. *(Phase 11: 44 px rows.)*
 - Not tested: validation and the error state on submit (the form wasn't submitted).
 
 ## Library `/library`

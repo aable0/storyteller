@@ -256,5 +256,19 @@
 	"error_page_not_found": "Bu adreste bir şey yok. Bağlantıyı kontrol et ya da başlangıç sayfasına git.",
 	"error_field_required": "Bu alanı doldur.",
 	"copy_link_failed": "Kopyalanamadı. Bağlantı seçili: elle kopyala.",
-	"ui_close": "Kapat"
+	"ui_close": "Kapat",
+	"dashboard_parts": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} parça",
+				"countPlural=*": "{count} parça"
+			}
+		}
+	],
+	"story_new_word_hint": "Boşluksuz, en fazla 50 karakter. Hızlı ve karmaşık.",
+	"story_new_chars_hint": "Satır atlamak serbest.",
+	"story_new_full_hint": "Herkes hikâyenin tamamını, büyüdükçe görür.",
+	"story_new_cancel": "Vazgeç"
 }

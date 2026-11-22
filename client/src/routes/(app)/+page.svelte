@@ -2,9 +2,14 @@
 	import { autoRefresh } from '$lib/autoRefresh.svelte';
 	import { errorMessage } from '$lib/errors';
 	import { m } from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { timeAgo } from '$lib/relativeTime';
 	import { session } from '$lib/session.svelte';
-	import { waitingFor } from '$lib/stories';
+	import { waitingFor, type StorySummary } from '$lib/stories';
 	import { pageTitle } from '$lib/title';
+	import Button from '../../components/ui/Button.svelte';
+	import EmptyState from '../../components/ui/EmptyState.svelte';
+	import Notice from '../../components/ui/Notice.svelte';
 
 	let { data } = $props();
 
@@ -25,6 +30,13 @@
 	const finishedCount = $derived(
 		(data.stories ?? []).filter((story) => story.status === 'finished').length
 	);
+
+	// "Alice, Bob and Cem", in the interface language.
+	function memberNames(story: StorySummary): string {
+		return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(
+			story.members.map((member) => member.username)
+		);
+	}
 </script>
 
 <svelte:head>
@@ -35,62 +47,88 @@
 	>
 </svelte:head>
 
-<div class="flex flex-wrap items-center justify-between gap-4">
-	<div>
-		<h1 class="text-3xl font-bold">{m.nav_dashboard()}</h1>
-		<p class="mt-2 text-gray-300">
-			{m.dashboard_welcome({ username: session.user?.username ?? '' })}
-		</p>
+<div class="mx-auto max-w-3xl">
+	<div class="flex flex-wrap items-end justify-between gap-4">
+		<div class="min-w-0">
+			<h1 class="font-serif text-title font-semibold text-ink">{m.nav_dashboard()}</h1>
+			<p class="mt-1 break-words text-muted">
+				{m.dashboard_welcome({ username: session.user?.username ?? '' })}
+			</p>
+		</div>
+		<Button variant="primary" href="/stories/new">{m.dashboard_new_story()}</Button>
 	</div>
-	<a href="/stories/new" class="btn btn-blue">{m.dashboard_new_story()}</a>
+
+	{#if data.storiesErrorCode}
+		<div class="mt-8">
+			<Notice tone="error">{errorMessage(data.storiesErrorCode)}</Notice>
+		</div>
+	{:else if active.length > 0}
+		<section class="mt-10" aria-labelledby="in-progress">
+			<h2 id="in-progress" class="text-control font-semibold text-muted">
+				{m.dashboard_my_stories()}
+			</h2>
+			<ul class="mt-3 divide-y divide-line border-y border-line">
+				{#each active as story (story.id)}
+					{@const mine = story.turnHolder?.id === me}
+					<li>
+						<!-- A sage edge (a shape, not only a colour) and "Your turn"
+						     mark the stories waiting for you. The status always has
+						     its own line, so every row has the same shape. -->
+						<a href="/stories/{story.id}" class="group flex gap-4 py-4 pr-2">
+							<span
+								aria-hidden="true"
+								class="w-1 shrink-0 rounded-full {mine ? 'bg-accent' : 'bg-transparent'}"
+							></span>
+							<span class="min-w-0 flex-1">
+								<span
+									class="block break-words font-serif text-lg font-semibold text-ink decoration-accent decoration-2 underline-offset-4 group-hover:underline"
+								>
+									{story.title}
+								</span>
+								<span
+									class="mt-0.5 block text-sm {mine ? 'font-semibold text-accent' : 'text-muted'}"
+								>
+									{#if mine}
+										{m.dashboard_your_turn()}
+									{:else if story.turnHolder}
+										{m.dashboard_waiting_for({ username: story.turnHolder.username })}
+									{/if}
+								</span>
+								<span class="mt-1 block break-words text-meta text-muted">
+									{memberNames(story)} · {m.dashboard_parts({ count: story.partCount })} · {timeAgo(
+										story.lastActivityAt,
+										getLocale()
+									)}
+								</span>
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{:else if finishedCount > 0}
+		<EmptyState title={m.dashboard_no_active_title()} description={m.dashboard_no_active_hint()}>
+			{#snippet action()}
+				<Button variant="primary" href="/stories/new">{m.dashboard_new_story()}</Button>
+			{/snippet}
+		</EmptyState>
+	{:else}
+		<EmptyState title={m.dashboard_empty_title()} description={m.dashboard_empty_hint()}>
+			{#snippet action()}
+				<Button variant="primary" href="/stories/new">{m.dashboard_new_story()}</Button>
+			{/snippet}
+		</EmptyState>
+	{/if}
+
+	{#if finishedCount > 0}
+		<p class="mt-6">
+			<a
+				href="/library"
+				class="inline-flex min-h-11 items-center gap-1 text-ink underline decoration-accent decoration-2 underline-offset-4"
+			>
+				{m.dashboard_library_link({ count: finishedCount })}
+				<span aria-hidden="true">→</span>
+			</a>
+		</p>
+	{/if}
 </div>
-
-{#if data.storiesErrorCode}
-	<p role="alert" class="mt-8 text-red-400">{errorMessage(data.storiesErrorCode)}</p>
-{:else if active.length > 0}
-	<section class="mt-8">
-		<h2 class="text-xl font-semibold">{m.dashboard_my_stories()}</h2>
-		<ul class="mt-3 divide-y divide-gray-800 rounded-lg border border-gray-800">
-			{#each active as story (story.id)}
-				{@const mine = story.turnHolder?.id === me}
-				<li>
-					<a
-						href="/stories/{story.id}"
-						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-gray-900"
-					>
-						<!-- flex-wrap: on a phone, the status moves under a long
-						     title instead of cutting it off. -->
-						<span class="min-w-0 break-words font-medium">{story.title}</span>
-						{#if mine}
-							<span class="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">
-								{m.dashboard_your_turn()}
-							</span>
-						{:else if story.turnHolder}
-							<span class="min-w-0 break-words text-sm text-gray-400">
-								{m.dashboard_waiting_for({ username: story.turnHolder.username })}
-							</span>
-						{/if}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-{:else if finishedCount > 0}
-	<section class="mt-8 rounded-lg border border-dashed border-gray-700 p-8 text-center">
-		<p class="text-lg">{m.dashboard_no_active_title()}</p>
-		<p class="mt-2 text-gray-400">{m.dashboard_no_active_hint()}</p>
-	</section>
-{:else}
-	<section class="mt-8 rounded-lg border border-dashed border-gray-700 p-8 text-center">
-		<p class="text-lg">{m.dashboard_empty_title()}</p>
-		<p class="mt-2 text-gray-400">{m.dashboard_empty_hint()}</p>
-	</section>
-{/if}
-
-{#if finishedCount > 0}
-	<p class="mt-6">
-		<a href="/library" class="text-gray-300 underline hover:text-white">
-			{m.dashboard_library_link({ count: finishedCount })}
-		</a>
-	</p>
-{/if}
