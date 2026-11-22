@@ -79,7 +79,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
   - then a real turn between two accounts;
   - the Phase 12 phone checks are still open too: the pinned writing box with the keyboard open, and the Story info sheet.
 - **`/code-review`:** run for Phase 12 (fixed in `b769e05`) and for Phase 13 (fixed in the commit after the handoff; three findings were kept as known limits below). Phases 10–11 (the UI work) haven't had one.
-- **`git push`:** this session's commits haven't been pushed. Then check CI in the repo's *Actions* tab (`gh` isn't installed here).
+- **CI:** every commit is pushed. Check that the last run passed in the repo's *Actions* tab (`gh` isn't installed here).
 - **Brave users** must turn on `brave://settings/privacy` → "Use Google services for push messaging" and restart Brave. The app now says so.
 - **Earlier open items:**
   - `BACKUP_NOTIFY_URL` is unset;
