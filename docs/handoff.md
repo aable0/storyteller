@@ -12,7 +12,7 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 
 ## Making the repo public (2026-12-19)
 
-- **Public on GitHub, MIT** (`LICENSE`). The history was rewritten with `git filter-repo` first: `backend/.env` is gone from every commit, and the production server's details (SSH host, addresses, backup setup, OS) were replaced in all files and commit messages. **Every commit hash changed**, so hashes quoted below and in older notes no longer match. The commit emails were kept. The old private repo is `storyteller-archive` on GitHub (still private, old history).
+- **Public on GitHub, MIT** (`LICENSE`). The history was rewritten with `git filter-repo` first: `backend/.env` is gone from every commit, and the production server's details (SSH host, addresses, backup setup, OS) were replaced in all files and commit messages. **Every commit hash changed.** The hashes below were updated; older notes in history quote the old ones (the old→new map is next to the user's local backup). The commit emails were kept. The old private repo is `storyteller-archive` on GitHub (still private, old history).
 - **Never commit anything about the user's own server** (see `CLAUDE.md`). Its details live in the git-ignored `docs/private/runbook.md`; `deploy.sh` reads `DEPLOY_HOST` from the git-ignored `deploy/deploy.env`.
 - **`compose.yaml` now needs `DOMAIN`** (and takes `WEB_PORT`, default 8080) from the server's `.env`. The runbook says which values the live server needs; Compose refuses to start without `DOMAIN`.
 - **The README** is now for visitors; the roadmap and assumptions moved to `docs/roadmap.md`. `docs/deploy.md` is a generic self-hosting guide.
@@ -25,25 +25,25 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 - **Notifications show the story's title** (never text).
 
 **Commits, in order:**
-1. `5f8ddbc` **Installable app:**
+1. `d9b046c` **Installable app:**
    - `static/manifest.webmanifest`;
    - icons rendered from `client/icons/*.svg` by `client/scripts/make-icons.sh` (rsvg-convert, PNGs committed);
    - `src/service-worker.ts` with **no fetch handler and no caching**.
 
    A notification click focuses an open window and `postMessage`s the URL; the root layout calls `goto`, so drafts survive.
-2. `4c384ae` **Subscriptions:**
+2. `9ebf3a4` **Subscriptions:**
    - migration `00009` (`push_subscriptions`, unique `endpoint`, `locale`);
    - `internal/db/push.go`;
    - `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` (all empty = push off);
    - `go run ./cmd/vapid`;
    - `GET /api/push/key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe`;
    - the codes `push_unavailable`, `invalid_subscription`.
-3. `ea1a906` **Sending:**
+3. `f77d6fc` **Sending:**
    - `internal/push` (webpush-go v1.4.0): `Notify` in a goroutine, TTL 3 days, Topic `turn-<id>`/`edit-<id>`, 2 KB records, 404/410 deletes the row;
    - the who-gets-what rules in `handlers/pushes.go`;
    - `db.RemoveMember` now returns `heldTurn`;
    - `POST /api/push/test`.
-4. `826e1cf` **Client:**
+4. `425720a` **Client:**
    - `/settings` (from the account menu) with the new `ui/Switch`;
    - `src/lib/push.ts` (enable/disable/sync/forget);
    - `src/lib/pushNotification.ts`, which words each push from Paraglide `push_*` messages in the payload's `locale`;
@@ -85,8 +85,8 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
   - **fully close and reopen the app, and check the switch is still on** (see the pitfall about a lost subscription);
   - then a real turn between two accounts;
   - the Phase 12 phone checks are still open too: the pinned writing box with the keyboard open, and the Story info sheet.
-- **`/code-review`:** run for Phase 12 (fixed in `b769e05`) and for Phase 13 (fixed in the commit after the handoff; three findings were kept as known limits below). Phases 10–11 (the UI work) haven't had one.
-- **CI:** every commit is pushed. Check that the last run passed in the repo's *Actions* tab (`gh` isn't installed here).
+- **`/code-review`:** run for Phase 12 (fixed in `27f334b`) and for Phase 13 (fixed in the commit after the handoff; three findings were kept as known limits below). Phases 10–11 (the UI work) haven't had one.
+- **CI:** every commit is pushed. Check the last run with `gh run list -L 3`.
 - **Brave users** must turn on `brave://settings/privacy` → "Use Google services for push messaging" and restart Brave. The app now says so.
 - **Earlier open items:**
   - `BACKUP_NOTIFY_URL` is unset;
@@ -116,7 +116,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
   - curl drops the Secure cookie on `http://localhost`;
   - zsh doesn't split `$VAR`.
 
-  They're in `git show b769e05:docs/handoff.md`. The dev-data clean-up SQL is in `git show 04bb9e7:docs/handoff.md`.
+  They're in `git show 27f334b:docs/handoff.md`. The dev-data clean-up SQL is in `git show c7ec0cc:docs/handoff.md`.
 - **A variable named `state` in a Svelte component** clashes with the `$state` rune's type-checking. Use another name.
 
 ## Known limits (not fixed)
