@@ -50,7 +50,7 @@ reverse proxy on the server ── stories.example.com, HTTPS certificate
    ```sh
    cp deploy/deploy.env.example deploy/deploy.env
    ```
-   and set `DEPLOY_HOST` to the server's SSH target. `DEPLOY_DIR` is the folder on the server, `story-teller` by default; the rest of this guide assumes the default.
+   and set `DEPLOY_HOST` to the server's SSH target. `DEPLOY_DIR` is the folder on the server, `story-teller` by default; the rest of this guide assumes the default. It only moves the folder: one server runs one copy, because the Compose project, the database volume and the image tags have fixed names. Either variable can also be set in the environment for one run (`DEPLOY_HOST=other ./deploy/deploy.sh`), which wins over the file.
 2. **The folder and secrets** (on the server). The secrets are generated there and never printed:
    ```sh
    mkdir -p ~/story-teller/backups && cd ~/story-teller
@@ -106,7 +106,12 @@ Database migrations run by themselves when the new API starts.
   ```sh
   ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'
   ```
-- **Rolling back:** check out the older commit and deploy it, e.g. `git switch --detach <sha> && ./deploy/deploy.sh`, then `git switch main`.
+- **Rolling back:** deploy the older app with **today's** deploy files, then go back:
+  ```sh
+  git switch --detach <sha> && git checkout main -- deploy && ./deploy/deploy.sh --force
+  git checkout HEAD -- deploy && git switch main
+  ```
+  Keep `deploy/` from `main`: commits before 2026-12-19 have an older `deploy.sh` that ignores `deploy/deploy.env`, and an older `compose.yaml` that always binds port 8080, whatever `WEB_PORT` says. The image is labelled `<sha>-dirty` because of the swapped files.
 
   A migration can't be undone this way. If the bad version changed the schema, restore a backup instead (see below).
 

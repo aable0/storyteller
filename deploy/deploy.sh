@@ -10,16 +10,20 @@
 # images and npm packages over its own connection. See docs/deploy.md.
 #
 # Where to deploy comes from deploy/deploy.env (git-ignored; copy
-# deploy/deploy.env.example), or from the same variables in the
-# environment.
+# deploy/deploy.env.example). The same variables set in the environment
+# win over the file, e.g. `DEPLOY_HOST=other ./deploy/deploy.sh`.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+env_host="${DEPLOY_HOST-}"
+env_dir="${DEPLOY_DIR-}"
 if [[ -f deploy/deploy.env ]]; then
 	# shellcheck source=/dev/null
 	source deploy/deploy.env
 fi
+DEPLOY_HOST="${env_host:-${DEPLOY_HOST-}}"
+DEPLOY_DIR="${env_dir:-${DEPLOY_DIR-}}"
 HOST="${DEPLOY_HOST:?set DEPLOY_HOST in deploy/deploy.env (see deploy/deploy.env.example)}"
 DIR="${DEPLOY_DIR:-story-teller}" # on the server, relative to the home dir
 
