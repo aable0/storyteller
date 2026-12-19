@@ -4,9 +4,11 @@ Guidance for Claude Code when working in this repository.
 
 ## Project
 
-StoryTeller is a private web app where a group of friends write stories together, one turn at a time (async, strict round-robin, accounts required, EN/TR interface). The product description and the **roadmap (source of truth for what to build next)** are in `README.md`. Read it before starting a phase.
+StoryTeller is a private web app where a group of friends write stories together, one turn at a time (async, strict round-robin, accounts required, EN/TR interface). The product description is in `README.md`. The **roadmap (source of truth for what to build next)** is in `docs/roadmap.md`. Read it before starting a phase.
 
-Scope rule: this is for a private friend group. Don't add public-scale features (moderation, rate limiting, turn timers, email/chat notifications…) unless the user asks. They are listed under "Later / if we go public" in the README on purpose. Some features that were once postponed are now on the roadmap at the user's request: host skip/remove, edits, live updates (SSE) and Web Push. Build those as the roadmap describes.
+The repo is **public** on GitHub (MIT). Never commit anything about the user's own server (SSH host, network, IPs, ports, backup setup): it goes in the git-ignored `docs/private/runbook.md` or `deploy/deploy.env`.
+
+Scope rule: this is for a private friend group. Don't add public-scale features (moderation, rate limiting, turn timers, email/chat notifications…) unless the user asks. They are listed under "Later / if we go public" in the roadmap on purpose. Some features that were once postponed are now on the roadmap at the user's request: host skip/remove, edits, live updates (SSE) and Web Push. Build those as the roadmap describes.
 
 ## Layout
 
@@ -26,8 +28,9 @@ client/                  SvelteKit (Svelte 5 runes) + TypeScript + Tailwind 3
   project.inlang/        Paraglide (i18n) settings
   Dockerfile, Caddyfile  production web image (static build served by Caddy, /api proxied)
 .github/workflows/ci.yml  CI on every push: gofmt, vet, build, DB tests; check, lint, test, build; both images
-deploy/                  production: compose.yaml, .env.example, deploy.sh, backup.sh, restore-check.sh (see docs/deploy.md)
-docs/                    architecture.md, api.md, decisions.md, deploy.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
+deploy/                  production: compose.yaml, .env.example, deploy.sh (+ git-ignored deploy.env), backup.sh, restore-check.sh (see docs/deploy.md)
+docs/                    roadmap.md, architecture.md, api.md, decisions.md, deploy.md, ui-guide.md, ui-audit.md, handoff.md (session-to-session notes)
+  private/               git-ignored: runbook.md, this deployment's own server details
 ```
 
 ## Commands
@@ -49,7 +52,7 @@ Client (run from `client/`):
 - Lint / format: `npm run lint` / `npm run format` (lint also checks the translation keys and the colour contrast)
 - Tests: `npm test` (Vitest + Testing Library, `*.test.ts` next to the code)
 
-Production (a single server; runbook in `docs/deploy.md`):
+Production (generic runbook in `docs/deploy.md`, this server's details in the git-ignored `docs/private/runbook.md`):
 - Deploy the current commit: `./deploy/deploy.sh` (builds on the server over SSH, then `docker compose up -d` in `~/story-teller`)
 - Never run `docker compose down -v` in `~/story-teller` on the server: it deletes every story
 
@@ -72,7 +75,7 @@ Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installe
   - `docs/api.md` when endpoints, request/response shapes, or error codes change
   - `docs/architecture.md` when structure, data model, or request flow changes
   - `docs/decisions.md` when a non-obvious choice is made (library, pattern, trade-off)
-  - `README.md` to tick roadmap checkboxes and keep *Getting Started* accurate
+  - `docs/roadmap.md` to tick roadmap checkboxes, and `README.md` to keep its features and *Getting Started* accurate
 - Write tests within the phase that introduces the code, not later.
 - The user is learning Go/Svelte/Claude Code. After each task, give a short walkthrough of what changed and why.
 - Before declaring a phase done: build, vet, test, `npm run check`, and suggest the user run `/code-review`.
@@ -80,7 +83,7 @@ Tools available on the dev machine: Go, Node, Docker. `psql` is **not** installe
 ### Starting a phase
 
 1. Read `docs/handoff.md` first. It contains the state left by the previous session, plus any open items and manual steps.
-2. Read the phase in `README.md`, then propose a plan (plan mode) before writing code.
+2. Read the phase in `docs/roadmap.md`, then propose a plan (plan mode) before writing code.
 
 ### Ending a phase (handoff)
 

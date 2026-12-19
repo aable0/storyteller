@@ -9,3 +9,6 @@ docs/.obsidian/
 
 # The user's personal idea notes (not project docs)
 docs/idea-scratchpad.md
+
+# Notes about the production server (host, network, backups). See docs/deploy.md.
+docs/private/

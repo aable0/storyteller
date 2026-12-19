@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
-# Deploys the current commit to the server. Run it from anywhere in the repo:
+# Deploys the current commit to the server. Run it from anywhere in the
+# repo:
 #
 #   ./deploy/deploy.sh           # refuses uncommitted changes
 #   ./deploy/deploy.sh --force   # deploys the working tree as it is
 #
 # The images are built *on the server* (DOCKER_HOST=ssh://...): only the
-# source (about 1-2 MB) is uploaded, and the server downloads the base images
-# and npm packages over its own connection. See docs/deploy.md.
+# source (about 1-2 MB) is uploaded, and the server downloads the base
+# images and npm packages over its own connection. See docs/deploy.md.
+#
+# Where to deploy comes from deploy/deploy.env (git-ignored; copy
+# deploy/deploy.env.example), or from the same variables in the
+# environment.
 set -euo pipefail
 
-HOST="${DEPLOY_HOST:?set DEPLOY_HOST to the server's SSH target}"
-DIR="story-teller"                  # on the server, relative to the home dir
-
 cd "$(git rev-parse --show-toplevel)"
+
+if [[ -f deploy/deploy.env ]]; then
+	# shellcheck source=/dev/null
+	source deploy/deploy.env
+fi
+HOST="${DEPLOY_HOST:?set DEPLOY_HOST in deploy/deploy.env (see deploy/deploy.env.example)}"
+DIR="${DEPLOY_DIR:-story-teller}" # on the server, relative to the home dir
 
 # BuildKit (buildx) keeps a build cache on the server; Docker's old builder
 # rebuilds everything each time and can't read the Dockerfiles' cache mounts.

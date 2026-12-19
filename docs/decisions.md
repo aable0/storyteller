@@ -394,3 +394,9 @@ Found in the code review: pushes are sent in the background, and a deploy restar
 2. waits for the pending sends (`pusher.Wait()`, at most their 30 s timeout).
 
 `deploy/compose.yaml` gives the API `stop_grace_period: 40s`, because Docker's default 10 s would cut the wait short. A deploy normally takes no longer: the wait only lasts while sends are in flight.
+
+**2026-12-19: The repo is public (MIT), with its history rewritten first.**
+This replaces the 2026-11-21 decision not to rewrite history, which held only while the repo was private. Before publishing, `git filter-repo` removed `backend/.env` (an old local database password and JWT key, both long replaced) from every commit, and replaced the production server's details in the files and commit messages: SSH host, network addresses, backup setup, and the server's name in the docs. The commit emails were kept. The old private repo was renamed to `storyteller-archive`, and the clean history went to a new repo, because GitHub keeps old commits reachable after a force-push.
+- **No setup details in the repo:** `deploy.sh` reads its SSH target from the git-ignored `deploy/deploy.env`; the domain and the web port come from the server's `.env` (`DOMAIN`, `WEB_PORT`); `docs/deploy.md` is a generic self-hosting guide. Notes about this deployment's own server live in the git-ignored `docs/private/runbook.md`.
+- **MIT:** the simplest licence that lets anyone reuse the code. The bundled fonts keep their own licence (SIL OFL).
+- **The roadmap moved** to `docs/roadmap.md`, so the README can describe the project to visitors.

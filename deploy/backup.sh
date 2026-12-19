@@ -16,7 +16,7 @@ mkdir -p backups
 file="backups/storyteller-$(date +%F).dump"
 tmp="$file.tmp"
 
-# Optional: a URL to POST to when the backup fails (e.g. an ntfy topic),
+# Optional: a URL to POST to when the backup fails (e.g. an ntfy.sh topic),
 # read from .env without loading the rest of it. Surrounding quotes (which
 # Compose allows in .env) and a Windows line ending are removed, or curl
 # would get them as part of the URL and the alert would silently fail.
