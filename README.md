@@ -1,134 +1,83 @@
 # StoryTeller
 
-A small web app for writing stories together with friends, one turn at a time.
+Write stories with your friends, one turn at a time.
 
-The person who creates a story (the **host**) invites friends with a link. Members take turns in a fixed order, each adding the next piece of the story. It's **asynchronous and long-running**: there's no live session to stay in. You open the app, see it's your turn, read what the others wrote, and write your part whenever you get to it, whether that's in five minutes or two days. When the host decides the story is finished, it moves into the **library**, where members can reread it, download it as a little book (PDF) and share a read-only link.
+Someone starts a story, everyone adds the next bit when it's their turn, and nobody knows where it's going to end up.
 
-**Live at [teller.able0.art](https://teller.able0.art).** It's run for one group of friends, so signing up needs their invite code. To try it yourself, run your own copy (see [Getting Started](#getting-started), or [`docs/deploy.md`](docs/deploy.md) to host it).
+- **It's slow on purpose.** There's no live session. You see it's your turn, read what the others wrote, and write your part whenever you get to it, in five minutes or two days.
+- **It ends up as a book.** When the story is done, it goes into the library, where you can reread it, download it as a PDF, or share a link to it.
 
-It's built for a private group, not as a public platform: things that only matter at public scale (moderation, rate limiting, password reset…) are deliberately left out. See [Later / if we go public](docs/roadmap.md#later--if-we-go-public).
+It runs in the browser and can be installed on a phone. The interface is in English and Turkish, and stories can be in any language.
 
----
+It's live at [teller.able0.art](https://teller.able0.art) for my friend group, so signing up needs our code. To use it with your own friends, run your own copy (see [Run it yourself](#run-it-yourself)).
 
-## How it works
+![A finished story, with each writer's parts in their own colour](docs/screenshot.png)
 
-- **Accounts are required.** Everyone signs up and logs in.
-- **Stories:**
-  - Any user can create a story and becomes its host.
-  - The host sets the **contribution limit** for that story: one word, one sentence, or up to *N* characters.
-  - The host also picks the **visibility mode**, which can't be changed later: **full** (everyone sees the whole story) or **blind** (while the story is being written, everyone, the host included, sees only the last *N* parts, 1–10; the whole story is revealed when it ends).
-  - The host shares an **invite link**. Anyone with an account who opens it joins the story and is **added to the end of the turn order**, even if the story has already started.
-  - The host can **remove** a member (anyone but themselves). The member's past turns stay in the story under their name. The host chooses whether they may rejoin with the invite link or are blocked from it.
-- **Edits:** while a story is active, members can fix their **own** parts ("Edit my parts"). The host's edits apply at once; anyone else's go to the host, who approves or rejects them. Nothing can be deleted, and edits lock once the story ends. In a blind story only the visible parts can be edited.
-- **Turns:**
-  - **Strict round-robin.** Only the member whose turn it is can write. There are no timers, but the host can **skip** the current turn (anyone's, their own included) and it passes to the next member.
-  - Every member can read the story so far at any time: all of it, or in a blind story only the last *N* parts.
-- **Ending:** only the host can end a story, and there is no fixed length. Ended stories are read-only.
-- **"Your turn":** the dashboard marks stories that are waiting for you, and open pages update as soon as something changes (live updates). The app can be installed on a phone ("Add to Home Screen"), and **push notifications** (turned on per device in Settings) say when it's your turn, when someone writes, when the host answers an edit, and when a story ends. They never contain story text.
-- **Library:** finished stories can be reread by their members and shared through a public read-only link.
-- **Languages:** the interface is available in **English and Turkish**. Stories can be written in any language.
+## Start here
 
-## Tech stack
+1. Sign up and create a story. Pick how much each turn can add (one word, one sentence, or up to a number of characters), and whether everyone sees the whole story or only the last few parts.
+2. Copy the invite link and send it to your friends. Whoever opens it joins the story, at the end of the turn order.
+3. Write the first part. The turn passes to the next person, and the dashboard shows you which stories are waiting for you.
+4. Turn on notifications in Settings if you want your phone to tell you when it's your turn.
+5. When the story feels finished, end it. Then press the A¹² button to see who wrote what.
 
-| Part     | Tech                                                              |
-| -------- | ----------------------------------------------------------------- |
-| Backend  | Go, [Fiber](https://gofiber.io/) v2, [pgx](https://github.com/jackc/pgx) v5, [goose](https://github.com/pressly/goose) migrations |
-| Database | PostgreSQL                                                        |
-| Frontend | SvelteKit (Svelte 5, static build), TypeScript, Tailwind, [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) (i18n) |
-| Live     | Server-Sent Events for live updates, Web Push (VAPID) for notifications |
-| Auth     | bcrypt password hashes, JWT in an httpOnly cookie                 |
-| Deploy   | Docker Compose: Caddy (static app + `/api` proxy), the Go API on distroless, Postgres |
+## What's inside
 
----
+| Part | What it does |
+| --- | --- |
+| Turns | Strict round-robin: only the person whose turn it is can write. There are no timers, but the host can skip a turn that's stuck. |
+| Limits | One word, one sentence, or up to *N* characters per turn, set by the host for each story. |
+| Blind mode | While the story is being written, everyone sees only the last 1–10 parts. The whole story is revealed when it ends. |
+| Members | Anyone with the invite link joins. The host can remove someone, and choose whether they may come back. |
+| Edits | You can fix your own parts while the story is active. The host's edits apply at once; everyone else's go to the host to approve. |
+| Live updates | Open pages update as soon as someone writes, without a refresh. |
+| Notifications | Your turn, someone wrote, an edit was answered, a story ended. They never contain story text. |
+| Library | Finished stories to reread, with author colours, a book-style PDF and a public read-only link. |
 
-## Getting Started
+## Good to know
 
-### Prerequisites
-- [Go](https://go.dev/dl/) 1.26 or newer
-- [Node.js](https://nodejs.org/) 20 or newer
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose (runs the database)
+- Nothing can be deleted, and edits lock when the story ends.
+- Blind or not is chosen when you create a story and can't be changed later.
+- "One sentence" is a soft rule: the app hints and checks a little. Only the character limit is strict.
+- You can't leave a story yourself, and invite links never expire. The host can remove members.
+- On iPhone, notifications only work after Share → Add to Home Screen, and you open the app from there.
+- In Brave, turn on "Use Google services for push messaging" in `brave://settings/privacy` and restart Brave, or notifications won't work.
+- The PDF covers Latin scripts (Turkish included).
+- There's no password reset. That's on purpose, along with the other things a public site would need (see the [roadmap](docs/roadmap.md#later--if-we-go-public)).
 
-### Installation
+## Run it yourself
 
-1. **Start the database** (from the repo root):
-   ```sh
-   docker compose up -d
-   ```
-   This runs PostgreSQL on `localhost:5432` with dev-only credentials and creates two databases: `storyteller` and `storyteller_test`.
-
-2. **Configure and run the backend:**
-   ```sh
-   cd backend
-   cp .env.example .env
-   # Put a real secret in .env:
-   #   SECRET_KEY=<output of: openssl rand -base64 48>
-   go run ./cmd/main.go
-   ```
-   The API listens on http://localhost:3000. Database migrations are applied automatically on startup. If a setting is missing or invalid, the backend lists the problem and exits.
-
-   Push notifications are off unless you set the three `VAPID_*` variables. To try them locally, run `go run ./cmd/vapid`, paste its two lines into `.env`, and set `VAPID_SUBJECT` (e.g. `mailto:you@example.com`). Chrome allows push on `localhost`.
-
-3. **Configure and run the client** (in another terminal):
-   ```sh
-   cd client
-   cp .env.example .env
-   npm install
-   npm run dev
-   ```
-   Open http://localhost:5173. You'll be sent to the login page; use **Sign up** to create an account. The interface follows your browser's language (English or Turkish); switch it with the language menu.
-
-   The first `npm run dev` or `npm run check` needs internet access: Paraglide (i18n) downloads its inlang plugins once and caches them in `client/project.inlang/cache/`.
-
-### Tests and checks
+You need [Go](https://go.dev/dl/) 1.26 or newer, [Node.js](https://nodejs.org/) 20 or newer, and [Docker](https://docs.docker.com/get-docker/) with Compose for the database.
 
 ```sh
-# Backend (from backend/)
-go build ./... && go vet ./... && go test ./...
+docker compose up -d                     # PostgreSQL on localhost:5432
 
-# Include the tests that need the database (Docker must be running):
-TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller_test?sslmode=disable' go test ./...
+cd backend
+cp .env.example .env                     # then set SECRET_KEY (openssl rand -base64 48)
+go run ./cmd/main.go                     # API on http://localhost:3000
 
-# Client (from client/)
-npm run check   # also compiles the translations
-npm run lint    # also checks that en.json and tr.json have the same keys, and colour contrast
-npm test        # component tests (Vitest)
+cd ../client                             # in another terminal
+cp .env.example .env
+npm install
+npm run dev                              # http://localhost:5173
 ```
 
-Without `TEST_DATABASE_URL`, the database tests are skipped, not failed.
+Database migrations run when the backend starts. Signing up is open in development; set `REGISTRATION_CODE` in `backend/.env` to require a code. Push notifications are off until you set the `VAPID_*` variables (`go run ./cmd/vapid` makes the keys). The first `npm run dev` needs internet access, because the translation tool downloads its plugins once.
 
-### Useful commands
+Run the tests with `go test ./...` in `backend/` and `npm test` in `client/`. The backend's database tests only run when `TEST_DATABASE_URL` is set:
 
-- Open a SQL shell: `docker compose exec db psql -U storyteller`
-- Stop the database: `docker compose down` (data is kept)
-- Reset the database completely: `docker compose down -v` (deletes all data; migrations recreate the tables on the next backend start)
+```sh
+TEST_DATABASE_URL='postgres://storyteller:storyteller@localhost:5432/storyteller_test?sslmode=disable' go test ./...
+```
 
-### Hosting your own
+`npm run check` type-checks the client, and `npm run lint` also checks that the two languages have the same messages and that the colours have enough contrast.
 
-[`docs/deploy.md`](docs/deploy.md) walks through running it on a Linux server with Docker Compose behind an HTTPS reverse proxy: first-time setup, deploying updates, the sign-up code, push keys, and nightly backups with a restore drill.
+To put it on a server, read [`docs/deploy.md`](docs/deploy.md). It runs with Docker Compose behind an HTTPS reverse proxy, and covers updates, the sign-up code, push keys and nightly backups.
 
----
+The code is split into `backend/` (Go, [Fiber](https://gofiber.io/), [pgx](https://github.com/jackc/pgx), PostgreSQL) and `client/` (SvelteKit with Svelte 5, TypeScript, Tailwind). If you want to change something, start with [`docs/architecture.md`](docs/architecture.md) for how it fits together, [`docs/api.md`](docs/api.md) for the endpoints, [`docs/decisions.md`](docs/decisions.md) for why things are the way they are, and [`CLAUDE.md`](CLAUDE.md) for the rules the code follows.
 
-## Documentation
+## Credits and licence
 
-| Doc | What's in it |
-| --- | --- |
-| [`docs/roadmap.md`](docs/roadmap.md) | How it was built, phase by phase, what's left out on purpose, and the default assumptions |
-| [`docs/architecture.md`](docs/architecture.md) | Structure, data model and request flow, backend and client |
-| [`docs/api.md`](docs/api.md) | Every endpoint, its request and response shapes, and the error codes |
-| [`docs/decisions.md`](docs/decisions.md) | Why things are the way they are: libraries, patterns, trade-offs |
-| [`docs/deploy.md`](docs/deploy.md) | Self-hosting guide |
-| [`docs/ui-guide.md`](docs/ui-guide.md) | The design system: tokens, components, rules |
+Most of the code was written with [Claude Code](https://claude.com/claude-code), one phase of the [roadmap](docs/roadmap.md) at a time; [`docs/handoff.md`](docs/handoff.md) is the note each session left for the next.
 
-### Built with Claude Code
-
-Most of this was written in sessions with [Claude Code](https://claude.com/claude-code), one roadmap phase per session. That's why the repo has a [`CLAUDE.md`](CLAUDE.md) (the project rules it follows), a [`docs/handoff.md`](docs/handoff.md) (the note each session leaves for the next) and a [`docs/ui-audit.md`](docs/ui-audit.md) (a UI review done before the redesign). Each phase was planned first and shipped with its tests.
-
----
-
-## License
-
-[MIT](LICENSE).
-
-The PDF font, [Newsreader](https://github.com/productiontype/Newsreader) (its static Regular and SemiBold "16pt" files), is bundled in `backend/internal/pdf/fonts/` under the SIL Open Font License 1.1 (`OFL.txt` there).
-
-The interface fonts, [Inter](https://rsms.me/inter/) and [Newsreader](https://github.com/productiontype/Newsreader), are installed from npm (`@fontsource-variable/inter` and `@fontsource-variable/newsreader`) and bundled into the client, both under the SIL Open Font License 1.1 (the licence is in each package).
+It's released under the [MIT](LICENSE) licence. The fonts, [Newsreader](https://github.com/productiontype/Newsreader) and [Inter](https://rsms.me/inter/), are under the SIL Open Font License 1.1. The PDF's copy of Newsreader is in `backend/internal/pdf/fonts/`, with its licence.
