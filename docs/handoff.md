@@ -4,11 +4,18 @@ The note passed from one session to the next. It's **rewritten at the end of eve
 
 ---
 
-**Last finished:** Phase 13: Web Push notifications (PWA) (2026-11-22). Live (the last commit, "Fix the Phase 13 code review's findings").
+**Last finished:** making the repo public (2026-12-19), after Phase 13: Web Push notifications (PWA) (2026-11-22).
 
-**Next:** the roadmap has **no Phase 14**. Every planned phase is done. The next session is the open items below (real phones, `/code-review`, the friends signing up), or a new phase the user adds to the README.
+**Next:** the roadmap (`docs/roadmap.md`) has **no Phase 14**. Every planned phase is done. The next session is the open items below (real phones, `/code-review`, the friends signing up), or a new phase the user adds to the roadmap.
 
-The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the README, the README wins.
+The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and is in `.gitignore`, so leave it alone. Where it disagrees with the roadmap, the roadmap wins.
+
+## Making the repo public (2026-12-19)
+
+- **Public on GitHub, MIT** (`LICENSE`). The history was rewritten with `git filter-repo` first: `backend/.env` is gone from every commit, and the production server's details (SSH host, addresses, backup setup, OS) were replaced in all files and commit messages. **Every commit hash changed**, so hashes quoted below and in older notes no longer match. The commit emails were kept. The old private repo is `storyteller-archive` on GitHub (still private, old history).
+- **Never commit anything about the user's own server** (see `CLAUDE.md`). Its details live in the git-ignored `docs/private/runbook.md`; `deploy.sh` reads `DEPLOY_HOST` from the git-ignored `deploy/deploy.env`.
+- **`compose.yaml` now needs `DOMAIN`** (and takes `WEB_PORT`, default 8080) from the server's `.env`. The runbook says which values the live server needs; Compose refuses to start without `DOMAIN`.
+- **The README** is now for visitors; the roadmap and assumptions moved to `docs/roadmap.md`. `docs/deploy.md` is a generic self-hosting guide.
 
 ## What Phase 13 built
 
@@ -66,7 +73,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
 
 ## State of production
 
-- **The running version** is the last commit ("Fix the Phase 13 code review's findings"). Check with `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
+- **The running version** is Phase 13's last commit (the code is unchanged since; the history rewrite changed its hash). Check with `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
 - **The VAPID keys** were generated this session and appended to `~/story-teller/.env` (the private key was never printed). **Never change them:** a new pair silently breaks every subscription. `VAPID_SUBJECT` is fixed in `deploy/compose.yaml` (`https://${DOMAIN}`).
 - **Users:** none yet. Push hasn't been tried on the live site.
 
