@@ -299,10 +299,10 @@ The layout was chosen in Phase 10 (the "Night" entry). These are the choices mad
 - **When a story ends while you're looking at it**, the sheet closes and focus goes to the title, because the tools that were in the sheet are gone.
 
 **2026-11-22: Host on a single small server with Docker Compose.**
-The server already runs the user's other services behind Caddy, with off-site backups. One small machine is plenty for a friend group, and the live-update hub keeps its state in memory, so the app must run as a single instance anyway. Alternatives considered: Fly.io and Railway, which would mean another account and more moving parts for no gain at this size.
+One small machine is plenty for a friend group, and the live-update hub keeps its state in memory, so the app must run as a single instance anyway. Alternatives considered: Fly.io and Railway, which would mean another account and more moving parts for no gain at this size.
 
-**2026-11-22: Images are built on the server, driven from the dev PC (`DOCKER_HOST=ssh://…`).**
-The dev PC's upload is very slow. Building on the server uploads only the source (about 1–2 MB), and the server downloads the base images and npm packages itself. Alternatives considered:
+**2026-11-22: Images are built on the server, driven from the developer's computer (`DOCKER_HOST=ssh://…`).**
+Building on the server uploads only the source (about 1–2 MB), and the server downloads the base images and npm packages itself. Alternatives considered:
 - **Building locally and shipping the images** (`docker save | ssh docker load`): about 40–50 MB per deploy, a few minutes each time.
 - **A git clone on the server:** this would need a GitHub key on the server.
 - **A registry fed by CI:** more setup than a solo project needs.
@@ -331,8 +331,8 @@ The site is on the public internet, and before this anyone who found it could ma
   - **Letting an invite link stand in for the code:** neater, but more code. Reconsider it if typing the code annoys people.
 - **No rate limiting** (scope rule), so the code should be long enough not to guess: a few words beats four characters.
 
-**2026-11-22: Backups are nightly `pg_dump`s, copied off the server by its existing backup job.**
-`backup.sh` dumps the database every night at 03:30 into `~/story-teller/backups` and keeps 30 days. The server's existing off-site backup job (now daily) copies the home folder, these dumps included, to another place.
+**2026-11-22: Backups are nightly `pg_dump`s, copied off the server by a separate backup job.**
+`backup.sh` dumps the database every night into `~/story-teller/backups` and keeps 30 days. Copying the dumps off the server is left to whatever backup tool the server already has (see `docs/deploy.md`).
 - **What's backed up:** dumps, not the volume's files, which aren't safe to copy while Postgres runs.
 - **How it runs:** plain cron, not a backup container, so it's easy to see and run by hand.
 - **The worst case:** the server disk dying loses at most a day.

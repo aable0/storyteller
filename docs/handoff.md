@@ -17,6 +17,12 @@ The user's raw notes are in `docs/idea-scratchpad.md`. That file is theirs and i
 - **`compose.yaml` now needs `DOMAIN`** (and takes `WEB_PORT`, default 8080) from the server's `.env`. The runbook says which values the live server needs; Compose refuses to start without `DOMAIN`.
 - **The README** is now for visitors; the roadmap and assumptions moved to `docs/roadmap.md`. `docs/deploy.md` is a generic self-hosting guide.
 
+### Audit of the public repo (2026-12-20)
+
+- **Searched:** every commit's files and messages, the author fields, the CI logs and the repo's GitHub settings, for secrets, addresses, host names, domains and private paths. Nothing about the server or any secret was found. GitHub holds only the rewritten history (one branch, no tags, pull requests or releases).
+- **Reworded:** three entries in `docs/decisions.md` and two lines here still described the user's own computer and server. They're generic now.
+- **Deployed** with the current `deploy.sh` afterwards, as a check that the generic deploy files still work on the live server.
+
 ## What Phase 13 built
 
 **The user's decisions, asked at the start:**
@@ -63,7 +69,7 @@ The full who-gets-what table is in `docs/api.md` ("What a push carries"). The de
 
 All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, `npm run check` and `lint`.
 
-**Checked by hand, locally (Brave on the dev PC, real FCM):**
+**Checked by hand, locally (Brave, real FCM):**
 - the Settings page at 390 px and on desktop, in Turkish;
 - the test notification;
 - Bob writing a turn → "Kuyudaki Ses: Yazma sırası sende." for Alice with the app closed;
@@ -73,7 +79,7 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
 
 ## State of production
 
-- **The running version** is Phase 13's last commit (the code is unchanged since; the history rewrite changed its hash). Check with `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
+- **The running version** is the audit's commit from 2026-12-20 (the app's code is unchanged since Phase 13). Check with `ssh user@server 'docker inspect -f "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" story-teller-api-1'`.
 - **The VAPID keys** were generated this session and appended to `~/story-teller/.env` (the private key was never printed). **Never change them:** a new pair silently breaks every subscription. `VAPID_SUBJECT` is fixed in `deploy/compose.yaml` (`https://${DOMAIN}`).
 - **Users:** none yet. Push hasn't been tried on the live site.
 
@@ -108,7 +114,6 @@ All pass with `TEST_DATABASE_URL`, along with `-race` on `push` and `handlers`, 
 - **Paraglide works in the service worker** as long as every message gets `{ locale }`; then it never touches `localStorage`. The built worker was run in Node to prove it.
 - **`Notification.requestPermission()` must be the first await** in `enablePush` (Safari's user-gesture rule). A test pins it.
 - **Testing locally with push:** keep `backend/.env` untouched by passing the keys as env vars (godotenv doesn't override them). For example, a second backend on `PORT=3001` with a client started with `PUBLIC_API_URL=http://localhost:3001`. Chrome-family browsers allow push on `localhost`.
-- **Hyprland:** notifications go to **swaync** (`swaync-client -t` opens its panel).
 - **The Phase 12 pitfalls still apply:**
   - adapter-static stays on `^3`;
   - `PUBLIC_API_URL` must exist (empty is fine);
